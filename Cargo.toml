@@ -11,6 +11,7 @@ members = [
   "weather-core/engine",
   "weather-core/daemon",
   "weather-renderer/common",
+  "weather-renderer/gui-core",
   "weather-renderer/gui/src-tauri",
   "weather-renderer/tui",
 ]

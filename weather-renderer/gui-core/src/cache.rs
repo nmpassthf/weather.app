@@ -19,19 +19,16 @@ const GUI_CACHE_SCHEMA_VERSION: i64 = 1;
 const MAX_SNAPSHOT_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Clone)]
-pub(crate) struct GuiWeatherCache {
+pub struct GuiWeatherCache {
     path: PathBuf,
 }
 
 impl GuiWeatherCache {
-    pub(crate) fn new(path: PathBuf) -> Self {
+    pub fn new(path: PathBuf) -> Self {
         Self { path }
     }
 
-    pub(crate) async fn load_today(
-        &self,
-        station_names: HashSet<String>,
-    ) -> Result<Vec<WeatherSnapshot>> {
+    pub async fn load_today(&self, station_names: HashSet<String>) -> Result<Vec<WeatherSnapshot>> {
         let path = self.path.clone();
         let local_date = local_date();
         tokio::task::spawn_blocking(move || {
@@ -42,7 +39,7 @@ impl GuiWeatherCache {
         .context("GUI cache read task failed")?
     }
 
-    pub(crate) async fn store(&self, snapshot: WeatherSnapshot) -> Result<bool> {
+    pub async fn store(&self, snapshot: WeatherSnapshot) -> Result<bool> {
         let path = self.path.clone();
         let local_date = local_date();
         tokio::task::spawn_blocking(move || {
@@ -58,7 +55,7 @@ impl GuiWeatherCache {
     }
 }
 
-pub(crate) fn resolve_gui_cache_path(gui_config_path: &Path) -> Result<PathBuf> {
+pub fn resolve_gui_cache_path(gui_config_path: &Path) -> Result<PathBuf> {
     let explicit = env::var_os("WEATHER_GUI_DB").map(PathBuf::from);
     let current_dir = env::current_dir().context("failed to resolve current directory")?;
     derive_gui_cache_path(explicit, gui_config_path, &current_dir)
@@ -405,6 +402,51 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].station.as_ref().unwrap().name, station_name);
         assert!(!database.contains("损坏站点"));
+    }
+
+    #[test]
+    fn cached_alerts_drop_process_local_resources() {
+        let mut fresh = snapshot("北京-北京市");
+        fresh
+            .real
+            .as_mut()
+            .unwrap()
+            .alerts
+            .push(weather_schema::WeatherAlert {
+                alert: Some("暴雨预警".to_string()),
+                url: Some("https://example.invalid/alert".to_string()),
+                icon_url: Some("https://example.invalid/icon".to_string()),
+                icon_resource_id: Some("process-local-icon".to_string()),
+                ..Default::default()
+            });
+        let (_, cached) = prepare_for_cache(fresh.clone()).unwrap().unwrap();
+        let alert = &cached.real.as_ref().unwrap().alerts[0];
+
+        assert_eq!(alert.alert.as_deref(), Some("暴雨预警"));
+        assert!(alert.url.is_none());
+        assert!(alert.icon_url.is_none());
+        assert!(alert.icon_resource_id.is_none());
+        assert!(!fresh.stale);
+        assert!(fresh.radar.is_some());
+        assert!(fresh.real.unwrap().alerts[0].icon_resource_id.is_some());
+    }
+
+    #[test]
+    fn unsupported_schema_is_preserved() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("weather-gui.db");
+        let connection = Connection::open(&path).unwrap();
+        connection.execute_batch("PRAGMA user_version = 99; CREATE TABLE legacy (value TEXT); INSERT INTO legacy VALUES ('keep');").unwrap();
+
+        assert!(GuiCacheDatabase::open(&path).is_err());
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let value: String = connection
+            .query_row("SELECT value FROM legacy", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 99);
+        assert_eq!(value, "keep");
     }
 
     #[test]

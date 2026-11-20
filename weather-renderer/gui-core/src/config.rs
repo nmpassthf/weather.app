@@ -30,20 +30,20 @@ impl Default for GuiConfigDocument {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct GuiConfigPayload {
+pub struct GuiConfigPayload {
     config_version: u32,
     debug: bool,
     config_path: String,
 }
 
-pub(crate) struct GuiConfigStore {
+pub struct GuiConfigStore {
     path: PathBuf,
     document: Option<GuiConfigDocument>,
     load_error: Option<String>,
 }
 
 impl GuiConfigStore {
-    pub(crate) fn open(path: PathBuf) -> Self {
+    pub fn open(path: PathBuf) -> Self {
         match load_or_create(&path) {
             Ok(document) => Self {
                 path,
@@ -58,16 +58,16 @@ impl GuiConfigStore {
         }
     }
 
-    pub(crate) fn debug_for_launch(&self) -> bool {
+    pub fn debug_for_launch(&self) -> bool {
         self.document.as_ref().is_some_and(|config| config.debug)
     }
 
-    pub(crate) fn payload(&self) -> Result<GuiConfigPayload, String> {
+    pub fn payload(&self) -> Result<GuiConfigPayload, String> {
         let document = self.document()?;
         Ok(self.payload_for(document))
     }
 
-    pub(crate) fn set_debug(&mut self, debug: bool) -> Result<GuiConfigPayload, String> {
+    pub fn set_debug(&mut self, debug: bool) -> Result<GuiConfigPayload, String> {
         let mut candidate = self.document()?.clone();
         candidate.debug = debug;
         write_atomic(&self.path, &candidate).map_err(|error| format!("{error:#}"))?;
@@ -94,7 +94,7 @@ impl GuiConfigStore {
     }
 }
 
-pub(crate) fn resolve_gui_config_path() -> Result<PathBuf> {
+pub fn resolve_gui_config_path() -> Result<PathBuf> {
     let current_dir = env::current_dir().context("failed to resolve current directory")?;
     let explicit_gui = env::var_os("WEATHER_GUI_CONFIG").map(PathBuf::from);
     let engine_config = env::var_os("WEATHER_CONFIG").map(PathBuf::from);
@@ -259,6 +259,38 @@ mod tests {
 
         assert!(updated.debug);
         assert!(reloaded.debug_for_launch());
+    }
+
+    #[test]
+    fn malformed_or_unknown_fields_are_not_overwritten() {
+        for original in [
+            "config_version = [broken\n",
+            "config_version = 1\ndebug = true\ntheme = 'dark'\n",
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join("weather-gui.toml");
+            fs::write(&path, original).unwrap();
+            let mut store = GuiConfigStore::open(path.clone());
+
+            assert!(!store.debug_for_launch());
+            assert!(store.payload().is_err());
+            assert!(store.set_debug(false).is_err());
+            assert_eq!(fs::read_to_string(path).unwrap(), original);
+        }
+    }
+
+    #[test]
+    fn failed_write_preserves_in_memory_debug_value() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("weather-gui.toml");
+        let mut store = GuiConfigStore::open(path.clone());
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+
+        assert!(store.set_debug(true).is_err());
+        assert!(!store.debug_for_launch());
+        assert!(!store.payload().unwrap().debug);
+        assert!(path.is_dir());
     }
 
     #[test]

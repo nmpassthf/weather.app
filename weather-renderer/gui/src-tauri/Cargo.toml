@@ -13,15 +13,13 @@ default = ["daemon"]
 daemon = ["dep:weather-daemon"]
 tui = ["dep:weather-tui"]
 gui = [
-  "dep:chrono",
   "dep:prost",
-  "dep:rusqlite",
   "dep:serde",
   "dep:serde_json",
   "dep:tauri",
   "dep:tauri-build",
-  "dep:tempfile",
   "dep:toml",
+  "dep:weather-gui-core",
   "dep:weather-renderer-common",
   "dep:weather-schema",
 ]
@@ -29,16 +27,14 @@ desktop = ["daemon", "tui", "gui"]
 
 [dependencies]
 anyhow.workspace = true
-chrono = { workspace = true, optional = true }
 prost = { workspace = true, optional = true }
-rusqlite = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 tauri = { version = "~2.12", features = ["devtools"], optional = true }
-tempfile = { workspace = true, optional = true }
 tokio.workspace = true
 toml = { workspace = true, optional = true }
 weather-daemon = { path = "../../../weather-core/daemon", optional = true }
+weather-gui-core = { path = "../../gui-core", optional = true }
 weather-renderer-common = { path = "../../common", optional = true }
 weather-schema = { path = "../../../weather-schema", optional = true }
 weather-tui = { path = "../../tui", optional = true }
@@ -48,6 +44,9 @@ windows-sys = { workspace = true, features = [
   "Win32_System_Console",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "~2.7.4", optional = true }

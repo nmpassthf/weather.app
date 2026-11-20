@@ -5790,9 +5790,7 @@ name = "weather-app"
 version = "0.1.4"
 dependencies = [
  "anyhow",
- "chrono",
  "prost",
- "rusqlite",
  "serde",
  "serde_json",
  "tauri",
@@ -5801,6 +5799,7 @@ dependencies = [
  "tokio",
  "toml 0.8.2",
  "weather-daemon",
+ "weather-gui-core",
  "weather-renderer-common",
  "weather-schema",
  "weather-tui",
@@ -5888,6 +5887,21 @@ dependencies = [
  "weather-schema",
  "weather-updater",
  "zeromq",
+]
+
+[[package]]
+name = "weather-gui-core"
+version = "0.1.4"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "prost",
+ "rusqlite",
+ "serde",
+ "tempfile",
+ "tokio",
+ "toml 0.8.2",
+ "weather-schema",
 ]
 
 [[package]]

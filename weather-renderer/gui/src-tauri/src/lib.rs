@@ -1,8 +1,5 @@
 #![cfg(feature = "gui")]
 
-mod gui_cache;
-mod gui_config;
-
 use std::{
     collections::HashSet,
     path::PathBuf,
@@ -25,8 +22,10 @@ use weather_schema::{
     StationConfig, StationRef, WeatherSnapshot, WeatherSnapshotEvent, unified_station_uuid,
 };
 
-use crate::gui_cache::{GuiWeatherCache, resolve_gui_cache_path};
-use crate::gui_config::{GuiConfigPayload, GuiConfigStore, resolve_gui_config_path};
+use weather_gui_core::{
+    GuiConfigPayload, GuiConfigStore, GuiWeatherCache, resolve_gui_cache_path,
+    resolve_gui_config_path,
+};
 
 const SEARCH_PAGE_SIZE: u32 = 24;
 const RESOURCE_CHUNK_BYTES: u32 = 512 * 1024;

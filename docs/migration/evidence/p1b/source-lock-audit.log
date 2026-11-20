@@ -1,0 +1,7 @@
+config: production source identical after visibility and rustfmt normalization
+cache: production source identical after visibility and rustfmt normalization
+Cargo.lock: all packages except weather-app and added weather-gui-core are exactly unchanged
+core-tree: forbidden UI packages absent
+daemon-tui-tree: forbidden UI packages absent; gui-core absent
+PLAN.md hash unchanged: 33b432a82fa1b6377d90653f40c3de29b7e061aa3db7e57c2cbefdc54859b171
+baseline: 5c138814d2be4c405bf861c01e574c41b19c2e12
