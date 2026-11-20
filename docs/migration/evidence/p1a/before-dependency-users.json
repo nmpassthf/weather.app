@@ -1,0 +1,1105 @@
+{
+  "anyhow": [
+    {
+      "manifest": "weather-core/conf/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/db/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/manifest/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/updater/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/utils/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "chrono-tz": [
+    {
+      "manifest": "weather-core/conf/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/db/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "serde": [
+    {
+      "manifest": "weather-core/conf/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/manifest/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/updater/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/utils/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "tempfile": [
+    {
+      "manifest": "weather-core/conf/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/db/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/manifest/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "tokio": [
+    {
+      "manifest": "weather-core/conf/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/db/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "features": [
+          "test-util"
+        ]
+      }
+    },
+    {
+      "manifest": "weather-core/updater/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/utils/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "features": [
+          "test-util"
+        ]
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "features": [
+          "test-util"
+        ]
+      }
+    }
+  ],
+  "toml": [
+    {
+      "manifest": "weather-core/conf/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/manifest/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "url": [
+    {
+      "manifest": "weather-core/conf/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "weather-schema": [
+    {
+      "manifest": "weather-core/conf/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-schema"
+      }
+    },
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-schema"
+      }
+    },
+    {
+      "manifest": "weather-core/db/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-schema"
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-schema"
+      }
+    },
+    {
+      "manifest": "weather-core/updater/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-schema"
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-schema"
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../../weather-schema",
+        "optional": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-schema"
+      }
+    }
+  ],
+  "clap": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "fs2": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/manifest/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "log": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/db/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "prost": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "same-file": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "serde_json": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/updater/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "chrono": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/db/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "weather-configure": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../conf"
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../conf"
+      }
+    },
+    {
+      "manifest": "weather-core/updater/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../conf"
+      }
+    }
+  ],
+  "weather-engine": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../engine"
+      }
+    }
+  ],
+  "weather-manifest": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../manifest"
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../manifest"
+      }
+    }
+  ],
+  "zeromq": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/common/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "windows-service": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": "cfg(windows)",
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "windows-sys": [
+    {
+      "manifest": "weather-core/daemon/Cargo.toml",
+      "kind": "dependencies",
+      "target": "cfg(windows)",
+      "declaration": {
+        "workspace": true,
+        "features": [
+          "Win32_Foundation"
+        ]
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": "cfg(windows)",
+      "declaration": {
+        "workspace": true,
+        "features": [
+          "Win32_System_Console",
+          "Win32_UI_WindowsAndMessaging"
+        ]
+      }
+    }
+  ],
+  "rusqlite": [
+    {
+      "manifest": "weather-core/db/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dev-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    }
+  ],
+  "futures": [
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "weather-db": [
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../db"
+      }
+    }
+  ],
+  "weather-updater": [
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../updater"
+      }
+    }
+  ],
+  "weather-build-support": [
+    {
+      "manifest": "weather-core/engine/Cargo.toml",
+      "kind": "build-dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-build-support"
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "build-dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../weather-build-support"
+      }
+    }
+  ],
+  "reqwest": [
+    {
+      "manifest": "weather-core/updater/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    },
+    {
+      "manifest": "weather-core/utils/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "weather-utils": [
+    {
+      "manifest": "weather-core/updater/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../utils"
+      }
+    }
+  ],
+  "tauri": [
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    }
+  ],
+  "weather-daemon": [
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../../weather-core/daemon",
+        "optional": true
+      }
+    }
+  ],
+  "weather-renderer-common": [
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../common",
+        "optional": true
+      }
+    },
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../common"
+      }
+    }
+  ],
+  "weather-tui": [
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "path": "../../tui",
+        "optional": true
+      }
+    }
+  ],
+  "tauri-build": [
+    {
+      "manifest": "weather-renderer/gui/src-tauri/Cargo.toml",
+      "kind": "build-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true,
+        "optional": true
+      }
+    }
+  ],
+  "crossterm": [
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "ratatui": [
+    {
+      "manifest": "weather-renderer/tui/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "hex": [
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "hmac": [
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "sha2": [
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "uuid": [
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "prost-build": [
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "build-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ],
+  "protoc-bin-vendored": [
+    {
+      "manifest": "weather-schema/Cargo.toml",
+      "kind": "build-dependencies",
+      "target": null,
+      "declaration": {
+        "workspace": true
+      }
+    }
+  ]
+}

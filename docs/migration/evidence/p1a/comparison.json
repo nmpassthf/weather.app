@@ -1,0 +1,118 @@
+{
+  "utc": "2026-11-20T10:58:55.744774+00:00",
+  "metadata_exactly_equal": true,
+  "packages_compared": 12,
+  "dependency_declarations_compared": 124,
+  "feature_trees_byte_equal": {
+    "default": true,
+    "tui": true,
+    "gui": true,
+    "daemon-tui": true,
+    "all": true
+  },
+  "lock_sha256": {
+    "root": "94bca01487e01fef9305035f20c4c359fa572bde62ce2f6064b35f5a75df216e",
+    "experiment": "8870a677ce329c7f4475edcebf368d15b0458b1966ddb84f4d8bdb1f0d130e3c"
+  },
+  "locks_unchanged": true,
+  "headless": {
+    "default": {
+      "graphic_packages_found": []
+    },
+    "tui": {
+      "graphic_packages_found": []
+    },
+    "daemon-tui": {
+      "graphic_packages_found": []
+    }
+  },
+  "commands": [
+    {
+      "command": [
+        "cargo",
+        "metadata",
+        "--locked",
+        "--no-deps",
+        "--format-version",
+        "1"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "command": [
+        "cargo",
+        "tree",
+        "--locked",
+        "-p",
+        "weather-app",
+        "-e",
+        "features"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "command": [
+        "cargo",
+        "tree",
+        "--locked",
+        "-p",
+        "weather-app",
+        "-e",
+        "features",
+        "--no-default-features",
+        "--features",
+        "tui"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "command": [
+        "cargo",
+        "tree",
+        "--locked",
+        "-p",
+        "weather-app",
+        "-e",
+        "features",
+        "--no-default-features",
+        "--features",
+        "gui"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "command": [
+        "cargo",
+        "tree",
+        "--locked",
+        "-p",
+        "weather-app",
+        "-e",
+        "features",
+        "--no-default-features",
+        "--features",
+        "daemon,tui"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "command": [
+        "cargo",
+        "tree",
+        "--locked",
+        "-p",
+        "weather-app",
+        "-e",
+        "features",
+        "--all-features"
+      ],
+      "exit": 0,
+      "stderr": ""
+    }
+  ]
+}

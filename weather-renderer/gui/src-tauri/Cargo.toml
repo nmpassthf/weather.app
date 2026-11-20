@@ -34,7 +34,7 @@ prost = { workspace = true, optional = true }
 rusqlite = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-tauri = { workspace = true, optional = true }
+tauri = { version = "~2.12", features = ["devtools"], optional = true }
 tempfile = { workspace = true, optional = true }
 tokio.workspace = true
 toml = { workspace = true, optional = true }
@@ -50,7 +50,7 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [build-dependencies]
-tauri-build = { workspace = true, optional = true }
+tauri-build = { version = "~2.7.4", optional = true }
 
 [[bin]]
 name = "weather-app"
