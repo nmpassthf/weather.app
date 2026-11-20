@@ -1,0 +1,28 @@
+    Checking mio v1.2.5
+   Compiling rustix v1.1.6
+    Checking hashbrown v0.17.1
+    Checking tokio v1.45.1
+    Checking indexmap v2.14.2
+    Checking tempfile v3.27.0
+    Checking toml_edit v0.20.2
+   Compiling prost-build v0.14.6
+   Compiling weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
+    Checking toml v0.8.2
+    Checking weather-manifest v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/manifest)
+    Checking hyper v1.12.0
+    Checking tokio-rustls v0.26.6
+    Checking tower v0.5.3
+    Checking tokio-util v0.7.18
+    Checking zeromq v0.6.0
+    Checking tower-http v0.6.11
+    Checking hyper-util v0.1.21
+    Checking hyper-rustls v0.27.10
+    Checking reqwest v0.12.28
+    Checking weather-configure v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/conf)
+    Checking weather-db v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/db)
+    Checking weather-utils v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/utils)
+    Checking weather-updater v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/updater)
+    Checking weather-engine v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/engine)
+    Checking weather-daemon v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/daemon)
+    Checking weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.53s

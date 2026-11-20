@@ -1,0 +1,41 @@
+{
+  "runs": 20,
+  "profile": "dev unoptimized + debuginfo",
+  "binary_sha256": "60d5bfaab8acde144c40e28a9f33c8181eeccc0a926a80bca41041c303e5eccc",
+  "fixture_sha256": "1579c6eff012da4ff6f3f00e1a2ab863a7b5dc4aae76d422654833ab680c945c",
+  "scope": "GPUI P0 probe only; no cross-renderer comparison; 20 warm-process runs, not controlled cold starts",
+  "notes": [
+    "first-paint-submitted is CPU paint callback, not GPU presentation",
+    "window-opened is creation, not verified operability",
+    "Tokio reply is a synthetic 100ms timer, not engine data/cache completion",
+    "ps %cpu is a lifetime average, not an interval utilization",
+    "0.2s polling bounds observed exit latency",
+    "No GPU counters, frame times, scrolling/zoom workloads, cold runs, or legacy equivalent fixture harness are measured"
+  ],
+  "first-paint-submitted": {
+    "n": 20,
+    "median_observed_ms": 495.40214600000087
+  },
+  "window-opened": {
+    "n": 20,
+    "median_observed_ms": 501.3261875000002
+  },
+  "runtime-reply": {
+    "n": 20,
+    "median_observed_ms": 565.6257920000005
+  },
+  "runtime_shutdown_ms": {
+    "n": 20,
+    "median": 0.13175000000001091,
+    "max": 0.19441599999981918
+  },
+  "quit_to_observed_exit_ms": {
+    "n": 20,
+    "median": 113.74858399999903
+  },
+  "idle_rss_kib": {
+    "n": 120,
+    "median": 113912.0
+  },
+  "all_exit_zero": true
+}

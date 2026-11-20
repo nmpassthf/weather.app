@@ -1,0 +1,13 @@
+{
+  "command": [
+    "cargo",
+    "metadata",
+    "--locked",
+    "--no-deps",
+    "--format-version",
+    "1"
+  ],
+  "exit": 0,
+  "seconds": 0.034,
+  "ended_utc": "2026-11-20T10:29:01.940073+00:00"
+}

@@ -1,0 +1,371 @@
+{
+  "basis": "candidate-runtime-tree.log normal/build edges for current platform; metadata alone includes inactive optional packages and is not evidence of compilation",
+  "active_runtime_build_packages": 412,
+  "gpui_family": [
+    {
+      "name": "gpui-base",
+      "version": "0.10.0",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-component",
+      "version": "0.10.0",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-component-macros",
+      "version": "0.10.0",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-kit",
+      "version": "0.10.0",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-kit-assets",
+      "version": "0.10.0",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-apple",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-collections",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-derive-refineable",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-http-client",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-macos",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-macros",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-platform",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-refineable",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-scheduler",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-shared-string",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-sum-tree",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-util",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-ztracing",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    },
+    {
+      "name": "gpui-pre-ztracing-macro",
+      "version": "0.3.12",
+      "license": "Apache-2.0",
+      "rust_version": null
+    }
+  ],
+  "highest_declared_dependency_rust_version": "1.91",
+  "unknown_msrv_count": 126,
+  "compiled_rustc": "1.99.1",
+  "measured_minimum_rustc": null,
+  "notices": [
+    {
+      "package": "gpui-base",
+      "file": "licenses/gpui-base/LICENSE-APACHE",
+      "sha256": "d1b0449e5478c574ba4f686c2656df7fe77d66821a61f8b6ed3378a58ed9a811"
+    },
+    {
+      "package": "gpui-component",
+      "file": "licenses/gpui-component/LICENSE-APACHE",
+      "sha256": "d1b0449e5478c574ba4f686c2656df7fe77d66821a61f8b6ed3378a58ed9a811"
+    },
+    {
+      "package": "gpui-component-macros",
+      "file": "licenses/gpui-component-macros/LICENSE-APACHE",
+      "sha256": "d1b0449e5478c574ba4f686c2656df7fe77d66821a61f8b6ed3378a58ed9a811"
+    },
+    {
+      "package": "gpui-kit-assets",
+      "file": "licenses/gpui-kit-assets/LICENSE-LUCIDE",
+      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+    },
+    {
+      "package": "gpui-pre",
+      "file": "licenses/gpui-pre/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-apple",
+      "file": "licenses/gpui-pre-apple/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-collections",
+      "file": "licenses/gpui-pre-collections/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-derive-refineable",
+      "file": "licenses/gpui-pre-derive-refineable/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-http-client",
+      "file": "licenses/gpui-pre-http-client/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-macos",
+      "file": "licenses/gpui-pre-macos/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-macros",
+      "file": "licenses/gpui-pre-macros/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-platform",
+      "file": "licenses/gpui-pre-platform/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-refineable",
+      "file": "licenses/gpui-pre-refineable/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-scheduler",
+      "file": "licenses/gpui-pre-scheduler/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-shared-string",
+      "file": "licenses/gpui-pre-shared-string/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-sum-tree",
+      "file": "licenses/gpui-pre-sum-tree/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-util",
+      "file": "licenses/gpui-pre-util/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-ztracing",
+      "file": "licenses/gpui-pre-ztracing/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    },
+    {
+      "package": "gpui-pre-ztracing-macro",
+      "file": "licenses/gpui-pre-ztracing-macro/LICENSE-APACHE",
+      "sha256": "752daf2fb234ca4a1fa372c073fe127f44b7b90fd2529ae44273a64f9d53da7a"
+    }
+  ],
+  "gpui_packages_missing_notice_in_published_archive": [
+    "gpui-kit"
+  ],
+  "notice_follow_up": "gpui-kit archive has Apache-2.0 metadata but no license file; pinned repository LICENSE fetch returned HTTP404; resolve complete notice attribution before distribution",
+  "experiment_vs_root_shared_version_differences": [
+    {
+      "name": "block-buffer",
+      "experiment": "0.12.1",
+      "root_lock": [
+        "0.10.4"
+      ]
+    },
+    {
+      "name": "cpufeatures",
+      "experiment": "0.3.1",
+      "root_lock": [
+        "0.2.17"
+      ]
+    },
+    {
+      "name": "crypto-common",
+      "experiment": "0.2.2",
+      "root_lock": [
+        "0.1.7"
+      ]
+    },
+    {
+      "name": "digest",
+      "experiment": "0.11.3",
+      "root_lock": [
+        "0.10.7"
+      ]
+    },
+    {
+      "name": "hashbrown",
+      "experiment": "0.16.1",
+      "root_lock": [
+        "0.14.5",
+        "0.15.5",
+        "0.17.1"
+      ]
+    },
+    {
+      "name": "heck",
+      "experiment": "0.4.1",
+      "root_lock": [
+        "0.5.0"
+      ]
+    },
+    {
+      "name": "itertools",
+      "experiment": "0.11.0",
+      "root_lock": [
+        "0.14.0",
+        "0.15.0"
+      ]
+    },
+    {
+      "name": "itertools",
+      "experiment": "0.13.0",
+      "root_lock": [
+        "0.14.0",
+        "0.15.0"
+      ]
+    },
+    {
+      "name": "object",
+      "experiment": "0.40.0",
+      "root_lock": [
+        "0.39.1"
+      ]
+    },
+    {
+      "name": "serde_spanned",
+      "experiment": "1.1.3",
+      "root_lock": [
+        "0.6.9"
+      ]
+    },
+    {
+      "name": "sha2",
+      "experiment": "0.11.1",
+      "root_lock": [
+        "0.10.9"
+      ]
+    },
+    {
+      "name": "toml",
+      "experiment": "0.8.23",
+      "root_lock": [
+        "0.8.2"
+      ]
+    },
+    {
+      "name": "toml",
+      "experiment": "1.2.1+spec-1.1.0",
+      "root_lock": [
+        "0.8.2"
+      ]
+    },
+    {
+      "name": "toml_datetime",
+      "experiment": "0.6.11",
+      "root_lock": [
+        "0.6.3"
+      ]
+    },
+    {
+      "name": "toml_datetime",
+      "experiment": "1.1.3+spec-1.1.0",
+      "root_lock": [
+        "0.6.3"
+      ]
+    },
+    {
+      "name": "toml_edit",
+      "experiment": "0.22.27",
+      "root_lock": [
+        "0.20.2"
+      ]
+    },
+    {
+      "name": "toml_edit",
+      "experiment": "0.25.19+spec-1.1.0",
+      "root_lock": [
+        "0.20.2"
+      ]
+    },
+    {
+      "name": "winnow",
+      "experiment": "0.7.15",
+      "root_lock": [
+        "0.5.40"
+      ]
+    },
+    {
+      "name": "winnow",
+      "experiment": "1.0.5",
+      "root_lock": [
+        "0.5.40"
+      ]
+    }
+  ],
+  "no_runtime_webview": true
+}

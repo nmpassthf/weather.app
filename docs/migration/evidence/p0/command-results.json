@@ -1,0 +1,620 @@
+[
+  {
+    "command": [
+      "cargo",
+      "check",
+      "--locked",
+      "--workspace",
+      "--all-targets",
+      "--all-features"
+    ],
+    "exit": 0,
+    "seconds": 36.881,
+    "ended_utc": "2026-11-20T10:21:34.390672+00:00",
+    "evidence": "baseline-all-features-check.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--workspace",
+      "--all-features"
+    ],
+    "exit": 0,
+    "seconds": 76.077,
+    "ended_utc": "2026-11-20T10:27:15.528702+00:00",
+    "evidence": "baseline-all-features-tests.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "clippy",
+      "--locked",
+      "--workspace",
+      "--all-targets",
+      "--all-features",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit": 0,
+    "seconds": 33.273,
+    "ended_utc": "2026-11-20T10:21:30.780784+00:00",
+    "evidence": "baseline-clippy.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "tree",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--edges",
+      "normal,build,features"
+    ],
+    "exit": 0,
+    "seconds": 0.401,
+    "ended_utc": "2026-11-20T10:30:36.319758+00:00",
+    "evidence": "candidate-features.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "metadata",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--filter-platform",
+      "aarch64-apple-darwin",
+      "--format-version",
+      "1"
+    ],
+    "exit": 0,
+    "seconds": 0.418,
+    "ended_utc": "2026-11-20T10:29:17.204345+00:00",
+    "evidence": "candidate-metadata.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "tree",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--edges",
+      "normal,build"
+    ],
+    "exit": 0,
+    "seconds": 0.354,
+    "ended_utc": "2026-11-20T10:30:35.787106+00:00",
+    "evidence": "candidate-runtime-tree.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "tree",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "-e",
+      "features"
+    ],
+    "exit": 0,
+    "seconds": 6.199,
+    "ended_utc": "2026-11-20T10:26:09.269278+00:00",
+    "evidence": "candidate-tree.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-features"
+    ],
+    "exit": 0,
+    "seconds": 126.192,
+    "ended_utc": "2026-11-20T10:27:11.086553+00:00",
+    "evidence": "coexist-all-features.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-features"
+    ],
+    "exit": 0,
+    "seconds": 3.981,
+    "ended_utc": "2026-11-20T10:36:37.056193+00:00",
+    "evidence": "coexist-build-retained.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-features"
+    ],
+    "exit": 0,
+    "seconds": 11.527,
+    "ended_utc": "2026-11-20T10:35:10.228739+00:00",
+    "evidence": "coexist-build-verified.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-features"
+    ],
+    "exit": 0,
+    "seconds": 65.335,
+    "ended_utc": "2026-11-20T10:33:25.326350+00:00",
+    "evidence": "coexist-final-build.result.json"
+  },
+  {
+    "command": [
+      "env",
+      "WEATHER_P0_QUIT_AFTER_MS=1500",
+      "weather-renderer/gpui-p0/target/debug/weather-gpui-p0"
+    ],
+    "exit": 0,
+    "seconds": 2.451,
+    "ended_utc": "2026-11-20T10:36:39.648176+00:00",
+    "evidence": "coexist-native-smoke.result.json"
+  },
+  {
+    "command": [
+      "bash",
+      "-c",
+      "nm weather-renderer/gpui-p0/target/debug/weather-gpui-p0 | rg \"weather_app_lib.*run|gpui_macos.*platform\" | head -n 20"
+    ],
+    "exit": 0,
+    "seconds": 0.579,
+    "ended_utc": "2026-11-20T10:36:40.398350+00:00",
+    "evidence": "coexist-symbols.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "tree",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-features"
+    ],
+    "exit": 0,
+    "seconds": 1.006,
+    "ended_utc": "2026-11-20T10:29:03.089244+00:00",
+    "evidence": "coexist-tree.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "check",
+      "--locked",
+      "-p",
+      "weather-app"
+    ],
+    "exit": 0,
+    "seconds": 6.601,
+    "ended_utc": "2026-11-20T10:30:43.034077+00:00",
+    "evidence": "default-check.result.json"
+  },
+  {
+    "command": [
+      "python3",
+      "weather-renderer/gpui-p0/tools/audit.py"
+    ],
+    "exit": 0,
+    "seconds": 0.726,
+    "ended_utc": "2026-11-20T10:37:32.239701+00:00",
+    "evidence": "dependency-audit.result.json"
+  },
+  {
+    "command": [
+      "git",
+      "diff",
+      "--cached",
+      "--exit-code"
+    ],
+    "exit": 0,
+    "seconds": 0.01,
+    "ended_utc": "2026-11-20T10:43:55.424292+00:00",
+    "evidence": "final-no-staged.result.json"
+  },
+  {
+    "command": [
+      "git",
+      "diff",
+      "--exit-code",
+      "--",
+      "Cargo.toml",
+      "Cargo.lock",
+      "weather-renderer/gui",
+      "weather-renderer/tui",
+      "weather-renderer/common",
+      "weather-core",
+      "weather-schema",
+      "weather-build-support",
+      "Makefile",
+      ".github"
+    ],
+    "exit": 0,
+    "seconds": 0.01,
+    "ended_utc": "2026-11-20T10:43:55.302574+00:00",
+    "evidence": "final-production-unchanged.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "fmt",
+      "--all",
+      "--",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 0.281,
+    "ended_utc": "2026-11-20T10:43:55.197506+00:00",
+    "evidence": "final-root-fmt.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "tree",
+      "--locked",
+      "-p",
+      "weather-app",
+      "--no-default-features",
+      "--features",
+      "daemon,tui"
+    ],
+    "exit": 0,
+    "seconds": 2.677,
+    "ended_utc": "2026-11-20T10:26:02.110252+00:00",
+    "evidence": "headless-tree.result.json"
+  },
+  {
+    "command": [
+      "curl",
+      "--fail",
+      "--location",
+      "--max-time",
+      "20",
+      "https://raw.githubusercontent.com/longbridge/gpui-kit/f697c3133d55c64fa8a5b67926147fb3dadd276d/LICENSE",
+      "-o",
+      "/tmp/weather-p0-kit-license"
+    ],
+    "exit": 56,
+    "seconds": 1.155,
+    "ended_utc": "2026-11-20T10:34:58.416516+00:00",
+    "evidence": "kit-license-fetch.result.json"
+  },
+  {
+    "command": [
+      "env",
+      "WEATHER_P0_QUIT_AFTER_MS=1500",
+      "weather-renderer/gpui-p0/target/debug/weather-gpui-p0"
+    ],
+    "exit": 0,
+    "seconds": 2.528,
+    "ended_utc": "2026-11-20T10:30:17.929323+00:00",
+    "evidence": "native-cleanup-smoke.result.json"
+  },
+  {
+    "command": [
+      "env",
+      "WEATHER_P0_QUIT_AFTER_MS=2000",
+      "weather-renderer/gpui-p0/target/debug/weather-gpui-p0"
+    ],
+    "exit": 0,
+    "seconds": 3.871,
+    "ended_utc": "2026-11-20T10:27:31.132674+00:00",
+    "evidence": "native-smoke.result.json"
+  },
+  {
+    "command": [
+      "swift",
+      "weather-renderer/gpui-p0/tools/native-permissions.swift"
+    ],
+    "exit": 0,
+    "seconds": 26.006,
+    "ended_utc": "2026-11-20T10:21:23.517040+00:00",
+    "evidence": "permissions.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml"
+    ],
+    "exit": 0,
+    "seconds": 129.378,
+    "ended_utc": "2026-11-20T10:27:14.271997+00:00",
+    "evidence": "probe-build-fixed.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml"
+    ],
+    "exit": 101,
+    "seconds": 65.912,
+    "ended_utc": "2026-11-20T10:23:45.941757+00:00",
+    "evidence": "probe-build.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml"
+    ],
+    "exit": 0,
+    "seconds": 7.217,
+    "ended_utc": "2026-11-20T10:29:09.083626+00:00",
+    "evidence": "probe-cleanup-build.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "clippy",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-targets",
+      "--all-features",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit": 101,
+    "seconds": 7.884,
+    "ended_utc": "2026-11-20T10:35:06.584381+00:00",
+    "evidence": "probe-clippy-fixed.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "clippy",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-targets",
+      "--all-features",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit": 0,
+    "seconds": 13.866,
+    "ended_utc": "2026-11-20T10:36:32.941862+00:00",
+    "evidence": "probe-clippy-verified.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml"
+    ],
+    "exit": 0,
+    "seconds": 5.189,
+    "ended_utc": "2026-11-20T10:37:37.634579+00:00",
+    "evidence": "probe-current-build.result.json"
+  },
+  {
+    "command": [
+      "python3",
+      "weather-renderer/gpui-p0/tools/measure.py"
+    ],
+    "exit": 0,
+    "seconds": 45.093,
+    "ended_utc": "2026-11-20T10:38:22.928326+00:00",
+    "evidence": "probe-current-warm-measure.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "clippy",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-targets",
+      "--all-features",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit": 0,
+    "seconds": 7.981,
+    "ended_utc": "2026-11-20T10:43:54.793431+00:00",
+    "evidence": "probe-final-clippy-current.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "clippy",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--all-targets",
+      "--all-features",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit": 101,
+    "seconds": 55.852,
+    "ended_utc": "2026-11-20T10:33:15.845227+00:00",
+    "evidence": "probe-final-clippy.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "fmt",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 0.091,
+    "ended_utc": "2026-11-20T10:43:46.711481+00:00",
+    "evidence": "probe-final-fmt.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--test",
+      "probe"
+    ],
+    "exit": 0,
+    "seconds": 65.41,
+    "ended_utc": "2026-11-20T10:33:25.401658+00:00",
+    "evidence": "probe-final-ui-tests.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--test",
+      "probe"
+    ],
+    "exit": 0,
+    "seconds": 10.006,
+    "ended_utc": "2026-11-20T10:40:28.906423+00:00",
+    "evidence": "probe-kit-chart-tests.result.json"
+  },
+  {
+    "command": [
+      "bash",
+      "-c",
+      "file weather-renderer/gpui-p0/target/debug/weather-gpui-p0 && otool -L weather-renderer/gpui-p0/target/debug/weather-gpui-p0 && otool -l weather-renderer/gpui-p0/target/debug/weather-gpui-p0"
+    ],
+    "exit": 0,
+    "seconds": 0.206,
+    "ended_utc": "2026-11-20T10:32:19.618563+00:00",
+    "evidence": "probe-macho.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--test",
+      "probe"
+    ],
+    "exit": 101,
+    "seconds": 5.839,
+    "ended_utc": "2026-11-20T10:27:25.949925+00:00",
+    "evidence": "probe-main-thread-tests.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--test",
+      "probe"
+    ],
+    "exit": 0,
+    "seconds": 7.89,
+    "ended_utc": "2026-11-20T10:30:26.035025+00:00",
+    "evidence": "probe-metal-tests.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 101,
+    "seconds": 48.107,
+    "ended_utc": "2026-11-20T10:25:53.002542+00:00",
+    "evidence": "probe-tests.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--manifest-path",
+      "weather-renderer/gpui-p0/Cargo.toml",
+      "--test",
+      "probe"
+    ],
+    "exit": 101,
+    "seconds": 8.072,
+    "ended_utc": "2026-11-20T10:29:09.938971+00:00",
+    "evidence": "probe-ui-tests-fixed.result.json"
+  },
+  {
+    "command": [
+      "python3",
+      "weather-renderer/gpui-p0/tools/measure.py"
+    ],
+    "exit": 0,
+    "seconds": 45.124,
+    "ended_utc": "2026-11-20T10:31:03.268906+00:00",
+    "evidence": "probe-warm-measure.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "fmt",
+      "--all",
+      "--",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 0.329,
+    "ended_utc": "2026-11-20T10:30:43.496539+00:00",
+    "evidence": "root-fmt.result.json"
+  },
+  {
+    "command": [
+      "cargo",
+      "metadata",
+      "--locked",
+      "--no-deps",
+      "--format-version",
+      "1"
+    ],
+    "exit": 0,
+    "seconds": 0.034,
+    "ended_utc": "2026-11-20T10:29:01.940073+00:00",
+    "evidence": "root-metadata.result.json"
+  }
+]

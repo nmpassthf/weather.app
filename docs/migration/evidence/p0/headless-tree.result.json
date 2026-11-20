@@ -1,0 +1,15 @@
+{
+  "command": [
+    "cargo",
+    "tree",
+    "--locked",
+    "-p",
+    "weather-app",
+    "--no-default-features",
+    "--features",
+    "daemon,tui"
+  ],
+  "exit": 0,
+  "seconds": 2.677,
+  "ended_utc": "2026-11-20T10:26:02.110252+00:00"
+}

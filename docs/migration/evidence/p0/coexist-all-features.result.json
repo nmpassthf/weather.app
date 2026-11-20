@@ -1,0 +1,13 @@
+{
+  "command": [
+    "cargo",
+    "build",
+    "--locked",
+    "--manifest-path",
+    "weather-renderer/gpui-p0/Cargo.toml",
+    "--all-features"
+  ],
+  "exit": 0,
+  "seconds": 126.192,
+  "ended_utc": "2026-11-20T10:27:11.086553+00:00"
+}

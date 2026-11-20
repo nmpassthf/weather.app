@@ -1,0 +1,9 @@
+{
+  "command": [
+    "swift",
+    "weather-renderer/gpui-p0/tools/native-permissions.swift"
+  ],
+  "exit": 0,
+  "seconds": 26.006,
+  "ended_utc": "2026-11-20T10:21:23.517040+00:00"
+}

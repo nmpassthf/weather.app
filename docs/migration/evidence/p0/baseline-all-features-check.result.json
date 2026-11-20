@@ -1,0 +1,13 @@
+{
+  "command": [
+    "cargo",
+    "check",
+    "--locked",
+    "--workspace",
+    "--all-targets",
+    "--all-features"
+  ],
+  "exit": 0,
+  "seconds": 36.881,
+  "ended_utc": "2026-11-20T10:21:34.390672+00:00"
+}

@@ -1,0 +1,2054 @@
+[
+  {
+    "iteration": 1,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 36.95033299999999,
+        "event": "process-start",
+        "elapsed_ms": 4.1e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 571.592791,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 536.507833,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 576.2265830000001,
+        "event": "window-opened",
+        "elapsed_ms": 541.208125,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 613.4675000000001,
+        "event": "runtime-reply",
+        "elapsed_ms": 578.3808329999999,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2182.8965,
+        "event": "quit-request",
+        "elapsed_ms": 2147.7885410000004,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2183.550208,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2148.4865,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2183.674333,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2148.65225,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 15.237790999999994,
+        "rss_kib": 1856,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 231.687291,
+        "rss_kib": 43920,
+        "ps_cpu_percent_lifetime": 13.8
+      },
+      {
+        "observed_ms": 449.085541,
+        "rss_kib": 62816,
+        "ps_cpu_percent_lifetime": 30.5
+      },
+      {
+        "observed_ms": 664.597125,
+        "rss_kib": 102880,
+        "ps_cpu_percent_lifetime": 42.2
+      },
+      {
+        "observed_ms": 882.11,
+        "rss_kib": 104256,
+        "ps_cpu_percent_lifetime": 49.6
+      },
+      {
+        "observed_ms": 1096.6583329999999,
+        "rss_kib": 106848,
+        "ps_cpu_percent_lifetime": 38.5
+      },
+      {
+        "observed_ms": 1324.3169160000002,
+        "rss_kib": 110512,
+        "ps_cpu_percent_lifetime": 78.2
+      },
+      {
+        "observed_ms": 1552.807875,
+        "rss_kib": 114128,
+        "ps_cpu_percent_lifetime": 88.9
+      },
+      {
+        "observed_ms": 1780.819583,
+        "rss_kib": 123600,
+        "ps_cpu_percent_lifetime": 96.5
+      },
+      {
+        "observed_ms": 2011.0544579999998,
+        "rss_kib": 123712,
+        "ps_cpu_percent_lifetime": 97.4
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2216.083708
+  },
+  {
+    "iteration": 2,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 44.010041999999586,
+        "event": "process-start",
+        "elapsed_ms": 8.3e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 505.6365829999998,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 461.71691599999997,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 511.36804199999995,
+        "event": "window-opened",
+        "elapsed_ms": 467.451208,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 583.4660829999998,
+        "event": "runtime-reply",
+        "elapsed_ms": 539.561333,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2155.964375,
+        "event": "quit-request",
+        "elapsed_ms": 2112.003416,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2156.8025419999994,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2112.928541,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2156.945458,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2113.065375,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 34.68770799999987,
+        "rss_kib": 8592,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 251.2462919999998,
+        "rss_kib": 45232,
+        "ps_cpu_percent_lifetime": 20.9
+      },
+      {
+        "observed_ms": 468.2407919999996,
+        "rss_kib": 85088,
+        "ps_cpu_percent_lifetime": 25.0
+      },
+      {
+        "observed_ms": 683.1682079999997,
+        "rss_kib": 103600,
+        "ps_cpu_percent_lifetime": 51.2
+      },
+      {
+        "observed_ms": 899.6698749999998,
+        "rss_kib": 105296,
+        "ps_cpu_percent_lifetime": 36.8
+      },
+      {
+        "observed_ms": 1132.41925,
+        "rss_kib": 109888,
+        "ps_cpu_percent_lifetime": 71.4
+      },
+      {
+        "observed_ms": 1348.2945419999996,
+        "rss_kib": 113264,
+        "ps_cpu_percent_lifetime": 82.5
+      },
+      {
+        "observed_ms": 1560.7221249999998,
+        "rss_kib": 120416,
+        "ps_cpu_percent_lifetime": 93.5
+      },
+      {
+        "observed_ms": 1791.5544579999994,
+        "rss_kib": 123488,
+        "ps_cpu_percent_lifetime": 98.1
+      },
+      {
+        "observed_ms": 2025.076458,
+        "rss_kib": 123488,
+        "ps_cpu_percent_lifetime": 99.3
+      }
+    ],
+    "stderr": [
+      "2026-11-20 18:37:41.232 weather-gpui-p0[34346:2694443] error messaging the mach port for IMKCFRunLoopWakeUpReliable"
+    ],
+    "exit": 0,
+    "process_duration_ms": 2230.1672080000003
+  },
+  {
+    "iteration": 3,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 42.38916699999962,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 532.4247499999997,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 490.08625,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 536.5173749999999,
+        "event": "window-opened",
+        "elapsed_ms": 494.239709,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 570.8909999999996,
+        "event": "runtime-reply",
+        "elapsed_ms": 528.545042,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2145.0354999999995,
+        "event": "quit-request",
+        "elapsed_ms": 2102.707542,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2145.5692080000003,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2103.285667,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2145.649958,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2103.38825,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 31.442750000000075,
+        "rss_kib": 8560,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 247.44916700000007,
+        "rss_kib": 45120,
+        "ps_cpu_percent_lifetime": 6.5
+      },
+      {
+        "observed_ms": 465.5587499999996,
+        "rss_kib": 75424,
+        "ps_cpu_percent_lifetime": 23.3
+      },
+      {
+        "observed_ms": 681.6326669999997,
+        "rss_kib": 102736,
+        "ps_cpu_percent_lifetime": 51.5
+      },
+      {
+        "observed_ms": 897.9211249999998,
+        "rss_kib": 104608,
+        "ps_cpu_percent_lifetime": 41.1
+      },
+      {
+        "observed_ms": 1111.5970419999996,
+        "rss_kib": 108128,
+        "ps_cpu_percent_lifetime": 45.2
+      },
+      {
+        "observed_ms": 1356.3463330000002,
+        "rss_kib": 112128,
+        "ps_cpu_percent_lifetime": 78.5
+      },
+      {
+        "observed_ms": 1591.932958,
+        "rss_kib": 119840,
+        "ps_cpu_percent_lifetime": 90.7
+      },
+      {
+        "observed_ms": 1836.1387919999997,
+        "rss_kib": 122912,
+        "ps_cpu_percent_lifetime": 97.3
+      },
+      {
+        "observed_ms": 2067.513292,
+        "rss_kib": 122912,
+        "ps_cpu_percent_lifetime": 97.5
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2272.602375
+  },
+  {
+    "iteration": 4,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 49.23320799999953,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 526.7472499999997,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 477.572875,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 532.464708,
+        "event": "window-opened",
+        "elapsed_ms": 483.310166,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 600.5884159999999,
+        "event": "runtime-reply",
+        "elapsed_ms": 551.42075,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2170.9780410000008,
+        "event": "quit-request",
+        "elapsed_ms": 2121.765708,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2171.6493750000004,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2122.514916,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2171.7642909999995,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2122.647041,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 35.315749999999646,
+        "rss_kib": 2224,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 250.576208,
+        "rss_kib": 45264,
+        "ps_cpu_percent_lifetime": 20.5
+      },
+      {
+        "observed_ms": 466.2575000000002,
+        "rss_kib": 84144,
+        "ps_cpu_percent_lifetime": 24.7
+      },
+      {
+        "observed_ms": 679.1427499999995,
+        "rss_kib": 102640,
+        "ps_cpu_percent_lifetime": 49.1
+      },
+      {
+        "observed_ms": 891.8843750000001,
+        "rss_kib": 104720,
+        "ps_cpu_percent_lifetime": 38.5
+      },
+      {
+        "observed_ms": 1106.2041249999997,
+        "rss_kib": 108480,
+        "ps_cpu_percent_lifetime": 63.8
+      },
+      {
+        "observed_ms": 1333.0842499999997,
+        "rss_kib": 112080,
+        "ps_cpu_percent_lifetime": 76.1
+      },
+      {
+        "observed_ms": 1561.600874999999,
+        "rss_kib": 113904,
+        "ps_cpu_percent_lifetime": 90.4
+      },
+      {
+        "observed_ms": 1785.7562499999995,
+        "rss_kib": 122880,
+        "ps_cpu_percent_lifetime": 95.5
+      },
+      {
+        "observed_ms": 2027.3394159999993,
+        "rss_kib": 122992,
+        "ps_cpu_percent_lifetime": 99.8
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2230.7580000000007
+  },
+  {
+    "iteration": 5,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 38.26933300000057,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 529.2437500000009,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 490.9895,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 535.0390830000009,
+        "event": "window-opened",
+        "elapsed_ms": 496.845292,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 599.3979580000008,
+        "event": "runtime-reply",
+        "elapsed_ms": 561.168542,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2172.2440420000007,
+        "event": "quit-request",
+        "elapsed_ms": 2133.9721250000002,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2172.7359580000007,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2134.529125,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2172.8495,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2134.659792,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 30.023500000000425,
+        "rss_kib": 8592,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 241.87954200000127,
+        "rss_kib": 44640,
+        "ps_cpu_percent_lifetime": 5.9
+      },
+      {
+        "observed_ms": 457.169167,
+        "rss_kib": 71120,
+        "ps_cpu_percent_lifetime": 23.5
+      },
+      {
+        "observed_ms": 673.5034170000009,
+        "rss_kib": 102752,
+        "ps_cpu_percent_lifetime": 50.6
+      },
+      {
+        "observed_ms": 889.8514170000009,
+        "rss_kib": 104656,
+        "ps_cpu_percent_lifetime": 37.6
+      },
+      {
+        "observed_ms": 1103.7592080000013,
+        "rss_kib": 108400,
+        "ps_cpu_percent_lifetime": 45.6
+      },
+      {
+        "observed_ms": 1336.307167000001,
+        "rss_kib": 112208,
+        "ps_cpu_percent_lifetime": 77.8
+      },
+      {
+        "observed_ms": 1566.5689169999996,
+        "rss_kib": 115504,
+        "ps_cpu_percent_lifetime": 90.5
+      },
+      {
+        "observed_ms": 1797.498667000001,
+        "rss_kib": 122960,
+        "ps_cpu_percent_lifetime": 96.3
+      },
+      {
+        "observed_ms": 2027.4529169999998,
+        "rss_kib": 122960,
+        "ps_cpu_percent_lifetime": 99.7
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2230.369625
+  },
+  {
+    "iteration": 6,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 31.90016699999987,
+        "event": "process-start",
+        "elapsed_ms": 8.3e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 485.0868330000004,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 453.22087500000004,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 491.01883300000003,
+        "event": "window-opened",
+        "elapsed_ms": 459.193541,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 554.0346670000016,
+        "event": "runtime-reply",
+        "elapsed_ms": 522.190375,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2126.3938329999996,
+        "event": "quit-request",
+        "elapsed_ms": 2094.522208,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2127.0934580000007,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2095.21925,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2127.2428750000004,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2095.413666,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 20.94066700000141,
+        "rss_kib": 3664,
+        "ps_cpu_percent_lifetime": 0.3
+      },
+      {
+        "observed_ms": 236.98900000000123,
+        "rss_kib": 45440,
+        "ps_cpu_percent_lifetime": 10.9
+      },
+      {
+        "observed_ms": 453.7748330000006,
+        "rss_kib": 85344,
+        "ps_cpu_percent_lifetime": 30.5
+      },
+      {
+        "observed_ms": 670.5957500000004,
+        "rss_kib": 103312,
+        "ps_cpu_percent_lifetime": 49.2
+      },
+      {
+        "observed_ms": 886.5585000000013,
+        "rss_kib": 105008,
+        "ps_cpu_percent_lifetime": 35.3
+      },
+      {
+        "observed_ms": 1109.0033750000002,
+        "rss_kib": 109088,
+        "ps_cpu_percent_lifetime": 59.7
+      },
+      {
+        "observed_ms": 1343.5512920000008,
+        "rss_kib": 112912,
+        "ps_cpu_percent_lifetime": 82.7
+      },
+      {
+        "observed_ms": 1573.2631250000004,
+        "rss_kib": 122704,
+        "ps_cpu_percent_lifetime": 93.0
+      },
+      {
+        "observed_ms": 1805.7887500000013,
+        "rss_kib": 122816,
+        "ps_cpu_percent_lifetime": 97.8
+      },
+      {
+        "observed_ms": 2039.6350830000003,
+        "rss_kib": 122816,
+        "ps_cpu_percent_lifetime": 99.5
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2244.7761670000014
+  },
+  {
+    "iteration": 7,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 26.015749999999116,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 490.95391700000056,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 464.972583,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 496.8183750000002,
+        "event": "window-opened",
+        "elapsed_ms": 470.88775,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 527.9962079999993,
+        "event": "runtime-reply",
+        "elapsed_ms": 502.01975,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2097.4524999999994,
+        "event": "quit-request",
+        "elapsed_ms": 2071.48225,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2097.9782080000004,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2072.0525,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2098.092707999999,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2072.177917,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 17.248750000000257,
+        "rss_kib": 8592,
+        "ps_cpu_percent_lifetime": 0.5
+      },
+      {
+        "observed_ms": 233.82849999999956,
+        "rss_kib": 45104,
+        "ps_cpu_percent_lifetime": 8.4
+      },
+      {
+        "observed_ms": 451.12108300000034,
+        "rss_kib": 85120,
+        "ps_cpu_percent_lifetime": 29.1
+      },
+      {
+        "observed_ms": 672.2220419999995,
+        "rss_kib": 103616,
+        "ps_cpu_percent_lifetime": 49.2
+      },
+      {
+        "observed_ms": 888.6419579999991,
+        "rss_kib": 105232,
+        "ps_cpu_percent_lifetime": 36.3
+      },
+      {
+        "observed_ms": 1103.0106249999997,
+        "rss_kib": 108976,
+        "ps_cpu_percent_lifetime": 55.3
+      },
+      {
+        "observed_ms": 1339.057541999999,
+        "rss_kib": 112832,
+        "ps_cpu_percent_lifetime": 82.6
+      },
+      {
+        "observed_ms": 1578.434957999999,
+        "rss_kib": 123024,
+        "ps_cpu_percent_lifetime": 92.3
+      },
+      {
+        "observed_ms": 1815.3455829999991,
+        "rss_kib": 123136,
+        "ps_cpu_percent_lifetime": 99.4
+      },
+      {
+        "observed_ms": 2038.0738750000003,
+        "rss_kib": 123136,
+        "ps_cpu_percent_lifetime": 97.9
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2243.004375
+  },
+  {
+    "iteration": 8,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 49.64545800000053,
+        "event": "process-start",
+        "elapsed_ms": 0.000166,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 535.066500000001,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 485.491833,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 539.3630829999996,
+        "event": "window-opened",
+        "elapsed_ms": 489.81829100000004,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 606.7487079999996,
+        "event": "runtime-reply",
+        "elapsed_ms": 557.18325,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2181.5561249999982,
+        "event": "quit-request",
+        "elapsed_ms": 2131.961666,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2182.1932499999994,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2132.620375,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2182.278041999998,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2132.76,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 33.48783300000058,
+        "rss_kib": 2720,
+        "ps_cpu_percent_lifetime": 0.4
+      },
+      {
+        "observed_ms": 248.1316669999991,
+        "rss_kib": 44480,
+        "ps_cpu_percent_lifetime": 7.8
+      },
+      {
+        "observed_ms": 463.0339579999987,
+        "rss_kib": 72272,
+        "ps_cpu_percent_lifetime": 25.9
+      },
+      {
+        "observed_ms": 678.6536250000008,
+        "rss_kib": 102624,
+        "ps_cpu_percent_lifetime": 52.4
+      },
+      {
+        "observed_ms": 892.385416999998,
+        "rss_kib": 104592,
+        "ps_cpu_percent_lifetime": 37.5
+      },
+      {
+        "observed_ms": 1105.1630419999992,
+        "rss_kib": 108304,
+        "ps_cpu_percent_lifetime": 52.5
+      },
+      {
+        "observed_ms": 1326.3628329999992,
+        "rss_kib": 111920,
+        "ps_cpu_percent_lifetime": 80.7
+      },
+      {
+        "observed_ms": 1560.2130419999992,
+        "rss_kib": 114128,
+        "ps_cpu_percent_lifetime": 95.6
+      },
+      {
+        "observed_ms": 1784.496332999998,
+        "rss_kib": 123104,
+        "ps_cpu_percent_lifetime": 97.2
+      },
+      {
+        "observed_ms": 2013.074999999999,
+        "rss_kib": 123216,
+        "ps_cpu_percent_lifetime": 100.0
+      }
+    ],
+    "stderr": [
+      "2026-11-20 18:37:55.011 weather-gpui-p0[34608:2695739] error messaging the mach port for IMKCFRunLoopWakeUpReliable"
+    ],
+    "exit": 0,
+    "process_duration_ms": 2214.6411249999983
+  },
+  {
+    "iteration": 9,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 30.272166999999683,
+        "event": "process-start",
+        "elapsed_ms": 8.3e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 503.3217079999979,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 473.066917,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 507.3857079999975,
+        "event": "window-opened",
+        "elapsed_ms": 477.157042,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 542.1604579999979,
+        "event": "runtime-reply",
+        "elapsed_ms": 511.908708,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2116.7412920000006,
+        "event": "quit-request",
+        "elapsed_ms": 2086.462042,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2117.2004579999993,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2086.971917,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2117.329999999999,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2087.102,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 23.772791999999043,
+        "rss_kib": 8944,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 252.09454199999826,
+        "rss_kib": 47168,
+        "ps_cpu_percent_lifetime": 16.6
+      },
+      {
+        "observed_ms": 469.78945799999747,
+        "rss_kib": 85344,
+        "ps_cpu_percent_lifetime": 33.1
+      },
+      {
+        "observed_ms": 685.8304579999981,
+        "rss_kib": 103328,
+        "ps_cpu_percent_lifetime": 49.2
+      },
+      {
+        "observed_ms": 901.8649999999973,
+        "rss_kib": 105168,
+        "ps_cpu_percent_lifetime": 38.7
+      },
+      {
+        "observed_ms": 1115.9131249999987,
+        "rss_kib": 109232,
+        "ps_cpu_percent_lifetime": 62.6
+      },
+      {
+        "observed_ms": 1347.5438329999995,
+        "rss_kib": 113024,
+        "ps_cpu_percent_lifetime": 86.3
+      },
+      {
+        "observed_ms": 1576.4476250000002,
+        "rss_kib": 122944,
+        "ps_cpu_percent_lifetime": 94.7
+      },
+      {
+        "observed_ms": 1804.0787919999984,
+        "rss_kib": 123056,
+        "ps_cpu_percent_lifetime": 95.1
+      },
+      {
+        "observed_ms": 2032.1131249999987,
+        "rss_kib": 123088,
+        "ps_cpu_percent_lifetime": 99.6
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2237.1908329999997
+  },
+  {
+    "iteration": 10,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 30.960624999998743,
+        "event": "process-start",
+        "elapsed_ms": 8.3e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 481.88337499999886,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 450.961542,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 486.1951669999982,
+        "event": "window-opened",
+        "elapsed_ms": 455.286458,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 566.885709000001,
+        "event": "runtime-reply",
+        "elapsed_ms": 535.980083,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2140.128708999999,
+        "event": "quit-request",
+        "elapsed_ms": 2109.1924999999997,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2140.6040419999995,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2109.708458,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2140.7387500000004,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2109.862375,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 21.138541999999205,
+        "rss_kib": 5632,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 237.35662500000032,
+        "rss_kib": 45680,
+        "ps_cpu_percent_lifetime": 17.9
+      },
+      {
+        "observed_ms": 457.1621669999999,
+        "rss_kib": 85296,
+        "ps_cpu_percent_lifetime": 38.7
+      },
+      {
+        "observed_ms": 671.722625000001,
+        "rss_kib": 103424,
+        "ps_cpu_percent_lifetime": 50.8
+      },
+      {
+        "observed_ms": 889.1711670000007,
+        "rss_kib": 104800,
+        "ps_cpu_percent_lifetime": 42.2
+      },
+      {
+        "observed_ms": 1103.8566669999987,
+        "rss_kib": 108624,
+        "ps_cpu_percent_lifetime": 60.5
+      },
+      {
+        "observed_ms": 1327.0912089999988,
+        "rss_kib": 112480,
+        "ps_cpu_percent_lifetime": 87.1
+      },
+      {
+        "observed_ms": 1551.7298749999995,
+        "rss_kib": 114400,
+        "ps_cpu_percent_lifetime": 92.7
+      },
+      {
+        "observed_ms": 1780.5220420000012,
+        "rss_kib": 123376,
+        "ps_cpu_percent_lifetime": 97.5
+      },
+      {
+        "observed_ms": 2006.4406249999997,
+        "rss_kib": 123488,
+        "ps_cpu_percent_lifetime": 98.3
+      }
+    ],
+    "stderr": [
+      "2026-11-20 18:37:59.211 weather-gpui-p0[34647:2696074] error messaging the mach port for IMKCFRunLoopWakeUpReliable"
+    ],
+    "exit": 0,
+    "process_duration_ms": 2211.563792
+  },
+  {
+    "iteration": 11,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 51.87820799999798,
+        "event": "process-start",
+        "elapsed_ms": 8.3e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 524.3722909999988,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 472.52391700000004,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 533.3813750000012,
+        "event": "window-opened",
+        "elapsed_ms": 481.553917,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 604.7530409999986,
+        "event": "runtime-reply",
+        "elapsed_ms": 552.8960000000001,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2178.400499999999,
+        "event": "quit-request",
+        "elapsed_ms": 2126.490375,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2178.8106660000003,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2126.9865,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2178.938207999998,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2127.122417,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 42.808291000000054,
+        "rss_kib": 7648,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 270.5499160000002,
+        "rss_kib": 47280,
+        "ps_cpu_percent_lifetime": 20.2
+      },
+      {
+        "observed_ms": 488.8807909999997,
+        "rss_kib": 85328,
+        "ps_cpu_percent_lifetime": 36.3
+      },
+      {
+        "observed_ms": 704.8653330000008,
+        "rss_kib": 103440,
+        "ps_cpu_percent_lifetime": 49.1
+      },
+      {
+        "observed_ms": 920.7780409999984,
+        "rss_kib": 105168,
+        "ps_cpu_percent_lifetime": 38.6
+      },
+      {
+        "observed_ms": 1134.9229160000007,
+        "rss_kib": 109088,
+        "ps_cpu_percent_lifetime": 65.4
+      },
+      {
+        "observed_ms": 1348.1983329999991,
+        "rss_kib": 112544,
+        "ps_cpu_percent_lifetime": 86.4
+      },
+      {
+        "observed_ms": 1586.278,
+        "rss_kib": 122560,
+        "ps_cpu_percent_lifetime": 92.9
+      },
+      {
+        "observed_ms": 1827.9505,
+        "rss_kib": 123056,
+        "ps_cpu_percent_lifetime": 98.5
+      },
+      {
+        "observed_ms": 2053.8148330000004,
+        "rss_kib": 123056,
+        "ps_cpu_percent_lifetime": 102.7
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2257.918041
+  },
+  {
+    "iteration": 12,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 43.09333399999815,
+        "event": "process-start",
+        "elapsed_ms": 4.2e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 528.2712499999996,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 485.213417,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 533.2354170000002,
+        "event": "window-opened",
+        "elapsed_ms": 490.14012499999995,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 564.365875,
+        "event": "runtime-reply",
+        "elapsed_ms": 521.33075,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2139.472874999999,
+        "event": "quit-request",
+        "elapsed_ms": 2096.408167,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2140.008124999998,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2096.962875,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2140.136083999998,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2097.134375,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 34.11654199999958,
+        "rss_kib": 8592,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 252.22404199999815,
+        "rss_kib": 44944,
+        "ps_cpu_percent_lifetime": 16.4
+      },
+      {
+        "observed_ms": 463.4579589999994,
+        "rss_kib": 77696,
+        "ps_cpu_percent_lifetime": 35.8
+      },
+      {
+        "observed_ms": 679.4704589999974,
+        "rss_kib": 102480,
+        "ps_cpu_percent_lifetime": 50.8
+      },
+      {
+        "observed_ms": 893.5189169999979,
+        "rss_kib": 104128,
+        "ps_cpu_percent_lifetime": 41.5
+      },
+      {
+        "observed_ms": 1106.417541999999,
+        "rss_kib": 107856,
+        "ps_cpu_percent_lifetime": 62.1
+      },
+      {
+        "observed_ms": 1331.2550839999985,
+        "rss_kib": 111280,
+        "ps_cpu_percent_lifetime": 77.9
+      },
+      {
+        "observed_ms": 1565.8064169999975,
+        "rss_kib": 113392,
+        "ps_cpu_percent_lifetime": 89.0
+      },
+      {
+        "observed_ms": 1795.878124999998,
+        "rss_kib": 122368,
+        "ps_cpu_percent_lifetime": 95.5
+      },
+      {
+        "observed_ms": 2026.436874999998,
+        "rss_kib": 122480,
+        "ps_cpu_percent_lifetime": 97.8
+      }
+    ],
+    "stderr": [
+      "2026-11-20 18:38:03.269 weather-gpui-p0[34756:2696527] error messaging the mach port for IMKCFRunLoopWakeUpReliable"
+    ],
+    "exit": 0,
+    "process_duration_ms": 2231.6066669999977
+  },
+  {
+    "iteration": 13,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 55.196584000000826,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 499.8503750000012,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 444.716416,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 505.8340000000001,
+        "event": "window-opened",
+        "elapsed_ms": 450.71729100000005,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 571.4919999999993,
+        "event": "runtime-reply",
+        "elapsed_ms": 516.293,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2141.1802919999977,
+        "event": "quit-request",
+        "elapsed_ms": 2086.04775,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2141.7874589999997,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2086.696458,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2141.9499589999978,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2086.8386659999996,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 45.04316699999933,
+        "rss_kib": 8576,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 273.4880420000003,
+        "rss_kib": 47264,
+        "ps_cpu_percent_lifetime": 21.7
+      },
+      {
+        "observed_ms": 492.76675000000125,
+        "rss_kib": 85680,
+        "ps_cpu_percent_lifetime": 37.5
+      },
+      {
+        "observed_ms": 708.1667090000003,
+        "rss_kib": 103712,
+        "ps_cpu_percent_lifetime": 51.2
+      },
+      {
+        "observed_ms": 922.3942090000002,
+        "rss_kib": 106304,
+        "ps_cpu_percent_lifetime": 37.0
+      },
+      {
+        "observed_ms": 1147.540750000001,
+        "rss_kib": 109952,
+        "ps_cpu_percent_lifetime": 68.7
+      },
+      {
+        "observed_ms": 1384.729874999998,
+        "rss_kib": 113824,
+        "ps_cpu_percent_lifetime": 88.0
+      },
+      {
+        "observed_ms": 1627.824583999999,
+        "rss_kib": 123008,
+        "ps_cpu_percent_lifetime": 95.4
+      },
+      {
+        "observed_ms": 1855.6388340000005,
+        "rss_kib": 123120,
+        "ps_cpu_percent_lifetime": 97.4
+      },
+      {
+        "observed_ms": 2079.666834000001,
+        "rss_kib": 123120,
+        "ps_cpu_percent_lifetime": 97.4
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2284.7476249999977
+  },
+  {
+    "iteration": 14,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 36.426750000000396,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 475.5899590000006,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 439.22695899999997,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 481.94245899999896,
+        "event": "window-opened",
+        "elapsed_ms": 445.600792,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 512.8888750000016,
+        "event": "runtime-reply",
+        "elapsed_ms": 476.5185,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2086.696374999999,
+        "event": "quit-request",
+        "elapsed_ms": 2050.31725,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2087.401584000002,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2051.007875,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2087.521334000002,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2051.172417,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 24.263499999999993,
+        "rss_kib": 3280,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 240.62337500000197,
+        "rss_kib": 45888,
+        "ps_cpu_percent_lifetime": 17.5
+      },
+      {
+        "observed_ms": 458.4717090000012,
+        "rss_kib": 85568,
+        "ps_cpu_percent_lifetime": 38.0
+      },
+      {
+        "observed_ms": 673.8655840000014,
+        "rss_kib": 103744,
+        "ps_cpu_percent_lifetime": 52.3
+      },
+      {
+        "observed_ms": 888.9670420000009,
+        "rss_kib": 106144,
+        "ps_cpu_percent_lifetime": 37.6
+      },
+      {
+        "observed_ms": 1118.4165840000019,
+        "rss_kib": 109872,
+        "ps_cpu_percent_lifetime": 70.9
+      },
+      {
+        "observed_ms": 1351.5365840000015,
+        "rss_kib": 113664,
+        "ps_cpu_percent_lifetime": 87.4
+      },
+      {
+        "observed_ms": 1586.0601669999994,
+        "rss_kib": 122976,
+        "ps_cpu_percent_lifetime": 94.7
+      },
+      {
+        "observed_ms": 1817.6982919999994,
+        "rss_kib": 123120,
+        "ps_cpu_percent_lifetime": 97.9
+      },
+      {
+        "observed_ms": 2049.5139170000025,
+        "rss_kib": 123120,
+        "ps_cpu_percent_lifetime": 99.0
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2254.6036250000016
+  },
+  {
+    "iteration": 15,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 39.312332999998034,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 466.4563749999999,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 427.157833,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 472.8049169999977,
+        "event": "window-opened",
+        "elapsed_ms": 433.522333,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 537.8456250000028,
+        "event": "runtime-reply",
+        "elapsed_ms": 498.5605,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2111.8732500000024,
+        "event": "quit-request",
+        "elapsed_ms": 2072.59075,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2112.4213330000002,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2073.192333,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2112.5474170000016,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2073.303041,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 29.218791999998217,
+        "rss_kib": 2368,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 248.45958299999893,
+        "rss_kib": 47424,
+        "ps_cpu_percent_lifetime": 16.5
+      },
+      {
+        "observed_ms": 466.7067080000003,
+        "rss_kib": 92928,
+        "ps_cpu_percent_lifetime": 36.9
+      },
+      {
+        "observed_ms": 683.1148329999976,
+        "rss_kib": 103568,
+        "ps_cpu_percent_lifetime": 45.2
+      },
+      {
+        "observed_ms": 896.7498330000012,
+        "rss_kib": 106304,
+        "ps_cpu_percent_lifetime": 37.4
+      },
+      {
+        "observed_ms": 1130.5564170000011,
+        "rss_kib": 110144,
+        "ps_cpu_percent_lifetime": 69.1
+      },
+      {
+        "observed_ms": 1361.168708000001,
+        "rss_kib": 113920,
+        "ps_cpu_percent_lifetime": 86.5
+      },
+      {
+        "observed_ms": 1583.6813330000014,
+        "rss_kib": 122960,
+        "ps_cpu_percent_lifetime": 94.2
+      },
+      {
+        "observed_ms": 1812.774417,
+        "rss_kib": 123072,
+        "ps_cpu_percent_lifetime": 97.4
+      },
+      {
+        "observed_ms": 2031.8743329999975,
+        "rss_kib": 123072,
+        "ps_cpu_percent_lifetime": 98.2
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2236.9677920000013
+  },
+  {
+    "iteration": 16,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 21.643208999996943,
+        "event": "process-start",
+        "elapsed_ms": 4.2e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 466.69149999999604,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 445.049667,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 472.52812499999663,
+        "event": "window-opened",
+        "elapsed_ms": 450.947625,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 531.8509169999999,
+        "event": "runtime-reply",
+        "elapsed_ms": 510.2225419999999,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2106.473958999999,
+        "event": "quit-request",
+        "elapsed_ms": 2084.8277080000003,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2107.0683339999973,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2085.4616250000004,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2107.151375000001,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2085.5877920000003,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 12.815624999994668,
+        "rss_kib": 8560,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 228.7784999999971,
+        "rss_kib": 47104,
+        "ps_cpu_percent_lifetime": 23.3
+      },
+      {
+        "observed_ms": 446.56599999999713,
+        "rss_kib": 85456,
+        "ps_cpu_percent_lifetime": 40.0
+      },
+      {
+        "observed_ms": 660.5991670000009,
+        "rss_kib": 103504,
+        "ps_cpu_percent_lifetime": 52.7
+      },
+      {
+        "observed_ms": 877.8531249999944,
+        "rss_kib": 105776,
+        "ps_cpu_percent_lifetime": 37.8
+      },
+      {
+        "observed_ms": 1107.987291999997,
+        "rss_kib": 109408,
+        "ps_cpu_percent_lifetime": 71.1
+      },
+      {
+        "observed_ms": 1335.2137919999975,
+        "rss_kib": 113120,
+        "ps_cpu_percent_lifetime": 88.1
+      },
+      {
+        "observed_ms": 1550.037374999995,
+        "rss_kib": 122784,
+        "ps_cpu_percent_lifetime": 93.8
+      },
+      {
+        "observed_ms": 1796.9237920000012,
+        "rss_kib": 122896,
+        "ps_cpu_percent_lifetime": 96.8
+      },
+      {
+        "observed_ms": 2024.7423749999953,
+        "rss_kib": 122896,
+        "ps_cpu_percent_lifetime": 98.4
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2229.817833999995
+  },
+  {
+    "iteration": 17,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 31.33345799999887,
+        "event": "process-start",
+        "elapsed_ms": 8.3e-05,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 489.12729199999916,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 457.798166,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 493.7262079999982,
+        "event": "window-opened",
+        "elapsed_ms": 462.443333,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 571.894125,
+        "event": "runtime-reply",
+        "elapsed_ms": 540.4892500000001,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2146.6677499999987,
+        "event": "quit-request",
+        "elapsed_ms": 2115.3057080000003,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2147.225582999994,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2115.9644160000003,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2147.3365829999975,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2116.086958,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 21.010624999995287,
+        "rss_kib": 2000,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 237.14270799999326,
+        "rss_kib": 47040,
+        "ps_cpu_percent_lifetime": 23.9
+      },
+      {
+        "observed_ms": 451.5678329999986,
+        "rss_kib": 85456,
+        "ps_cpu_percent_lifetime": 26.8
+      },
+      {
+        "observed_ms": 670.5548329999971,
+        "rss_kib": 103824,
+        "ps_cpu_percent_lifetime": 53.4
+      },
+      {
+        "observed_ms": 883.3537919999941,
+        "rss_kib": 105456,
+        "ps_cpu_percent_lifetime": 40.1
+      },
+      {
+        "observed_ms": 1101.605124999999,
+        "rss_kib": 109136,
+        "ps_cpu_percent_lifetime": 69.0
+      },
+      {
+        "observed_ms": 1330.4579579999968,
+        "rss_kib": 112880,
+        "ps_cpu_percent_lifetime": 78.5
+      },
+      {
+        "observed_ms": 1560.2775829999941,
+        "rss_kib": 121216,
+        "ps_cpu_percent_lifetime": 93.2
+      },
+      {
+        "observed_ms": 1794.180874999995,
+        "rss_kib": 123360,
+        "ps_cpu_percent_lifetime": 95.3
+      },
+      {
+        "observed_ms": 2026.793749999996,
+        "rss_kib": 123360,
+        "ps_cpu_percent_lifetime": 99.5
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2231.8846249999992
+  },
+  {
+    "iteration": 18,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 49.916084000003025,
+        "event": "process-start",
+        "elapsed_ms": 0.000166,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 470.05420900000416,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 420.174875,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 476.13345900000326,
+        "event": "window-opened",
+        "elapsed_ms": 426.272208,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 540.6665000000004,
+        "event": "runtime-reply",
+        "elapsed_ms": 490.78304099999997,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2110.660000000003,
+        "event": "quit-request",
+        "elapsed_ms": 2060.786083,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2111.1864590000023,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2061.332833,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2111.2871670000004,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2061.464208,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 41.2499170000018,
+        "rss_kib": 8592,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 258.098167,
+        "rss_kib": 47424,
+        "ps_cpu_percent_lifetime": 24.2
+      },
+      {
+        "observed_ms": 474.61141700000553,
+        "rss_kib": 94080,
+        "ps_cpu_percent_lifetime": 26.2
+      },
+      {
+        "observed_ms": 691.045041999999,
+        "rss_kib": 103696,
+        "ps_cpu_percent_lifetime": 50.1
+      },
+      {
+        "observed_ms": 900.8089169999992,
+        "rss_kib": 106480,
+        "ps_cpu_percent_lifetime": 36.9
+      },
+      {
+        "observed_ms": 1131.535208999999,
+        "rss_kib": 110240,
+        "ps_cpu_percent_lifetime": 74.0
+      },
+      {
+        "observed_ms": 1367.2035000000024,
+        "rss_kib": 114080,
+        "ps_cpu_percent_lifetime": 88.9
+      },
+      {
+        "observed_ms": 1592.4009590000026,
+        "rss_kib": 123152,
+        "ps_cpu_percent_lifetime": 94.6
+      },
+      {
+        "observed_ms": 1840.401374999999,
+        "rss_kib": 123264,
+        "ps_cpu_percent_lifetime": 97.9
+      },
+      {
+        "observed_ms": 2083.2987500000045,
+        "rss_kib": 123264,
+        "ps_cpu_percent_lifetime": 98.6
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2288.411416999999
+  },
+  {
+    "iteration": 19,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 43.08579100000287,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 481.02437500000406,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 437.991167,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 487.4541249999993,
+        "event": "window-opened",
+        "elapsed_ms": 444.43879200000003,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 555.3527080000009,
+        "event": "runtime-reply",
+        "elapsed_ms": 512.315375,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2128.054666000004,
+        "event": "quit-request",
+        "elapsed_ms": 2084.970167,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2128.669500000001,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2085.640542,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2128.7551659999976,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2085.758083,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 32.91291600000079,
+        "rss_kib": 3280,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 251.94887500000362,
+        "rss_kib": 47376,
+        "ps_cpu_percent_lifetime": 17.3
+      },
+      {
+        "observed_ms": 470.00779100000045,
+        "rss_kib": 85536,
+        "ps_cpu_percent_lifetime": 36.7
+      },
+      {
+        "observed_ms": 684.9664160000018,
+        "rss_kib": 103504,
+        "ps_cpu_percent_lifetime": 51.1
+      },
+      {
+        "observed_ms": 897.0188750000005,
+        "rss_kib": 105296,
+        "ps_cpu_percent_lifetime": 37.4
+      },
+      {
+        "observed_ms": 1119.5311660000016,
+        "rss_kib": 109328,
+        "ps_cpu_percent_lifetime": 63.3
+      },
+      {
+        "observed_ms": 1340.6435409999985,
+        "rss_kib": 112944,
+        "ps_cpu_percent_lifetime": 84.7
+      },
+      {
+        "observed_ms": 1572.5030409999974,
+        "rss_kib": 122992,
+        "ps_cpu_percent_lifetime": 95.0
+      },
+      {
+        "observed_ms": 1801.8083750000003,
+        "rss_kib": 123104,
+        "ps_cpu_percent_lifetime": 96.4
+      },
+      {
+        "observed_ms": 2032.069415999999,
+        "rss_kib": 123104,
+        "ps_cpu_percent_lifetime": 95.3
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2237.1695000000004
+  },
+  {
+    "iteration": 20,
+    "cache_state": "warm-process; OS filesystem/shader caches uncontrolled",
+    "events": [
+      {
+        "observed_ms": 41.29216600000518,
+        "event": "process-start",
+        "elapsed_ms": 0.000125,
+        "detail": "GPUI Kit 0.10.0 / synthetic corpus"
+      },
+      {
+        "observed_ms": 459.4808750000041,
+        "event": "first-paint-submitted",
+        "elapsed_ms": 418.214208,
+        "detail": "two-series canvas; presentation time not measured"
+      },
+      {
+        "observed_ms": 465.29770800000136,
+        "event": "window-opened",
+        "elapsed_ms": 424.076,
+        "detail": "native window created, not proof of IME or frame presentation"
+      },
+      {
+        "observed_ms": 495.08137500000515,
+        "event": "runtime-reply",
+        "elapsed_ms": 453.818708,
+        "detail": "Tokio timer → oneshot → GPUI 主线程回复"
+      },
+      {
+        "observed_ms": 2070.0592909999996,
+        "event": "quit-request",
+        "elapsed_ms": 2028.7902080000001,
+        "detail": "automatic P0 smoke timeout"
+      },
+      {
+        "observed_ms": 2070.564666000003,
+        "event": "runtime-shutdown-begin",
+        "elapsed_ms": 2029.3386249999999,
+        "detail": "100ms timeout within GPUI 200ms quit hook"
+      },
+      {
+        "observed_ms": 2070.667916000005,
+        "event": "runtime-shutdown-end",
+        "elapsed_ms": 2029.456333,
+        "detail": "P0 timer task only; no engine cleanup"
+      }
+    ],
+    "samples": [
+      {
+        "observed_ms": 31.428166000004865,
+        "rss_kib": 8592,
+        "ps_cpu_percent_lifetime": 0.0
+      },
+      {
+        "observed_ms": 246.33366599999817,
+        "rss_kib": 47488,
+        "ps_cpu_percent_lifetime": 20.1
+      },
+      {
+        "observed_ms": 463.04737500000215,
+        "rss_kib": 94112,
+        "ps_cpu_percent_lifetime": 37.7
+      },
+      {
+        "observed_ms": 679.7311660000034,
+        "rss_kib": 103744,
+        "ps_cpu_percent_lifetime": 51.2
+      },
+      {
+        "observed_ms": 892.8174159999998,
+        "rss_kib": 105584,
+        "ps_cpu_percent_lifetime": 35.2
+      },
+      {
+        "observed_ms": 1106.463791000003,
+        "rss_kib": 109296,
+        "ps_cpu_percent_lifetime": 63.5
+      },
+      {
+        "observed_ms": 1339.3907499999998,
+        "rss_kib": 113104,
+        "ps_cpu_percent_lifetime": 85.6
+      },
+      {
+        "observed_ms": 1569.0750830000013,
+        "rss_kib": 123264,
+        "ps_cpu_percent_lifetime": 92.0
+      },
+      {
+        "observed_ms": 1808.131708000005,
+        "rss_kib": 123376,
+        "ps_cpu_percent_lifetime": 97.3
+      },
+      {
+        "observed_ms": 2040.3779580000005,
+        "rss_kib": 123376,
+        "ps_cpu_percent_lifetime": 99.2
+      }
+    ],
+    "exit": 0,
+    "process_duration_ms": 2245.472165999999
+  }
+]

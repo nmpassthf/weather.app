@@ -1,0 +1,10 @@
+{
+  "command": [
+    "env",
+    "WEATHER_P0_QUIT_AFTER_MS=2000",
+    "weather-renderer/gpui-p0/target/debug/weather-gpui-p0"
+  ],
+  "exit": 0,
+  "seconds": 3.871,
+  "ended_utc": "2026-11-20T10:27:31.132674+00:00"
+}

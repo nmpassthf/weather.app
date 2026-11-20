@@ -1,0 +1,687 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling tokio v1.45.1
+   Compiling weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
+   Compiling objc2-exception-helper v0.1.1
+   Compiling rusqlite v0.32.1
+   Compiling weather-manifest v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/manifest)
+   Compiling objc2 v0.6.5
+   Compiling tauri v2.12.7
+   Compiling tauri-macros v2.7.6
+   Compiling objc2-foundation v0.3.2
+   Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+   Compiling block2 v0.6.2
+   Compiling objc2-core-foundation v0.3.2
+   Compiling wry v0.57.3
+   Compiling dispatch2 v0.3.1
+   Compiling hyper v1.12.0
+   Compiling tower v0.5.3
+   Compiling tokio-rustls v0.26.6
+   Compiling tokio-util v0.7.18
+   Compiling tower-http v0.6.11
+   Compiling hyper-util v0.1.21
+   Compiling zeromq v0.6.0
+   Compiling hyper-rustls v0.27.10
+   Compiling objc2-quartz-core v0.3.2
+   Compiling reqwest v0.12.28
+   Compiling objc2-app-kit v0.3.2
+   Compiling weather-configure v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/conf)
+   Compiling weather-utils v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/utils)
+   Compiling weather-db v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/db)
+   Compiling weather-updater v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/updater)
+   Compiling weather-renderer-common v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/common)
+   Compiling objc2-web-kit v0.3.2
+   Compiling weather-engine v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/engine)
+   Compiling tao v0.37.3
+   Compiling tauri-runtime v2.12.4
+   Compiling weather-tui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/tui)
+   Compiling window-vibrancy v0.8.1
+   Compiling muda v0.20.0
+   Compiling weather-daemon v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/daemon)
+   Compiling tauri-runtime-wry v2.12.5
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 07s
+     Running unittests src/lib.rs (target/debug/deps/weather_app_lib-04cce7a2bd0d36f3)
+
+running 17 tests
+test gui_cache::tests::default_cache_path_is_next_to_gui_config ... ok
+test gui_config::tests::defaults_next_to_engine_config ... ok
+test gui_cache::tests::explicit_cache_path_is_resolved_relative_to_current_directory ... ok
+test gui_cache::tests::stale_engine_fallback_is_not_prepared_for_storage ... ok
+test gui_config::tests::explicit_gui_path_takes_precedence ... ok
+test tests::missing_daemon_command_has_an_actionable_chinese_message ... ok
+test tests::resource_assembler_combines_contiguous_chunks ... ok
+test tests::resource_assembler_rejects_nonadvancing_and_oversized_responses ... ok
+test tests::resource_assembler_rejects_unspecified_transfer_state ... ok
+test tests::resource_assembler_waits_for_pending_responses_without_advancing ... ok
+test gui_config::tests::unsupported_config_is_not_overwritten ... ok
+test tests::gui_exit_preparation_finishes_shutdown_before_returning ... ok
+test gui_config::tests::debug_update_is_persisted_and_reloaded ... ok
+test gui_config::tests::missing_config_is_created_with_debug_disabled ... ok
+test gui_cache::tests::cache_keeps_only_allowed_current_day_snapshots ... ok
+test gui_cache::tests::corrupt_snapshot_is_pruned_without_hiding_valid_rows ... ok
+test gui_cache::tests::next_day_access_prunes_previous_day ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running unittests src/main.rs (target/debug/deps/weather_app-df64b44b36f1dc80)
+
+running 4 tests
+test tests::component_argument_lists_have_compatible_argv_zero ... ok
+test tests::launch_environment_selects_default_frontend ... ok
+test tests::explicit_selectors_override_launch_environment ... ok
+test tests::busybox_aliases_select_components ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_build_support-ada80bd6faaf2a65)
+
+running 1 test
+test tests::dirty_suffix_is_stable ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_configure-165b9ebd66d81787)
+
+running 48 tests
+test defaults::tests::default_weather_refresh_interval_is_ten_minutes ... ok
+test load::tests::accepts_short_hmac_key_when_enabled ... ok
+test load::tests::accepts_default_db_timezone ... ok
+test load::tests::accepts_empty_hmac_key_when_disabled ... ok
+test defaults::tests::empty_provider_network_is_omitted_from_default_toml ... ok
+test load::tests::ipc_default_endpoints_match_schema_constants ... ok
+test load::tests::failed_migration_does_not_expose_partial_mutation ... ok
+test load::tests::current_config_without_log_level_uses_info ... ok
+test load::tests::legacy_v1_rejects_non_tcp_transport ... ok
+test load::tests::current_config_without_network_uses_compatible_defaults ... ok
+test defaults::tests::network_tables_serialize_at_global_and_provider_scopes ... ok
+test load::tests::migration_runner_accepts_an_appended_contiguous_step ... ok
+test load::tests::migration_runner_rejects_registry_gaps ... ok
+test load::tests::rejects_empty_disabled_station ... ok
+test load::tests::rejects_empty_enabled_station ... ok
+test load::tests::rejects_empty_hmac_key_when_enabled ... ok
+test load::tests::legacy_v1_load_is_read_only ... ok
+test load::tests::current_shape_rejects_unknown_fields ... ok
+test load::tests::rejects_hmac_env_key_without_env_name ... ok
+test load::tests::rejects_invalid_db_timezone ... ok
+test load::tests::rejects_invalid_hmac_mode ... ok
+test load::tests::rejects_overlong_hmac_key ... ok
+test load::tests::rejects_same_rpc_and_pub_endpoint ... ok
+test load::tests::rejects_station_duplicates_after_normalization ... ok
+test load::tests::valid_config_passes ... ok
+test load::tests::validate_rejects_invalid_engine_log_level ... ok
+test load::tests::validate_rejects_wrong_config_version ... ok
+test normalize::tests::normalizes_all_stations_without_changing_order_or_state ... ok
+test load::tests::validates_global_and_provider_network_proxy_urls ... ok
+test load::tests::rejects_future_missing_and_invalid_versions ... ok
+test proto_conv::tests::empty_wire_log_level_uses_info ... ok
+test proto_conv::tests::inbound_legacy_wire_fields_do_not_affect_internal_config ... ok
+test load::tests::load_rejects_missing_config_version ... ok
+test proto_conv::tests::outbound_legacy_wire_fields_are_stable ... ok
+test proto_conv::tests::roundtrip_app_config_preserves_all_live_fields ... ok
+test load::tests::legacy_v1_shape_rejects_unknown_fields ... ok
+test validate::tests::identical_config_passes ... ok
+test validate::tests::ipc_partial_eq_works ... ok
+test state::tests::late_subscriber_observes_latest_config ... ok
+test state::tests::existing_subscriber_and_get_share_the_same_value ... ok
+test load::tests::legacy_v1_shape_rejects_missing_fields ... ok
+test validate::tests::restart_required_fields_have_stable_order ... ok
+test validate::tests::updater_ttl_changes_are_hot ... ok
+test validate::tests::stations_change_allowed ... ok
+test load::tests::ensuring_config_has_no_component_manifest_side_effect ... ok
+test load::tests::engine_startup_persists_migration_and_normalization_once ... ok
+test persist::tests::atomic_write_leaves_no_temporary_file ... ok
+test persist::tests::dropping_prepared_config_preserves_target_without_manifest_side_effects ... ok
+
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_daemon-49af310288f23d6f)
+
+running 57 tests
+test cli::tests::owner_token_requires_foreground_mode ... ok
+test cli::tests::parses_run_log_level_override ... ok
+test cli::tests::parses_service_reinstall_no_modification_service ... ok
+test cli::tests::parses_service_install_no_modification_service ... ok
+test cli::tests::parses_foreground_owner_token ... ok
+test logging::tests::level_encoding_round_trips ... ok
+test probe::tests::classification_covers_all_probe_states ... ok
+test cli::tests::parses_service_reinstall_systemd_with_install_options ... ok
+test cli::tests::parses_status_probe_options ... ok
+test cli::tests::parses_stop_config ... ok
+test cli::tests::parses_service_remove_layout_options ... ok
+test cli::tests::rejects_unknown_run_log_level ... ok
+test logging::tests::only_weather_targets_are_enabled ... ok
+test cli::tests::parses_windows_service_mode_and_rejects_foreground ... ok
+test probe::tests::lock_age_prefers_versioned_start_time_over_file_mtime ... ok
+test probe::tests::observing_a_missing_lock_is_read_only ... ok
+test probe::tests::default_probe_adopts_a_ready_engine_from_another_config ... ok
+test probe::tests::tcp_reachability_uses_a_bounded_connect ... ok
+test service::helper::tests::application_binary_name_is_canonical ... ok
+test probe::tests::missing_config_probe_does_not_create_any_local_state ... ok
+test probe::tests::observing_an_exclusive_lock_reports_held ... ok
+test probe::tests::observing_a_held_lock_exposes_supported_metadata ... ok
+test probe::tests::observing_a_free_lock_preserves_its_inode_and_contents ... ok
+test service::helper::tests::cleanup_ignores_only_missing_paths ... ok
+test probe::tests::legacy_config_probe_migrates_only_in_memory ... ok
+test service::helper::tests::copy_binary_skips_the_same_file ... ok
+test service::helper::tests::copy_binary_skips_a_hard_link_to_the_destination ... ok
+test probe::tests::default_probe_keeps_a_matching_ready_engine_classified_as_matching ... ok
+test service::helper::tests::copy_binary_returns_destination_path ... ok
+test service::helper::tests::service_layout_uses_the_external_config_manifest ... ok
+test service::linux::systemd::tests::generated_unit_uses_the_multicall_daemon_subcommand ... ok
+test service::linux::systemd::tests::install_service_reloads_enables_and_starts ... ok
+test service::linux::systemd::tests::manual_install_output_prints_systemctl_next_steps ... ok
+test service::linux::systemd::tests::manual_reinstall_output_prints_stop_step ... ok
+test service::linux::systemd::tests::reinstall_output_omits_systemctl_next_steps ... ok
+test service::linux::systemd::tests::reinstall_rejects_missing_unit_without_side_effects ... ok
+test service::linux::systemd::tests::reinstall_stop_failure_prevents_install ... ok
+test service::linux::systemd::tests::reinstall_system_omits_user_flag ... ok
+test service::linux::systemd::tests::reinstall_user_stops_installs_reloads_and_starts ... ok
+test service::helper::tests::copy_binary_skips_a_symlink_to_the_destination ... ok
+test service::linux::systemd::tests::remove_unit_reload_failure_is_reported ... ok
+test service::linux::systemd::tests::remove_unit_disable_failure_preserves_the_unit ... ok
+test probe::tests::status_instance_must_match_the_held_lock_metadata ... ok
+test service::linux::systemd::tests::missing_unit_still_cleans_the_selected_layout ... ok
+test service::linux::systemd::tests::remove_unit_stop_failure_preserves_the_unit ... ok
+test service::linux::systemd::tests::remove_unit_stops_disables_removes_and_reloads ... ok
+test service::tests::backend_support_matrix_is_explicit ... ok
+test stop::tests::rejected_shutdown_preserves_engine_diagnostics ... ok
+test stop::tests::accepted_shutdown_response_is_validated ... ok
+test stop::tests::signed_shutdown_response_requires_the_expected_hmac ... ok
+test service::helper::tests::cleanup_continues_after_error_and_preserves_manifest_for_retry ... ok
+test service::linux::systemd::tests::uninstall_removes_only_the_selected_scope_unit ... ok
+test service::linux::systemd::tests::uninstall_command_failure_skips_component_cleanup ... ok
+test service::helper::tests::install_records_components_next_to_an_external_config ... ok
+test service::helper::tests::cleanup_removes_custom_external_config_components ... ok
+test service::helper::tests::partial_cleanup_is_repeatable_and_preserves_the_manifest ... ok
+test stop::tests::stop_command_shuts_down_a_running_daemon_and_waits_for_exit ... ok
+
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_db-092d8afa8740dd10)
+
+running 44 tests
+test actor::tests::dropping_last_clone_closes_channel_and_reaps_worker ... ok
+test actor::tests::initialization_error_joins_worker_before_returning ... ok
+test actor::tests::concurrent_shutdown_is_idempotent_and_joins_once ... ok
+test actor::tests::canceled_shutdown_caller_does_not_cancel_reaping ... ok
+test actor::tests::finalizer_panic_poisons_commands_but_not_shutdown ... ok
+test actor::tests::pre_ready_panic_disconnects_readiness_and_joins_worker ... ok
+test actor::tests::aborted_bundle_caller_still_finalizes_and_clears_pending_marker ... ok
+test migration::tests::appended_v2_failure_rolls_back_schema_and_history ... ok
+test actor::tests::finalize_failure_keeps_pending_marker_and_invokes_callback ... ok
+test migration::tests::failed_migration_rolls_back_schema_and_version ... ok
+test migration::tests::rejects_gap_name_mismatch_and_future_version ... ok
+test actor::tests::admitted_bundle_finishes_before_shutdown_checkpoint_and_join ... ok
+test paths::tests::appends_suffixes_to_the_complete_database_path ... ok
+test migration::tests::rejects_non_empty_database_without_migration_history ... ok
+test paths::tests::preserves_non_utf8_database_names ... ok
+test migration::tests::appended_v2_runs_after_v1_and_is_recorded ... ok
+test migration::tests::fresh_database_applies_v1_and_reopens ... ok
+test storage::tests::all_city_scopes_include_empty_caches_in_canonical_order ... ok
+test actor::tests::normal_command_admission_is_linearized_with_shutdown ... ok
+test storage::tests::corrupted_protobuf_reports_row_identity ... ok
+test storage::tests::catalog_replace_invalidates_derived_station_mappings_in_the_same_scope ... ok
+test actor::tests::clear_marker_failure_keeps_pending_marker_and_invokes_callback ... ok
+test storage::tests::failed_replace_rolls_back_rows_and_cache_state ... ok
+test storage::tests::fetch_log_retention_prunes_by_age_and_optional_row_limit ... ok
+test actor::tests::post_ready_worker_panic_publishes_one_stable_terminal_outcome ... ok
+test storage::tests::history_snapshot_pages_are_recent_first_but_returned_in_chronological_order ... ok
+test storage::tests::all_city_scopes_reject_count_mismatches_and_rows_without_state ... ok
+test storage::tests::older_same_day_snapshot_cannot_overwrite_newer_history ... ok
+test storage::tests::persisted_protobuf_fixture_remains_wire_compatible ... ok
+test storage::tests::protobuf_history_round_trips_and_rejects_bad_uuid ... ok
+test storage::tests::provider_catalogs_are_isolated_and_empty_is_cached ... ok
+test storage::tests::replace_removes_stale_rows_and_orphaned_city_scopes ... ok
+test storage::tests::timezone_inputs_are_validated_before_state_changes ... ok
+test storage::tests::timezone_collision_keeps_latest_complete_snapshot ... ok
+test storage::tests::timezone_failure_rolls_back_table_and_metadata ... ok
+test storage::tests::timezone_pending_marker_is_written_only_for_real_migration ... ok
+test validation::tests::rejects_invalid_catalog_identity_before_persistence ... ok
+test storage::tests::timezone_rebuild_rejects_extra_history_schema_objects_without_changes ... ok
+test storage::tests::timezone_rebuild_preserves_the_canonical_history_schema ... ok
+test storage::tests::timezone_staging_preserves_chained_moves ... ok
+test actor::tests::postcommit_failure_rejects_queued_and_new_commands_without_execution ... ok
+test storage::tests::pending_timezone_inspection_reads_committed_wal_state ... ok
+test storage::tests::mismatched_pending_timezone_is_rejected_before_recovery ... ok
+test paths::tests::existing_database_symlinks_share_data_and_sidecar_paths ... ok
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_engine-85f0a70f5efceec2)
+
+running 143 tests
+test catalog::tests::freshness_handles_clock_rollback_and_extreme_values ... ok
+test catalog::tests::freshness_is_strict_at_the_ttl_boundary ... ok
+test handlers::catalog::tests::cancelled_catalog_leader_is_replaced_by_its_waiter ... ok
+test handlers::catalog::tests::cancelled_population_leader_is_replaced_without_leaking_tasks ... ok
+test handlers::catalog::tests::fetch_log_failure_only_adds_a_warning ... ok
+test handlers::catalog::tests::cache_write_failure_returns_sorted_upstream_with_a_warning ... ok
+test handlers::catalog::tests::missing_catalogs_refresh_once_and_warm_hits_keep_database_order ... ok
+test handlers::catalog::tests::cache_reread_failure_returns_sorted_upstream_with_a_warning ... ok
+test handlers::catalog::tests::different_city_scopes_share_the_global_eight_request_limit ... ok
+test handlers::catalog::tests::fuzzy_pages_form_one_stable_deduplicated_candidate_sequence ... ok
+test handlers::catalog::tests::overlapping_city_refreshes_share_one_provider_call ... ok
+test handlers::catalog::tests::population_first_error_aborts_and_drains_other_scopes ... ok
+test handlers::catalog::tests::overlapping_provider_populations_share_one_flight ... ok
+test handlers::catalog::tests::population_rejects_duplicate_city_codes_across_scopes ... ok
+test handlers::catalog::tests::population_preserves_valid_upstream_when_city_cache_write_fails ... ok
+test handlers::catalog::tests::population_deadline_aborts_all_owned_provider_calls ... ok
+test handlers::catalog::tests::population_reuses_city_state_when_province_cache_writes_fail ... ok
+test handlers::catalog::tests::population_uses_stale_scopes_when_zero_ttl_refreshes_fail ... ok
+test handlers::catalog::tests::provider_population_uses_one_province_snapshot_at_zero_ttl ... ok
+test handlers::catalog::tests::provider_population_has_a_rolling_eight_scope_window ... ok
+test handlers::config::tests::aborted_prepare_cannot_block_or_overwrite_a_later_commit ... ok
+test handlers::catalog::tests::targeted_resolution_populates_only_its_matching_scope_and_reuses_mapping ... ok
+test handlers::catalog::tests::scoped_fuzzy_only_populates_the_requested_province ... ok
+test handlers::config::tests::restart_required_message_is_stable ... ok
+test handlers::catalog::tests::scoped_fuzzy_uses_stale_target_without_populating_other_provinces ... ok
+test handlers::config::tests::persistence_failure_does_not_apply_candidate ... ok
+test handlers::config::tests::unchanged_candidate_skips_persistence_and_watch_notification ... ok
+test handlers::envelope::tests::conditional_shutdown_requires_the_current_owner ... ok
+test handlers::events::tests::fetch_log_output_includes_failure_context ... ok
+test handlers::envelope::tests::empty_legacy_shutdown_payload_is_unconditional ... ok
+test handlers::events::tests::fetch_log_output_includes_warning_context ... ok
+test handlers::events::tests::fetch_log_output_skips_plain_success ... ok
+test handlers::catalog::tests::targeted_resolution_uses_one_nationwide_population_when_hint_is_unknown ... ok
+test handlers::events::tests::fetch_outcome_stays_synchronized_with_legacy_fields ... ok
+test handlers::events::tests::refresh_terminal_messages_distinguish_outcomes ... ok
+test handlers::events::tests::terminal_refresh_event_is_completed_and_not_started ... ok
+test handlers::failure::tests::internal_failure_preserves_typed_code_and_wire_message ... ok
+test handlers::fuzzy::tests::candidates_deduplicate_public_identities_after_stable_sorting ... ok
+test handlers::resource::tests::chunks_report_offsets_and_completion ... ok
+test handlers::fuzzy::tests::segmented_query_requires_every_token_to_match ... ok
+test handlers::fuzzy::tests::compact_and_delimited_region_city_queries_match_the_same_station ... ok
+test handlers::resource::tests::exact_end_is_an_empty_complete_chunk ... ok
+test handlers::resource::tests::offset_beyond_the_resource_is_rejected ... ok
+test handlers::resource::tests::pending_responses_do_not_advance_the_requested_offset ... ok
+test handlers::config::tests::provider_change_requires_restart_without_mutating_config ... ok
+test handlers::response::tests::paginate_clamps_offset_beyond_end ... ok
+test handlers::response::tests::paginate_handles_empty_input ... ok
+test handlers::response::tests::paginate_returns_first_page_with_more ... ok
+test handlers::response::tests::paginate_returns_last_page_without_more ... ok
+test handlers::response::tests::paginate_zero_page_size_yields_empty_page ... ok
+test handlers::temperature_history::tests::combines_all_historical_dates_with_latest_forecast ... ok
+test handlers::temperature_history::tests::historical_rows_fall_back_to_observed_temperature_range ... ok
+test handlers::config::tests::concurrent_updates_leave_disk_state_and_watch_consistent ... ok
+test handlers::temperature_history::tests::month_day_dates_choose_the_year_nearest_to_the_latest_snapshot ... ok
+test handlers::temperature_history::tests::older_history_pages_do_not_append_stale_forecasts ... ok
+test handlers::weather::tests::cached_daily_high_does_not_override_source_or_cross_dates ... ok
+test handlers::weather::tests::cached_daily_high_fills_only_missing_fields_for_today ... ok
+test handlers::weather::tests::cached_snapshot_must_be_from_same_local_date ... ok
+test handlers::weather::tests::cached_snapshot_requires_age_strictly_below_ttl ... ok
+test handlers::weather::tests::default_weather_request_requires_an_enabled_station ... ok
+test handlers::weather::tests::default_weather_request_uses_first_enabled_station ... ok
+test handlers::config::tests::update_succeeds_on_current_thread_runtime ... ok
+test handlers::catalog::tests::warm_provider_population_is_local_and_keeps_scope_order ... ok
+test handlers::catalog::tests::zero_ttl_refreshes_and_failures_fall_back_to_stale_and_empty_caches ... ok
+test handlers::resource::tests::handler_rejects_unregistered_resource_ids_without_calling_provider ... ok
+test handlers::weather::tests::municipality_air_parent_only_applies_to_district_stations ... ok
+test handlers::resource::tests::handler_fetches_once_then_reports_a_cache_hit ... ok
+test handlers::weather::tests::parent_alerts_follow_current_alerts_and_are_deduplicated ... ok
+test handlers::weather::tests::district_snapshot_uses_only_fresh_municipality_air_cache ... ok
+test handlers::resource::tests::slow_binary_fetch_returns_pending_without_consuming_rpc_timeout ... ok
+test lifecycle::tests::cancellation_is_observed_even_when_already_cancelled ... ok
+test lifecycle::tests::first_exit_request_wins ... ok
+test limits::tests::batch_limit_is_inclusive ... ok
+test limits::tests::pagination_applies_default_and_accepts_bounds ... ok
+test limits::tests::pagination_rejects_oversized_values ... ok
+test handlers::weather::tests::district_inherits_fresh_parent_alerts_without_mutating_parent_cache ... ok
+test handlers::weather::tests::evening_fetch_restores_and_persists_same_day_database_high ... ok
+test lock::tests::engine_lock_keeps_one_path_identity_across_restarts ... ok
+test refresh::tests::date_refresh_reactivates_an_infinite_ttl_schedule ... ok
+test refresh::tests::due_refreshes_are_claimed_up_to_concurrency_limit ... ok
+test refresh::tests::enabled_station_names_are_deduplicated_in_order ... ok
+test refresh::tests::local_date_change_during_flight_is_refreshed_after_completion ... ok
+test refresh::tests::local_date_change_schedules_all_stations_with_stagger ... ok
+test refresh::tests::pending_date_refresh_survives_ttl_reconciliation ... ok
+test handlers::weather::tests::aborted_refresh_emits_one_failure_and_drops_the_active_provider_future ... ok
+test lock::tests::engine_lock_writes_versioned_metadata_on_the_held_inode ... ok
+test refresh::tests::shorter_ttl_reactivates_an_infinite_ttl_schedule ... ok
+test refresh::tests::tracked_districts_schedule_their_parent_before_the_child ... ok
+test refresh::tests::ttl_change_recomputes_deadline_from_last_completion ... ok
+test refresh::tests::unrepresentable_ttl_deadline_is_infinite_instead_of_immediately_due ... ok
+test resource_cache::tests::active_fetch_registration_is_not_evicted ... ok
+test resource_cache::tests::asynchronous_fetches_start_once_and_preserve_failures_briefly ... ok
+test resource_cache::tests::cached_resources_reuse_the_same_byte_allocation ... ok
+test resource_cache::tests::capacity_evicts_the_least_recently_used_resource ... ok
+test resource_cache::tests::expired_resources_are_removed ... ok
+test resource_cache::tests::oversized_resource_fails_instead_of_restarting_forever ... ok
+test resource_cache::tests::registry_is_deterministic_but_does_not_resolve_unknown_ids ... ok
+test lock::tests::engine_lock_retries_a_transient_shared_probe ... ok
+test runtime::tests::injected_provider_rejects_a_mismatched_name_before_database_startup ... ok
+test handlers::weather::tests::outbound_snapshot_replaces_remote_urls_with_registered_resource_ids ... ok
+test handlers::weather::tests::fetch_log_write_failures_only_extend_event_and_debug_warnings ... ok
+test handlers::weather::tests::provider_and_cache_warnings_reach_database_debug_and_events ... ok
+test runtime::tests::injected_provider_rejects_an_empty_name_before_database_startup ... ok
+test runtime::tests::restart_launches_keep_owner_but_receive_fresh_instance_ids ... ok
+test runtime::tests::conditional_shutdown_is_accepted_only_for_the_current_owner ... ok
+test runtime::tests::injected_provider_drives_engine_and_is_shared_by_clones ... ok
+test runtime::tests::database_lock_lease_outlives_runtime_until_worker_join ... ok
+test handlers::weather::tests::timed_out_refresh_emits_one_failure_and_drops_the_active_provider_future ... ok
+test runtime::tests::startup_recovery_rolls_pending_timezone_forward_and_clears_marker ... ok
+test runtime::tests::startup_normalizes_config_before_exposing_live_state ... ok
+test runtime::tests::runtime_manifest_records_exact_database_component_paths ... ok
+test runtime::tests::startup_creates_and_canonicalizes_missing_database_parent ... ok
+test runtime::tests::legacy_config_is_persisted_only_after_engine_lock_ownership ... ok
+test runtime::tests::missing_config_is_created_only_by_engine_lock_owner ... ok
+test server::tests::cleanup_timeout_is_clamped ... ok
+test runtime::tests::updater_construction_failure_never_takes_database_lock ... ok
+test server::tests::decoded_request_id_preserves_correlation ... ok
+test server::tests::dynamic_endpoints_are_reported_and_can_be_rebound_after_close ... ok
+test server::tests::network_backed_requests_outlive_the_short_control_rpc_timeout ... ok
+test server::tests::only_accepted_shutdown_and_restart_responses_request_exit ... ok
+test server::tests::oversized_payload_limit_is_strict ... ok
+test server::tests::peer_labels_are_stable_and_do_not_expose_identity ... ok
+test server::tests::terminal_lifecycle_distinguishes_exit_and_failure ... ok
+test singleflight::tests::cancelled_initializer_allows_a_waiter_to_take_over ... ok
+test singleflight::tests::cancelling_the_only_participant_removes_the_flight ... ok
+test singleflight::tests::different_keys_run_independently ... ok
+test singleflight::tests::overlapping_calls_for_the_same_key_share_one_result ... ok
+test singleflight::tests::overlapping_failures_share_the_same_error ... ok
+test singleflight::tests::sequential_calls_start_new_work ... ok
+test station::tests::canonical_name_omits_redundant_city ... ok
+test station::tests::merge_station_keeps_requested_public_identity ... ok
+test station::tests::short_region_name_strips_suffixes ... ok
+test station::tests::station_names_returns_single_canonical ... ok
+test time::tests::date_for_shanghai_crosses_day_at_16_utc ... ok
+test time::tests::locates_next_local_date_boundary ... ok
+test time::tests::rejects_invalid_timezone ... ok
+test runtime::tests::timezone_bundle_keeps_database_file_and_live_config_in_sync ... ok
+test runtime::tests::pending_recovery_waits_until_after_database_lock ... ok
+test server::e2e::local_date_rollover_refetches_before_ttl ... ok
+test server::e2e::raw_default_once_reports_terminal_outcomes ... ok
+test server::tests::cold_weather_refresh_is_not_cancelled_by_the_control_rpc_timeout ... ok
+test server::e2e::repeated_restart_and_shutdown_release_resources ... ok
+test server::e2e::ttl_expiry_refetches_automatically ... ok
+
+test result: ok. 143 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.23s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_manifest-2561b978c546e44f)
+
+running 8 tests
+test tests::rejects_relative_entries_before_creating_manifest_state ... ok
+test tests::config_relative_manifest_path_and_lock_are_stable ... ok
+test tests::missing_manifest_list_has_no_filesystem_side_effects ... ok
+test tests::relative_entries_in_existing_documents_are_rejected_without_overwrite ... ok
+test tests::non_utf8_entries_are_rejected_without_lossy_overwrite ... ok
+test tests::rejects_invalid_documents_without_overwriting_them ... ok
+test tests::records_unique_components_in_stable_order ... ok
+test tests::concurrent_records_do_not_lose_entries ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_renderer_common-13862089e9cb7fb1)
+
+running 33 tests
+test client::failure::tests::remote_error_retains_known_and_unknown_wire_codes ... ok
+test client::pending::tests::dropping_pending_lease_removes_only_its_registration ... ok
+test client::pending::tests::pending_collision_keeps_original_waiter ... ok
+test client::tests::configured_station_collection_honors_early_end ... ok
+test client::pending::tests::first_terminal_failure_is_sticky_and_fails_all_waiters ... ok
+test client::tests::closed_request_queue_removes_pending_entry ... ok
+test client::tests::configured_station_collection_pages_all_257_entries ... ok
+test client::tests::missing_config_payload_is_rejected ... ok
+test client::tests::malformed_rpc_response_is_a_terminal_receive_failure ... ok
+test client::tests::unknown_late_rpc_response_does_not_remove_an_active_waiter ... ok
+test daemon::tests::competing_start_loser_adopts_the_winner ... ok
+test daemon::tests::direct_ownership_is_an_explicit_state ... ok
+test daemon::tests::embedded_invocation_prefixes_daemon_subcommand ... ok
+test client::tests::request_cancellation_removes_pending_entry ... ok
+test client::session::tests::receive_disconnect_fails_all_and_joins_siblings ... ok
+test client::session::tests::send_disconnect_fails_all_and_joins_siblings ... ok
+test client::tests::dropping_only_clone_stops_and_drains_the_session ... ok
+test client::tests::close_is_shared_idempotent_and_joins_the_session ... ok
+test daemon::tests::existing_start_uses_only_the_configured_remaining_time ... ok
+test client::tests::event_subscriber_closes_when_the_session_stops ... ok
+test daemon::tests::matching_spawn_identity_becomes_owned ... ok
+test client::tests::one_deadline_covers_queue_and_response_wait ... ok
+test daemon::tests::missing_daemon_command_preserves_a_typed_error ... ok
+test daemon::tests::other_daemon_spawn_errors_keep_operation_context ... ok
+test daemon::tests::preexisting_ready_engine_is_adopted ... ok
+test daemon::tests::transient_probe_states_keep_waiting ... ok
+test daemon::tests::unhealthy_and_conflicting_states_fail_readiness ... ok
+test date::tests::multi_day_labels_cover_relative_weekday_and_concrete_ranges ... ok
+test date::tests::partial_dates_choose_the_nearest_year_and_datetimes_keep_the_time ... ok
+test pagination::tests::cursor_caps_the_total_request_count ... ok
+test pagination::tests::cursor_rejects_non_advancing_offsets ... ok
+test pagination::tests::cursor_rejects_offsets_beyond_the_server_scan_bound ... ok
+test pagination::tests::page_size_is_always_within_rpc_bounds ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_schema-6b2b4bdb12303de4)
+
+running 35 tests
+test constants::tests::snapshot_topic_is_single_const ... ok
+test crypto::tests::accepts_empty_key ... ok
+test constants::tests::default_endpoints_are_loopback_tcp ... ok
+test correlation::tests::ids_are_opaque_and_scoped ... ok
+test crypto::tests::accepts_max_length_key ... ok
+test crypto::tests::pads_short_key_with_zeros ... ok
+test crypto::tests::event_hmac_round_trips ... ok
+test crypto::tests::rejects_overlong_key ... ok
+test constants::tests::topics_are_distinct ... ok
+test correlation::tests::sequence_exhaustion_never_wraps - should panic ... ok
+test crypto::tests::different_keys_produce_different_macs ... ok
+test crypto::tests::rpc_request_hmac_round_trips ... ok
+test diagnostics::tests::additive_diagnostics_preserve_legacy_wire_fields_both_directions ... ok
+test diagnostics::tests::diagnostic_enum_numbers_are_frozen ... ok
+test diagnostics::tests::known_rpc_error_codes_round_trip_without_accepting_future_values ... ok
+test lifecycle::tests::lock_metadata_json_round_trip_preserves_launch_identity ... ok
+test station::tests::canonical_station_name_keeps_redundant_city_rules ... ok
+test station::tests::short_region_name_preserves_suffix_and_whitespace_rules ... ok
+test tests::resource_transfer_state_numbers_are_frozen ... ok
+test tests::rpc_kind_v1_numbers_are_frozen ... ok
+test station::tests::station_path_normalization_keeps_exact_component_semantics ... ok
+test time::tests::current_timestamp_is_non_negative_and_checked ... ok
+test time::tests::signed_millisecond_bound_is_explicit ... ok
+test station::tests::only_three_level_stations_have_a_two_level_parent ... ok
+test uuid::tests::deterministic_for_same_input ... ok
+test uuid::tests::distinct_for_different_input ... ok
+test uuid::tests::distinct_from_empty ... ok
+test uuid::tests::fixed_outputs_preserve_the_v1_station_identity_space ... ok
+test uuid::tests::length_is_36 ... ok
+test uuid::tests::format_matches_rfc4122 ... ok
+test tests::schema_toml_omits_legacy_wire_only_fields ... ok
+test tests::schema_toml_still_accepts_legacy_wire_only_fields ... ok
+test uuid::tests::version_and_variant_bits_set ... ok
+test correlation::tests::fixed_timestamp_requests_remain_unique ... ok
+test correlation::tests::concurrent_generation_is_unique_at_high_volume ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_tui-59d6b6a366a418f2)
+
+running 71 tests
+test cli::tests::canonical_search_rejects_internal_provider_filter ... ok
+test cli::tests::include_debug_is_explicit_global_flag ... ok
+test cli::tests::compatibility_commands_and_flags_are_hidden_from_help ... ok
+test cli::tests::canonical_search_accepts_public_filters ... ok
+test cli::tests::legacy_and_canonical_rpc_endpoints_conflict ... ok
+test cli::tests::no_command_has_no_action_but_compatibility_flags_do ... ok
+test cli::tests::canonical_and_compatibility_stop_commands_share_the_predicate ... ok
+test cli::tests::compatibility_commands_still_parse ... ok
+test command::tests::station_upsert_preserves_every_non_station_wire_field ... ok
+test command::tests::station_edits_preserve_every_non_station_wire_field ... ok
+test command::tests::station_selector_errors_preserve_canonical_and_compatibility_hints ... ok
+test connection::tests::complete_canonical_endpoints_are_direct_without_loading_fallback ... ok
+test connection::tests::planner_defensively_rejects_legacy_and_canonical_rpc_endpoints ... ok
+test connection::tests::publisher_only_direct_plan_uses_configured_rpc ... ok
+test connection::tests::legacy_rpc_only_direct_plan_uses_configured_publisher ... ok
+test connection::tests::no_explicit_endpoint_is_managed_without_loading_fallback ... ok
+test cli::tests::compatibility_core_flags_and_single_dash_spellings_still_parse ... ok
+test connection::tests::rpc_only_direct_plan_uses_configured_publisher ... ok
+test connection::tests::complete_legacy_endpoints_are_direct_without_loading_fallback ... ok
+test presentation::tests::alert_lines_split_full_width_semicolons_and_keep_raw_text ... ok
+test presentation::tests::forecast_wind_prefers_day_and_night_then_legacy_values ... ok
+test render::tests::search_output_hides_internal_identity ... ok
+test render::tests::station_candidate_output_hides_internal_identity ... ok
+test presentation::tests::current_values_fall_back_to_matching_charts_and_history_pressure ... ok
+test presentation::tests::forecast_dates_use_relative_weekday_and_concrete_labels ... ok
+test render::tests::weather_output_keeps_alert_text_unsplit ... ok
+test render::tests::weather_output_includes_structured_auxiliary_sections ... ok
+test render::tests::weather_output_uses_public_uuid ... ok
+test search::tests::dedup_removes_duplicates_and_overlap ... ok
+test search::tests::explicit_query_takes_priority_over_province_filter ... ok
+test search::tests::dedup_uses_unified_uuid_for_stations ... ok
+test search::tests::provider_query_takes_last_nonempty_segment ... ok
+test connection::tests::single_endpoint_uses_defaults_without_creating_missing_config ... ok
+test search::tests::search_rejects_a_non_advancing_server_cursor ... ok
+test search::tests::search_honors_an_early_end_before_the_requested_limit ... ok
+test search::tests::search_continues_when_client_filter_removes_the_first_page ... ok
+test search::tests::split_selector_extracts_trailing_index ... ok
+test search::tests::split_selector_returns_none_for_no_index ... ok
+test terminal::tests::alternate_screen_failure_restores_raw_mode ... ok
+test terminal::tests::drop_attempts_all_cleanup_when_leaving_alternate_fails ... ok
+test terminal::tests::every_cleanup_failure_still_attempts_later_steps_and_remains_idempotent ... ok
+test terminal::tests::raw_mode_failure_has_nothing_to_restore ... ok
+test terminal::tests::successful_restore_is_ordered_and_runs_only_once ... ok
+test terminal::tests::terminal_creation_failure_leaves_alternate_and_raw_modes ... ok
+test cli::tests::canonical_command_matrix_parses ... ok
+test connection::tests::complete_direct_endpoints_ignore_invalid_selected_config ... ok
+test tui::events::tests::structured_refresh_outcome_does_not_duplicate_legacy_message ... ok
+test tui::events::tests::fetch_log_events_use_station_name_and_uuid_in_logs ... ok
+test tui::events::tests::refresh_events_use_station_name_and_uuid_in_logs ... ok
+test tui::events::tests::weather_refresh_errors_are_added_to_logs ... ok
+test tui::state::tests::move_draft_cancel_leaves_authoritative_order_untouched ... ok
+test tui::state::tests::ordered_multi_page_search_stays_loading_until_the_terminal_page ... ok
+test tui::input::tests::dropping_owner_requests_worker_shutdown ... ok
+test tui::state::tests::ordinary_a_edits_query_while_control_a_is_an_action ... ok
+test tui::state::tests::out_of_order_search_page_fails_the_active_search ... ok
+test tui::state::tests::one_page_success_and_error_both_clear_loading ... ok
+test tui::state::tests::selection_skips_disabled_and_hidden_stations ... ok
+test tui::state::tests::stale_search_pages_are_ignored_after_edit_or_new_search ... ok
+test tui::tests::cancelling_move_discards_the_draft_without_touching_config ... ok
+test tui::view::tests::about_sections_show_unavailable_status ... ok
+test tui::tests::failed_move_restores_authoritative_order_and_selection ... ok
+test tui::view::tests::about_sections_group_table_rows ... ok
+test tui::view::tests::alert_lines_only_include_alert_details ... ok
+test search::tests::search_selector_can_resolve_across_pages ... ok
+test tui::view::tests::current_rows_are_label_value_pairs ... ok
+test tui::view::tests::current_rows_keep_temperature_and_pressure_fallbacks ... ok
+test search::tests::search_limit_600_is_collected_without_oversized_pages ... ok
+test tui::view::tests::body_layout_compresses_forecast_to_two_lines_first ... ok
+test tui::view::tests::main_layout_reserves_two_content_lines_for_footer ... ok
+test connection::tests::single_endpoint_reads_future_config_shape_without_legacy_fields ... ok
+test connection::tests::single_endpoint_reads_missing_side_from_selected_config ... ok
+
+test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_updater-5481502afb0bfc4c)
+
+running 22 tests
+test provider::nmc::tests::current_nmc_air_shape_maps_overall_fields_without_inventing_pollutants ... ok
+test provider::nmc::tests::absent_optional_sections_preserve_current_weather_without_warnings ... ok
+test provider::nmc::tests::every_catalog_url_form_uses_standard_configured_base_joining ... ok
+test provider::nmc::tests::aliases_warn_once_only_after_all_present_candidates_fail ... ok
+test provider::nmc::tests::successful_envelope_requires_non_null_object_data ... ok
+test provider::nmc::tests::full_response_preserves_the_existing_structured_mapping_baseline ... ok
+test provider::nmc::tests::malformed_sections_and_entries_are_isolated_with_stable_warnings ... ok
+test provider::nmc::tests::aliases_try_each_complete_conversion_and_filter_every_sentinel_shape ... ok
+test provider::nmc::tests::nonzero_code_is_reported_before_null_data_is_considered ... ok
+test provider::nmc::tests::textual_dash_placeholders_are_mapped_as_missing_values ... ok
+test provider::nmc::tests::nmc_comfort_sentinel_is_rendered_as_an_unavailable_label ... ok
+test provider::nmc::transport::tests::provider_network_overrides_global_and_environment_by_field ... ok
+test provider::tests::factory_rejects_an_unconfigured_default_provider ... ok
+test provider::tests::factory_rejects_an_unsupported_provider ... ok
+test provider::tests::trait_object_dispatch_and_arc_clone_share_one_provider ... ok
+test provider::nmc::tests::nmc_comfort_index_is_resolved_to_the_human_readable_table_label ... ok
+test provider::tests::factory_builds_the_configured_nmc_provider ... ok
+test provider::nmc::transport::tests::resource_rejects_urls_outside_the_configured_origin ... ok
+test provider::nmc::transport::tests::resource_rejects_declared_sizes_above_the_limit ... ok
+test provider::nmc::transport::tests::resource_accepts_same_origin_images ... ok
+test provider::nmc::transport::tests::resource_rejects_non_image_content_types ... ok
+test provider::nmc::tests::debug_flag_controls_payload_but_warnings_always_reach_the_engine_boundary ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (target/debug/deps/weather_utils-59d43cf3b3973de4)
+
+running 5 tests
+test tests::url_for_joins_path_and_encodes_query ... ok
+test tests::get_json_errors_include_url_context ... ok
+test tests::explicit_proxy_routes_requests_without_resolving_the_origin ... ok
+test tests::no_proxy_ip_bypasses_every_configured_proxy_rule ... ok
+test tests::get_json_retries_connect_failures ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+   Doc-tests weather_app_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_build_support
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_configure
+
+running 1 test
+test weather-core/conf/src/defaults.rs - defaults::default_config_toml (line 12) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+all doctests ran in 0.73s; merged doctests compilation took 0.72s
+   Doc-tests weather_daemon
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_db
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_manifest
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_renderer_common
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_schema
+
+running 2 tests
+test weather-schema/src/crypto.rs - crypto::hmac_key_from_str (line 18) ... ok
+test weather-schema/src/uuid.rs - uuid::unified_station_uuid (line 32) ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+all doctests ran in 0.36s; merged doctests compilation took 0.35s
+   Doc-tests weather_tui
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_updater
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests weather_utils
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

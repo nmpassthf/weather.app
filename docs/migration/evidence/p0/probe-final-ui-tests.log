@@ -1,0 +1,21 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+   Compiling weather-gpui-p0 v0.0.0 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui-p0)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 01s
+     Running tests/probe.rs (weather-renderer/gpui-p0/target/debug/deps/probe-834739a404c264a0)
+{"event":"first-paint-submitted","elapsed_ms":0.000166,"detail":"two-series canvas; presentation time not measured"}
+{"event":"input-submit","elapsed_ms":24.964916,"detail":"北京"}
+{"event":"input-submit","elapsed_ms":2128.891916,"detail":"北京"}
+{"event":"chart-key","elapsed_ms":2142.400208,"detail":{"key":"right","date":"2026-07-11"}}
+{"event":"chart-key","elapsed_ms":2147.925458,"detail":{"key":"home","date":"2026-07-10"}}
+{"event":"chart-key","elapsed_ms":2152.797708,"detail":{"key":"end","date":"2026-07-26"}}
+{"event":"chart-key","elapsed_ms":2160.628,"detail":{"key":"enter","date":"2026-07-26"}}
+{"event":"chart-key","elapsed_ms":2165.067583,"detail":{"key":"space","date":"2026-07-26"}}
+{"event":"chart-key","elapsed_ms":2169.641416,"detail":{"key":"home","date":"2026-07-10"}}
+{"event":"scroll-event","elapsed_ms":2175.557041,"detail":"Pixels(Point { x: -150px, y: 0px })"}
+{"event":"prepend","elapsed_ms":2183.911416,"detail":{"before":["2026-07-12",20.0],"after":["2026-07-12",20.0],"added":23}}
+SIMULATED composition/commit/select/delete/Enter PASS; roles/focus PASS; keyboard cursor PASS; real wheel dispatch + prepend date/offset anchor ("2026-07-12", 20.0) == ("2026-07-12", 20.0) PASS
+REAL Metal capture 2360x1520, orange pixels 21403, blue pixels 43517; screenshot is offscreen, not native-window/VoiceOver/IME proof
+P0 probe: 2 checks passed

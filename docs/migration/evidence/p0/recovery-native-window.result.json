@@ -1,0 +1,33 @@
+{
+  "utc": "2026-11-20T10:56:47.405122+00:00",
+  "screen_capture": true,
+  "accessibility": false,
+  "data": "synthetic only",
+  "manual_input_ime_focus_devices": "NOT_RUN",
+  "voiceover": "DEFERRED by user instruction",
+  "binary_sha256": "9ab4f7517e22603076130d4341971a639355d440d3e287e94304b43beda16887",
+  "window": {
+    "kCGWindowName": "Weather GPUI P0 — synthetic data",
+    "kCGWindowNumber": 4972,
+    "kCGWindowBounds": {
+      "Height": 793.0,
+      "Width": 1180.0,
+      "X": 166.0,
+      "Y": 128.0
+    }
+  },
+  "capture": {
+    "command": [
+      "/usr/sbin/screencapture",
+      "-x",
+      "-o",
+      "-l",
+      "4972",
+      "/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p0/recovery-native-window-synthetic.png"
+    ],
+    "exit": 0,
+    "stderr": "",
+    "format_note": "screencapture used system JPEG default despite suffix; converted losslessly to PNG container with sips -s format png after capture (no visual edits)"
+  },
+  "native_exit": 0
+}

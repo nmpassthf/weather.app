@@ -1,0 +1,1669 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+weather-gpui-p0 v0.0.0 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui-p0)
+├── gpui-kit v0.10.0
+│   ├── gpui-base v0.10.0
+│   │   ├── aho-corasick v1.1.5
+│   │   │   └── memchr v2.8.3
+│   │   ├── anyhow v1.0.104
+│   │   ├── chrono v0.4.45
+│   │   │   ├── iana-time-zone v0.1.65
+│   │   │   │   └── core-foundation-sys v0.8.7
+│   │   │   ├── num-traits v0.2.19
+│   │   │   │   └── libm v0.2.16
+│   │   │   │   [build-dependencies]
+│   │   │   │   └── autocfg v1.5.1
+│   │   │   └── serde v1.0.229
+│   │   │       ├── serde_core v1.0.229
+│   │   │       └── serde_derive v1.0.229 (proc-macro)
+│   │   │           ├── proc-macro2 v1.0.107
+│   │   │           │   └── unicode-ident v1.0.27
+│   │   │           ├── quote v1.0.47
+│   │   │           │   └── proc-macro2 v1.0.107 (*)
+│   │   │           └── syn v3.0.10
+│   │   │               ├── proc-macro2 v1.0.107 (*)
+│   │   │               ├── quote v1.0.47 (*)
+│   │   │               └── unicode-ident v1.0.27
+│   │   ├── data-url v0.3.2
+│   │   ├── futures v0.3.34
+│   │   │   ├── futures-channel v0.3.34
+│   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   └── futures-sink v0.3.34
+│   │   │   ├── futures-core v0.3.34
+│   │   │   ├── futures-executor v0.3.34
+│   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   ├── futures-task v0.3.34
+│   │   │   │   └── futures-util v0.3.34
+│   │   │   │       ├── futures-channel v0.3.34 (*)
+│   │   │   │       ├── futures-core v0.3.34
+│   │   │   │       ├── futures-io v0.3.34
+│   │   │   │       ├── futures-macro v0.3.34 (proc-macro)
+│   │   │   │       │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       │   ├── quote v1.0.47 (*)
+│   │   │   │       │   └── syn v3.0.10 (*)
+│   │   │   │       ├── futures-sink v0.3.34
+│   │   │   │       ├── futures-task v0.3.34
+│   │   │   │       ├── memchr v2.8.3
+│   │   │   │       ├── pin-project-lite v0.2.18
+│   │   │   │       └── slab v0.4.12
+│   │   │   ├── futures-io v0.3.34
+│   │   │   ├── futures-sink v0.3.34
+│   │   │   ├── futures-task v0.3.34
+│   │   │   └── futures-util v0.3.34 (*)
+│   │   ├── gpui-pre v0.3.12
+│   │   │   ├── accesskit v0.24.1
+│   │   │   │   ├── enumn v0.1.14 (proc-macro)
+│   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   └── syn v2.0.119
+│   │   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │   │       └── unicode-ident v1.0.27
+│   │   │   │   └── uuid v1.23.5
+│   │   │   │       ├── getrandom v0.4.3
+│   │   │   │       │   ├── cfg-if v1.0.5
+│   │   │   │       │   ├── libc v0.2.191
+│   │   │   │       │   └── rand_core v0.10.1
+│   │   │   │       └── serde_core v1.0.229
+│   │   │   ├── anyhow v1.0.104
+│   │   │   ├── async-channel v2.5.0
+│   │   │   │   ├── concurrent-queue v2.5.0
+│   │   │   │   │   └── crossbeam-utils v0.8.23
+│   │   │   │   ├── event-listener-strategy v0.5.4
+│   │   │   │   │   ├── event-listener v5.4.2
+│   │   │   │   │   │   ├── parking v2.2.1
+│   │   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   ├── async-task v4.7.1
+│   │   │   ├── backtrace v0.3.77
+│   │   │   │   ├── addr2line v0.27.1
+│   │   │   │   │   └── gimli v0.34.0
+│   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   ├── libc v0.2.191
+│   │   │   │   ├── miniz_oxide v0.9.1
+│   │   │   │   │   ├── adler2 v2.0.1
+│   │   │   │   │   └── simd-adler32 v0.3.10
+│   │   │   │   ├── object v0.40.0
+│   │   │   │   │   └── memchr v2.8.3
+│   │   │   │   └── rustc-demangle v0.1.28
+│   │   │   ├── bitflags v2.13.2
+│   │   │   │   └── serde_core v1.0.229
+│   │   │   ├── chrono v0.4.45 (*)
+│   │   │   ├── derive_more v2.1.1
+│   │   │   │   └── derive_more-impl v2.1.1 (proc-macro)
+│   │   │   │       ├── convert_case v0.10.0
+│   │   │   │       │   └── unicode-segmentation v1.13.3
+│   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │       └── syn v2.0.119 (*)
+│   │   │   │       [build-dependencies]
+│   │   │   │       └── rustc_version v0.4.1
+│   │   │   │           └── semver v1.0.28
+│   │   │   │               └── serde_core v1.0.229
+│   │   │   ├── etagere v0.2.15
+│   │   │   │   ├── euclid v0.22.14
+│   │   │   │   │   └── num-traits v0.2.19 (*)
+│   │   │   │   └── svg_fmt v0.4.5
+│   │   │   ├── futures v0.3.34 (*)
+│   │   │   ├── futures-concurrency v7.7.1
+│   │   │   │   ├── fixedbitset v0.5.9
+│   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   ├── futures-lite v2.6.1
+│   │   │   │   │   ├── fastrand v2.5.0
+│   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   ├── futures-io v0.3.34
+│   │   │   │   │   ├── parking v2.2.1
+│   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   ├── pin-project v1.2.0
+│   │   │   │   │   └── pin-project-internal v1.2.0 (proc-macro)
+│   │   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │   │       └── syn v3.0.10 (*)
+│   │   │   │   └── smallvec v1.16.6
+│   │   │   ├── gpui-pre-collections v0.3.12
+│   │   │   │   ├── gpui-pre-util v0.3.12
+│   │   │   │   │   ├── anyhow v1.0.104
+│   │   │   │   │   └── log v0.4.35
+│   │   │   │   │       └── serde_core v1.0.229
+│   │   │   │   ├── indexmap v2.14.2
+│   │   │   │   │   ├── equivalent v1.0.3
+│   │   │   │   │   ├── hashbrown v0.17.1
+│   │   │   │   │   └── serde_core v1.0.229
+│   │   │   │   └── rustc-hash v2.1.3
+│   │   │   ├── gpui-pre-http-client v0.3.12
+│   │   │   │   ├── anyhow v1.0.104
+│   │   │   │   ├── bytes v1.12.2
+│   │   │   │   ├── futures v0.3.34 (*)
+│   │   │   │   ├── http v1.5.0
+│   │   │   │   │   ├── bytes v1.12.2
+│   │   │   │   │   └── itoa v1.0.19
+│   │   │   │   ├── http-body v1.1.0
+│   │   │   │   │   ├── bytes v1.12.2
+│   │   │   │   │   └── http v1.5.0 (*)
+│   │   │   │   ├── log v0.4.35 (*)
+│   │   │   │   ├── parking_lot v0.12.5
+│   │   │   │   │   ├── lock_api v0.4.14
+│   │   │   │   │   │   └── scopeguard v1.2.0
+│   │   │   │   │   └── parking_lot_core v0.9.12
+│   │   │   │   │       ├── cfg-if v1.0.5
+│   │   │   │   │       ├── libc v0.2.191
+│   │   │   │   │       └── smallvec v1.16.6
+│   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   ├── serde_json v1.0.154
+│   │   │   │   │   ├── foldhash v0.2.0
+│   │   │   │   │   ├── indexmap v2.14.2 (*)
+│   │   │   │   │   ├── itoa v1.0.19
+│   │   │   │   │   ├── memchr v2.8.3
+│   │   │   │   │   ├── serde_core v1.0.229
+│   │   │   │   │   └── zmij v1.0.23
+│   │   │   │   ├── serde_urlencoded v0.7.1
+│   │   │   │   │   ├── form_urlencoded v1.2.2
+│   │   │   │   │   │   └── percent-encoding v2.3.2
+│   │   │   │   │   ├── itoa v1.0.19
+│   │   │   │   │   ├── ryu v1.0.23
+│   │   │   │   │   └── serde v1.0.229 (*)
+│   │   │   │   └── url v2.5.8
+│   │   │   │       ├── form_urlencoded v1.2.2 (*)
+│   │   │   │       ├── idna v1.1.0
+│   │   │   │       │   ├── idna_adapter v1.2.2
+│   │   │   │       │   │   ├── icu_normalizer v2.4.0
+│   │   │   │       │   │   │   ├── icu_collections v2.4.0
+│   │   │   │       │   │   │   │   ├── displaydoc v0.2.7 (proc-macro)
+│   │   │   │       │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │       │   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │       │   │   │   │   ├── potential_utf v0.1.6
+│   │   │   │       │   │   │   │   │   ├── writeable v0.6.4
+│   │   │   │       │   │   │   │   │   └── zerovec v0.11.9
+│   │   │   │       │   │   │   │   │       ├── yoke v0.8.4
+│   │   │   │       │   │   │   │   │       │   ├── stable_deref_trait v1.2.1
+│   │   │   │       │   │   │   │   │       │   ├── yoke-derive v0.8.4 (proc-macro)
+│   │   │   │       │   │   │   │   │       │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       │   │   │   │   │       │   │   ├── quote v1.0.47 (*)
+│   │   │   │       │   │   │   │   │       │   │   ├── syn v3.0.10 (*)
+│   │   │   │       │   │   │   │   │       │   │   └── synstructure v0.14.0
+│   │   │   │       │   │   │   │   │       │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       │   │   │   │   │       │   │       ├── quote v1.0.47 (*)
+│   │   │   │       │   │   │   │   │       │   │       └── syn v3.0.10 (*)
+│   │   │   │       │   │   │   │   │       │   └── zerofrom v0.1.8
+│   │   │   │       │   │   │   │   │       │       └── zerofrom-derive v0.1.8 (proc-macro)
+│   │   │   │       │   │   │   │   │       │           ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       │   │   │   │   │       │           ├── quote v1.0.47 (*)
+│   │   │   │       │   │   │   │   │       │           ├── syn v3.0.10 (*)
+│   │   │   │       │   │   │   │   │       │           └── synstructure v0.14.0 (*)
+│   │   │   │       │   │   │   │   │       ├── zerofrom v0.1.8 (*)
+│   │   │   │       │   │   │   │   │       └── zerovec-derive v0.11.7 (proc-macro)
+│   │   │   │       │   │   │   │   │           ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       │   │   │   │   │           ├── quote v1.0.47 (*)
+│   │   │   │       │   │   │   │   │           └── syn v3.0.10 (*)
+│   │   │   │       │   │   │   │   ├── utf8_iter v1.1.0
+│   │   │   │       │   │   │   │   │   └── utf_types v1.0.0
+│   │   │   │       │   │   │   │   ├── yoke v0.8.4 (*)
+│   │   │   │       │   │   │   │   ├── zerofrom v0.1.8 (*)
+│   │   │   │       │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │       │   │   │   ├── icu_normalizer_data v2.4.0
+│   │   │   │       │   │   │   ├── icu_provider v2.4.0
+│   │   │   │       │   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │       │   │   │   │   ├── icu_locale_core v2.4.0
+│   │   │   │       │   │   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │       │   │   │   │   │   ├── litemap v0.8.3
+│   │   │   │       │   │   │   │   │   ├── tinystr v0.8.5
+│   │   │   │       │   │   │   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │       │   │   │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │       │   │   │   │   │   ├── writeable v0.6.4
+│   │   │   │       │   │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │       │   │   │   │   ├── stable_deref_trait v1.2.1
+│   │   │   │       │   │   │   │   ├── writeable v0.6.4
+│   │   │   │       │   │   │   │   ├── yoke v0.8.4 (*)
+│   │   │   │       │   │   │   │   ├── zerofrom v0.1.8 (*)
+│   │   │   │       │   │   │   │   ├── zerotrie v0.2.5
+│   │   │   │       │   │   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │       │   │   │   │   │   ├── yoke v0.8.4 (*)
+│   │   │   │       │   │   │   │   │   └── zerofrom v0.1.8 (*)
+│   │   │   │       │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │       │   │   │   ├── smallvec v1.16.6
+│   │   │   │       │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │       │   │   └── icu_properties v2.4.0
+│   │   │   │       │   │       ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │       │   │       ├── icu_collections v2.4.0 (*)
+│   │   │   │       │   │       ├── icu_locale_core v2.4.0 (*)
+│   │   │   │       │   │       ├── icu_properties_data v2.4.0
+│   │   │   │       │   │       ├── icu_provider v2.4.0 (*)
+│   │   │   │       │   │       ├── zerotrie v0.2.5 (*)
+│   │   │   │       │   │       └── zerovec v0.11.9 (*)
+│   │   │   │       │   ├── smallvec v1.16.6
+│   │   │   │       │   └── utf8_iter v1.1.0 (*)
+│   │   │   │       ├── percent-encoding v2.3.2
+│   │   │   │       ├── serde v1.0.229 (*)
+│   │   │   │       └── serde_derive v1.0.229 (proc-macro) (*)
+│   │   │   ├── gpui-pre-macros v0.3.12 (proc-macro)
+│   │   │   │   ├── heck v0.5.0
+│   │   │   │   ├── proc-macro-crate v3.5.0
+│   │   │   │   │   └── toml_edit v0.25.19+spec-1.1.0
+│   │   │   │   │       ├── indexmap v2.14.2
+│   │   │   │   │       │   ├── equivalent v1.0.3
+│   │   │   │   │       │   └── hashbrown v0.17.1
+│   │   │   │   │       ├── toml_datetime v1.1.3+spec-1.1.0
+│   │   │   │   │       │   └── serde_core v1.0.229
+│   │   │   │   │       ├── toml_parser v1.1.5+spec-1.1.0
+│   │   │   │   │       │   └── winnow v1.0.5
+│   │   │   │   │       └── winnow v1.0.5
+│   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   └── syn v2.0.119 (*)
+│   │   │   ├── gpui-pre-refineable v0.3.12
+│   │   │   │   └── gpui-pre-derive-refineable v0.3.12 (proc-macro)
+│   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │       └── syn v2.0.119 (*)
+│   │   │   ├── gpui-pre-scheduler v0.3.12
+│   │   │   │   ├── async-task v4.7.1
+│   │   │   │   ├── backtrace v0.3.77 (*)
+│   │   │   │   ├── chrono v0.4.45 (*)
+│   │   │   │   ├── flume v0.12.0
+│   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   ├── futures-sink v0.3.34
+│   │   │   │   │   └── spin v0.9.9
+│   │   │   │   │       └── lock_api v0.4.14 (*)
+│   │   │   │   ├── futures v0.3.34 (*)
+│   │   │   │   ├── parking_lot v0.12.5 (*)
+│   │   │   │   ├── rand v0.9.5
+│   │   │   │   │   ├── rand_chacha v0.9.0
+│   │   │   │   │   │   ├── ppv-lite86 v0.2.21
+│   │   │   │   │   │   │   └── zerocopy v0.8.63
+│   │   │   │   │   │   │       └── zerocopy-derive v0.8.63 (proc-macro)
+│   │   │   │   │   │   │           ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   │           ├── quote v1.0.47 (*)
+│   │   │   │   │   │   │           └── syn v2.0.119 (*)
+│   │   │   │   │   │   └── rand_core v0.9.5
+│   │   │   │   │   │       └── getrandom v0.3.4
+│   │   │   │   │   │           ├── cfg-if v1.0.5
+│   │   │   │   │   │           └── libc v0.2.191
+│   │   │   │   │   └── rand_core v0.9.5 (*)
+│   │   │   │   └── web-time v1.1.0
+│   │   │   ├── gpui-pre-shared-string v0.3.12
+│   │   │   │   ├── schemars v1.2.3
+│   │   │   │   │   ├── dyn-clone v1.0.20
+│   │   │   │   │   ├── indexmap v2.14.2 (*)
+│   │   │   │   │   ├── ref-cast v1.0.27
+│   │   │   │   │   │   └── ref-cast-impl v1.0.27 (proc-macro)
+│   │   │   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │   │   │       └── syn v3.0.10 (*)
+│   │   │   │   │   ├── schemars_derive v1.2.3 (proc-macro)
+│   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   ├── serde_derive_internals v0.30.0
+│   │   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   │   └── serde_json v1.0.154 (*)
+│   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   └── smol_str v0.3.7
+│   │   │   │       └── serde_core v1.0.229
+│   │   │   ├── gpui-pre-sum-tree v0.3.12
+│   │   │   │   ├── gpui-pre-ztracing v0.3.12
+│   │   │   │   │   ├── gpui-pre-ztracing-macro v0.3.12 (proc-macro)
+│   │   │   │   │   └── tracing v0.1.44
+│   │   │   │   │       ├── pin-project-lite v0.2.18
+│   │   │   │   │       ├── tracing-attributes v0.1.31 (proc-macro)
+│   │   │   │   │       │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │       │   ├── quote v1.0.47 (*)
+│   │   │   │   │       │   └── syn v2.0.119 (*)
+│   │   │   │   │       └── tracing-core v0.1.36
+│   │   │   │   │           └── once_cell v1.21.4
+│   │   │   │   ├── heapless v0.9.4
+│   │   │   │   │   ├── hash32 v0.3.1
+│   │   │   │   │   │   └── byteorder v1.5.0
+│   │   │   │   │   └── stable_deref_trait v1.2.1
+│   │   │   │   ├── rayon v1.12.0
+│   │   │   │   │   ├── either v1.19.0
+│   │   │   │   │   └── rayon-core v1.13.0
+│   │   │   │   │       ├── crossbeam-deque v0.8.8
+│   │   │   │   │       │   ├── crossbeam-epoch v0.9.21
+│   │   │   │   │       │   │   └── crossbeam-utils v0.8.23
+│   │   │   │   │       │   └── crossbeam-utils v0.8.23
+│   │   │   │   │       └── crossbeam-utils v0.8.23
+│   │   │   │   └── tracing v0.1.44 (*)
+│   │   │   ├── gpui-pre-util v0.3.12 (*)
+│   │   │   ├── heapless v0.9.4 (*)
+│   │   │   ├── icu_segmenter v2.4.0
+│   │   │   │   ├── icu_collections v2.4.0 (*)
+│   │   │   │   ├── icu_locale_fallback v2.4.0
+│   │   │   │   │   ├── icu_locale_core v2.4.0 (*)
+│   │   │   │   │   ├── icu_locale_fallback_data v2.4.0
+│   │   │   │   │   ├── icu_provider v2.4.0 (*)
+│   │   │   │   │   ├── potential_utf v0.1.6 (*)
+│   │   │   │   │   ├── tinystr v0.8.5 (*)
+│   │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │   ├── icu_provider v2.4.0 (*)
+│   │   │   │   ├── icu_segmenter_data v2.4.0
+│   │   │   │   ├── potential_utf v0.1.6 (*)
+│   │   │   │   ├── smallvec v1.16.6
+│   │   │   │   ├── utf8_iter v1.1.0 (*)
+│   │   │   │   ├── zerotrie v0.2.5 (*)
+│   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   ├── image v0.25.10
+│   │   │   │   ├── bytemuck v1.25.2
+│   │   │   │   ├── byteorder-lite v0.1.0
+│   │   │   │   ├── color_quant v1.1.0
+│   │   │   │   ├── exr v1.74.3
+│   │   │   │   │   ├── bit_field v0.10.4
+│   │   │   │   │   ├── half v2.7.1
+│   │   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   │   └── zerocopy v0.8.63 (*)
+│   │   │   │   │   ├── lebe v0.5.3
+│   │   │   │   │   ├── miniz_oxide v0.8.9
+│   │   │   │   │   │   ├── adler2 v2.0.1
+│   │   │   │   │   │   └── simd-adler32 v0.3.10
+│   │   │   │   │   ├── rayon-core v1.13.0 (*)
+│   │   │   │   │   ├── smallvec v1.16.6
+│   │   │   │   │   └── zune-inflate v0.2.54
+│   │   │   │   │       └── simd-adler32 v0.3.10
+│   │   │   │   ├── gif v0.14.2
+│   │   │   │   │   ├── color_quant v1.1.0
+│   │   │   │   │   └── weezl v0.1.12
+│   │   │   │   ├── image-webp v0.2.4
+│   │   │   │   │   ├── byteorder-lite v0.1.0
+│   │   │   │   │   └── quick-error v2.0.1
+│   │   │   │   ├── moxcms v0.8.1
+│   │   │   │   │   ├── num-traits v0.2.19 (*)
+│   │   │   │   │   └── pxfm v0.1.30
+│   │   │   │   ├── num-traits v0.2.19 (*)
+│   │   │   │   ├── png v0.18.1
+│   │   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   │   ├── crc32fast v1.5.5
+│   │   │   │   │   │   └── cfg-if v1.0.5
+│   │   │   │   │   ├── fdeflate v0.3.7
+│   │   │   │   │   │   └── simd-adler32 v0.3.10
+│   │   │   │   │   ├── flate2 v1.1.11
+│   │   │   │   │   │   ├── crc32fast v1.5.5 (*)
+│   │   │   │   │   │   └── miniz_oxide v0.9.1 (*)
+│   │   │   │   │   └── miniz_oxide v0.8.9 (*)
+│   │   │   │   ├── qoi v0.4.1
+│   │   │   │   │   └── bytemuck v1.25.2
+│   │   │   │   ├── rayon v1.12.0 (*)
+│   │   │   │   ├── tiff v0.11.3
+│   │   │   │   │   ├── fax v0.2.7
+│   │   │   │   │   ├── flate2 v1.1.11 (*)
+│   │   │   │   │   ├── half v2.7.1 (*)
+│   │   │   │   │   ├── quick-error v2.0.1
+│   │   │   │   │   ├── weezl v0.1.12
+│   │   │   │   │   └── zune-jpeg v0.5.15
+│   │   │   │   │       └── zune-core v0.5.3
+│   │   │   │   ├── zune-core v0.5.3
+│   │   │   │   └── zune-jpeg v0.5.15 (*)
+│   │   │   ├── inventory v0.3.25
+│   │   │   ├── itertools v0.14.0
+│   │   │   │   └── either v1.19.0
+│   │   │   ├── log v0.4.35 (*)
+│   │   │   ├── lyon v1.0.19
+│   │   │   │   ├── lyon_algorithms v1.0.22
+│   │   │   │   │   ├── lyon_path v1.0.19
+│   │   │   │   │   │   ├── lyon_geom v1.0.20
+│   │   │   │   │   │   │   ├── arrayvec v0.7.8
+│   │   │   │   │   │   │   ├── euclid v0.22.14 (*)
+│   │   │   │   │   │   │   └── num-traits v0.2.19 (*)
+│   │   │   │   │   │   └── num-traits v0.2.19 (*)
+│   │   │   │   │   └── num-traits v0.2.19 (*)
+│   │   │   │   └── lyon_tessellation v1.0.23
+│   │   │   │       ├── float_next_after v1.0.0
+│   │   │   │       ├── lyon_path v1.0.19 (*)
+│   │   │   │       └── num-traits v0.2.19 (*)
+│   │   │   ├── num_cpus v1.17.0
+│   │   │   │   └── libc v0.2.191
+│   │   │   ├── objc2-core-foundation v0.3.2
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   └── objc2 v0.6.5
+│   │   │   │       ├── objc2-encode v4.1.0
+│   │   │   │       └── objc2-exception-helper v0.1.1
+│   │   │   │           [build-dependencies]
+│   │   │   │           └── cc v1.11.2
+│   │   │   │               ├── find-msvc-tools v0.1.15
+│   │   │   │               └── shlex v2.0.1
+│   │   │   ├── objc2-core-video v0.3.2
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   ├── objc2 v0.6.5 (*)
+│   │   │   │   ├── objc2-core-foundation v0.3.2 (*)
+│   │   │   │   └── objc2-metal v0.3.2
+│   │   │   │       ├── bitflags v2.13.2 (*)
+│   │   │   │       ├── block2 v0.6.2
+│   │   │   │       │   └── objc2 v0.6.5 (*)
+│   │   │   │       ├── dispatch2 v0.3.1
+│   │   │   │       │   ├── bitflags v2.13.2 (*)
+│   │   │   │       │   ├── block2 v0.6.2 (*)
+│   │   │   │       │   ├── libc v0.2.191
+│   │   │   │       │   └── objc2 v0.6.5 (*)
+│   │   │   │       ├── objc2 v0.6.5 (*)
+│   │   │   │       └── objc2-foundation v0.3.2
+│   │   │   │           ├── bitflags v2.13.2 (*)
+│   │   │   │           ├── block2 v0.6.2 (*)
+│   │   │   │           ├── libc v0.2.191
+│   │   │   │           ├── objc2 v0.6.5 (*)
+│   │   │   │           └── objc2-core-foundation v0.3.2 (*)
+│   │   │   ├── parking v2.2.1
+│   │   │   ├── parking_lot v0.12.5 (*)
+│   │   │   ├── pin-project v1.2.0 (*)
+│   │   │   ├── pollster v0.4.0
+│   │   │   ├── postage v0.5.0
+│   │   │   │   ├── atomic v0.5.3
+│   │   │   │   ├── crossbeam-queue v0.3.14
+│   │   │   │   │   └── crossbeam-utils v0.8.23
+│   │   │   │   ├── parking_lot v0.12.5 (*)
+│   │   │   │   ├── pin-project v1.2.0 (*)
+│   │   │   │   ├── pollster v0.2.5
+│   │   │   │   ├── static_assertions v1.1.0
+│   │   │   │   └── thiserror v1.0.69
+│   │   │   │       └── thiserror-impl v1.0.69 (proc-macro)
+│   │   │   │           ├── proc-macro2 v1.0.107 (*)
+│   │   │   │           ├── quote v1.0.47 (*)
+│   │   │   │           └── syn v2.0.119 (*)
+│   │   │   ├── profiling v1.0.18
+│   │   │   │   └── profiling-procmacros v1.0.18 (proc-macro)
+│   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │       └── syn v2.0.119 (*)
+│   │   │   ├── proptest v1.12.0
+│   │   │   │   ├── bit-set v0.11.1
+│   │   │   │   │   └── bit-vec v0.10.2
+│   │   │   │   ├── bit-vec v0.10.2
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   ├── chacha20 v0.10.2
+│   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   └── rand_core v0.10.1
+│   │   │   │   ├── core_detect v1.0.0
+│   │   │   │   ├── num-traits v0.2.19 (*)
+│   │   │   │   ├── proptest-macro v0.6.0 (proc-macro)
+│   │   │   │   │   ├── convert_case v0.11.0
+│   │   │   │   │   │   └── unicode-segmentation v1.13.3
+│   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │   ├── rand v0.10.4
+│   │   │   │   │   ├── getrandom v0.4.3 (*)
+│   │   │   │   │   └── rand_core v0.10.1
+│   │   │   │   ├── rand_xorshift v0.5.0
+│   │   │   │   │   └── rand_core v0.10.1
+│   │   │   │   ├── regex-syntax v0.8.12
+│   │   │   │   ├── rusty-fork v0.3.1
+│   │   │   │   │   ├── fnv v1.0.7
+│   │   │   │   │   ├── quick-error v1.2.3
+│   │   │   │   │   ├── tempfile v3.27.0
+│   │   │   │   │   │   ├── fastrand v2.5.0
+│   │   │   │   │   │   ├── getrandom v0.4.3 (*)
+│   │   │   │   │   │   ├── once_cell v1.21.4
+│   │   │   │   │   │   └── rustix v1.1.6
+│   │   │   │   │   │       ├── bitflags v2.13.2 (*)
+│   │   │   │   │   │       ├── errno v0.3.15
+│   │   │   │   │   │       │   └── libc v0.2.191
+│   │   │   │   │   │       └── libc v0.2.191
+│   │   │   │   │   └── wait-timeout v0.2.1
+│   │   │   │   │       └── libc v0.2.191
+│   │   │   │   ├── tempfile v3.27.0 (*)
+│   │   │   │   └── unarray v0.1.4
+│   │   │   ├── rand v0.9.5 (*)
+│   │   │   ├── raw-window-handle v0.6.2
+│   │   │   ├── regex v1.13.2
+│   │   │   │   ├── aho-corasick v1.1.5 (*)
+│   │   │   │   ├── memchr v2.8.3
+│   │   │   │   ├── regex-automata v0.4.19
+│   │   │   │   │   ├── aho-corasick v1.1.5 (*)
+│   │   │   │   │   ├── memchr v2.8.3
+│   │   │   │   │   └── regex-syntax v0.8.12
+│   │   │   │   └── regex-syntax v0.8.12
+│   │   │   ├── resvg v0.46.0
+│   │   │   │   ├── gif v0.14.2 (*)
+│   │   │   │   ├── image-webp v0.2.4 (*)
+│   │   │   │   ├── log v0.4.35 (*)
+│   │   │   │   ├── pico-args v0.5.0
+│   │   │   │   ├── rgb v0.8.53
+│   │   │   │   │   └── bytemuck v1.25.2
+│   │   │   │   ├── svgtypes v0.16.2
+│   │   │   │   │   ├── kurbo v0.13.1
+│   │   │   │   │   │   ├── arrayvec v0.7.8
+│   │   │   │   │   │   ├── polycool v0.4.0
+│   │   │   │   │   │   │   └── arrayvec v0.7.8
+│   │   │   │   │   │   └── smallvec v1.16.6
+│   │   │   │   │   └── siphasher v1.0.4
+│   │   │   │   ├── tiny-skia v0.11.4
+│   │   │   │   │   ├── arrayref v0.3.9
+│   │   │   │   │   ├── arrayvec v0.7.8
+│   │   │   │   │   ├── bytemuck v1.25.2
+│   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   ├── log v0.4.35 (*)
+│   │   │   │   │   ├── png v0.17.16
+│   │   │   │   │   │   ├── bitflags v1.3.2
+│   │   │   │   │   │   ├── crc32fast v1.5.5 (*)
+│   │   │   │   │   │   ├── fdeflate v0.3.7 (*)
+│   │   │   │   │   │   ├── flate2 v1.1.11 (*)
+│   │   │   │   │   │   └── miniz_oxide v0.8.9 (*)
+│   │   │   │   │   └── tiny-skia-path v0.11.4
+│   │   │   │   │       ├── arrayref v0.3.9
+│   │   │   │   │       ├── bytemuck v1.25.2
+│   │   │   │   │       └── strict-num v0.1.1
+│   │   │   │   │           └── float-cmp v0.9.0
+│   │   │   │   ├── usvg v0.46.0
+│   │   │   │   │   ├── base64 v0.22.1
+│   │   │   │   │   ├── data-url v0.3.2
+│   │   │   │   │   ├── flate2 v1.1.11 (*)
+│   │   │   │   │   ├── fontdb v0.23.0
+│   │   │   │   │   │   ├── log v0.4.35 (*)
+│   │   │   │   │   │   ├── memmap2 v0.9.12
+│   │   │   │   │   │   │   └── libc v0.2.191
+│   │   │   │   │   │   ├── slotmap v1.1.1
+│   │   │   │   │   │   │   [build-dependencies]
+│   │   │   │   │   │   │   └── version_check v0.9.5
+│   │   │   │   │   │   ├── tinyvec v1.13.3
+│   │   │   │   │   │   └── ttf-parser v0.25.1
+│   │   │   │   │   │       └── core_maths v0.1.1
+│   │   │   │   │   │           └── libm v0.2.16
+│   │   │   │   │   ├── imagesize v0.14.0
+│   │   │   │   │   ├── kurbo v0.13.1 (*)
+│   │   │   │   │   ├── log v0.4.35 (*)
+│   │   │   │   │   ├── pico-args v0.5.0
+│   │   │   │   │   ├── roxmltree v0.21.2
+│   │   │   │   │   │   └── memchr v2.8.3
+│   │   │   │   │   ├── rustybuzz v0.20.1
+│   │   │   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   │   │   ├── bytemuck v1.25.2
+│   │   │   │   │   │   ├── core_maths v0.1.1 (*)
+│   │   │   │   │   │   ├── log v0.4.35 (*)
+│   │   │   │   │   │   ├── smallvec v1.16.6
+│   │   │   │   │   │   ├── ttf-parser v0.25.1 (*)
+│   │   │   │   │   │   ├── unicode-bidi-mirroring v0.4.0
+│   │   │   │   │   │   ├── unicode-ccc v0.4.0
+│   │   │   │   │   │   ├── unicode-properties v0.1.5
+│   │   │   │   │   │   └── unicode-script v0.5.9
+│   │   │   │   │   ├── simplecss v0.2.2
+│   │   │   │   │   │   └── log v0.4.35 (*)
+│   │   │   │   │   ├── siphasher v1.0.4
+│   │   │   │   │   ├── strict-num v0.1.1 (*)
+│   │   │   │   │   ├── svgtypes v0.16.2 (*)
+│   │   │   │   │   ├── tiny-skia-path v0.11.4 (*)
+│   │   │   │   │   ├── unicode-bidi v0.3.18
+│   │   │   │   │   ├── unicode-script v0.5.9
+│   │   │   │   │   ├── unicode-vo v0.1.0
+│   │   │   │   │   └── xmlwriter v0.1.0
+│   │   │   │   └── zune-jpeg v0.5.15 (*)
+│   │   │   ├── schemars v1.2.3 (*)
+│   │   │   ├── seahash v4.1.0
+│   │   │   ├── serde v1.0.229 (*)
+│   │   │   ├── serde_json v1.0.154 (*)
+│   │   │   ├── slotmap v1.1.1 (*)
+│   │   │   ├── smallvec v1.16.6
+│   │   │   ├── spin v0.10.1
+│   │   │   │   └── lock_api v0.4.14 (*)
+│   │   │   ├── strum v0.28.0
+│   │   │   │   └── strum_macros v0.28.0 (proc-macro)
+│   │   │   │       ├── heck v0.5.0
+│   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │       └── syn v2.0.119 (*)
+│   │   │   ├── taffy v0.15.1
+│   │   │   │   ├── slotmap v1.1.1 (*)
+│   │   │   │   └── smallvec v1.16.6
+│   │   │   ├── thiserror v2.0.21
+│   │   │   │   └── thiserror-impl v2.0.21 (proc-macro)
+│   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │       └── syn v3.0.10 (*)
+│   │   │   ├── ttf-parser v0.25.1 (*)
+│   │   │   ├── unicode-segmentation v1.13.3
+│   │   │   ├── url v2.5.8 (*)
+│   │   │   ├── usvg v0.46.0 (*)
+│   │   │   ├── uuid v1.23.5 (*)
+│   │   │   ├── waker-fn v1.2.0
+│   │   │   └── web-time v1.1.0
+│   │   │   [build-dependencies]
+│   │   │   └── embed-resource v3.0.12
+│   │   │       ├── cc v1.11.2 (*)
+│   │   │       ├── memchr v2.8.3
+│   │   │       ├── rustc_version v0.4.1 (*)
+│   │   │       └── toml v1.2.1+spec-1.1.0
+│   │   │           ├── serde_core v1.0.229
+│   │   │           ├── serde_spanned v1.1.3
+│   │   │           │   └── serde_core v1.0.229
+│   │   │           ├── toml_datetime v1.1.3+spec-1.1.0 (*)
+│   │   │           ├── toml_parser v1.1.5+spec-1.1.0 (*)
+│   │   │           ├── toml_writer v1.2.0+spec-1.1.0
+│   │   │           └── winnow v1.0.5
+│   │   ├── gpui-pre-macros v0.3.12 (proc-macro) (*)
+│   │   ├── gpui-pre-sum-tree v0.3.12 (*)
+│   │   ├── html5ever v0.27.0
+│   │   │   ├── log v0.4.35 (*)
+│   │   │   ├── mac v0.1.1
+│   │   │   └── markup5ever v0.12.1
+│   │   │       ├── log v0.4.35 (*)
+│   │   │       ├── phf v0.11.3
+│   │   │       │   └── phf_shared v0.11.3
+│   │   │       │       └── siphasher v1.0.4
+│   │   │       ├── string_cache v0.8.9
+│   │   │       │   ├── new_debug_unreachable v1.0.6
+│   │   │       │   ├── parking_lot v0.12.5 (*)
+│   │   │       │   ├── phf_shared v0.11.3 (*)
+│   │   │       │   ├── precomputed-hash v0.1.1
+│   │   │       │   └── serde v1.0.229 (*)
+│   │   │       └── tendril v0.4.3
+│   │   │           ├── futf v0.1.5
+│   │   │           │   ├── mac v0.1.1
+│   │   │           │   └── new_debug_unreachable v1.0.6
+│   │   │           ├── mac v0.1.1
+│   │   │           └── utf-8 v0.7.6
+│   │   │       [build-dependencies]
+│   │   │       ├── phf_codegen v0.11.3
+│   │   │       │   ├── phf_generator v0.11.3
+│   │   │       │   │   ├── phf_shared v0.11.3 (*)
+│   │   │       │   │   └── rand v0.8.8
+│   │   │       │   │       └── rand_core v0.6.4
+│   │   │       │   └── phf_shared v0.11.3 (*)
+│   │   │       └── string_cache_codegen v0.5.4
+│   │   │           ├── phf_generator v0.11.3 (*)
+│   │   │           ├── phf_shared v0.11.3 (*)
+│   │   │           ├── proc-macro2 v1.0.107 (*)
+│   │   │           └── quote v1.0.47 (*)
+│   │   │   [build-dependencies]
+│   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   ├── quote v1.0.47 (*)
+│   │   │   └── syn v2.0.119 (*)
+│   │   ├── instant v0.1.13
+│   │   │   └── cfg-if v1.0.5
+│   │   ├── itertools v0.13.0
+│   │   │   └── either v1.19.0
+│   │   ├── lsp-types v0.97.0
+│   │   │   ├── bitflags v1.3.2
+│   │   │   ├── fluent-uri v0.1.4
+│   │   │   │   └── bitflags v1.3.2
+│   │   │   ├── serde v1.0.229 (*)
+│   │   │   ├── serde_json v1.0.154 (*)
+│   │   │   └── serde_repr v0.1.21 (proc-macro)
+│   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │       ├── quote v1.0.47 (*)
+│   │   │       └── syn v3.0.10 (*)
+│   │   ├── markdown v1.0.0
+│   │   │   ├── serde v1.0.229 (*)
+│   │   │   └── unicode-id v0.3.7
+│   │   ├── markup5ever_rcdom v0.3.0
+│   │   │   ├── html5ever v0.27.0 (*)
+│   │   │   ├── markup5ever v0.12.1 (*)
+│   │   │   ├── tendril v0.4.3 (*)
+│   │   │   └── xml5ever v0.18.1
+│   │   │       ├── log v0.4.35 (*)
+│   │   │       ├── mac v0.1.1
+│   │   │       └── markup5ever v0.12.1 (*)
+│   │   ├── num-traits v0.2.19 (*)
+│   │   ├── objc2 v0.6.5 (*)
+│   │   ├── objc2-app-kit v0.3.2
+│   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   ├── block2 v0.6.2 (*)
+│   │   │   ├── libc v0.2.191
+│   │   │   ├── objc2 v0.6.5 (*)
+│   │   │   ├── objc2-cloud-kit v0.3.2
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   ├── objc2 v0.6.5 (*)
+│   │   │   │   └── objc2-foundation v0.3.2 (*)
+│   │   │   ├── objc2-core-data v0.3.2
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   ├── objc2 v0.6.5 (*)
+│   │   │   │   └── objc2-foundation v0.3.2 (*)
+│   │   │   ├── objc2-core-foundation v0.3.2 (*)
+│   │   │   ├── objc2-core-graphics v0.3.2
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   ├── objc2 v0.6.5 (*)
+│   │   │   │   └── objc2-core-foundation v0.3.2 (*)
+│   │   │   ├── objc2-core-image v0.3.2
+│   │   │   │   ├── objc2 v0.6.5 (*)
+│   │   │   │   └── objc2-foundation v0.3.2 (*)
+│   │   │   ├── objc2-core-text v0.3.2
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   ├── objc2 v0.6.5 (*)
+│   │   │   │   └── objc2-core-foundation v0.3.2 (*)
+│   │   │   ├── objc2-core-video v0.3.2 (*)
+│   │   │   ├── objc2-foundation v0.3.2 (*)
+│   │   │   ├── objc2-quartz-core v0.3.2
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   ├── objc2 v0.6.5 (*)
+│   │   │   │   ├── objc2-core-foundation v0.3.2 (*)
+│   │   │   │   ├── objc2-core-graphics v0.3.2 (*)
+│   │   │   │   ├── objc2-foundation v0.3.2 (*)
+│   │   │   │   └── objc2-metal v0.3.2 (*)
+│   │   │   └── objc2-uniform-type-identifiers v0.3.2
+│   │   │       ├── objc2 v0.6.5 (*)
+│   │   │       └── objc2-foundation v0.3.2 (*)
+│   │   ├── objc2-foundation v0.3.2 (*)
+│   │   ├── raw-window-handle v0.6.2
+│   │   ├── regex v1.13.2 (*)
+│   │   ├── ropey v2.0.0-beta.1
+│   │   │   └── str_indices v0.4.4
+│   │   ├── schemars v1.2.3 (*)
+│   │   ├── serde v1.0.229 (*)
+│   │   ├── serde_json v1.0.154 (*)
+│   │   ├── smallvec v1.16.6
+│   │   ├── smol v2.0.2
+│   │   │   ├── async-channel v2.5.0 (*)
+│   │   │   ├── async-executor v1.14.1
+│   │   │   │   ├── async-task v4.7.1
+│   │   │   │   ├── concurrent-queue v2.5.0 (*)
+│   │   │   │   ├── fastrand v2.5.0
+│   │   │   │   ├── futures-lite v2.6.1 (*)
+│   │   │   │   ├── pin-project-lite v0.2.18
+│   │   │   │   └── slab v0.4.12
+│   │   │   ├── async-fs v2.2.0
+│   │   │   │   ├── async-lock v3.5.0
+│   │   │   │   │   ├── event-listener v5.4.2 (*)
+│   │   │   │   │   ├── event-listener-strategy v0.5.4 (*)
+│   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   ├── blocking v1.7.0
+│   │   │   │   │   ├── async-channel v2.5.0 (*)
+│   │   │   │   │   ├── async-task v4.7.1
+│   │   │   │   │   ├── futures-io v0.3.34
+│   │   │   │   │   ├── futures-lite v2.6.1 (*)
+│   │   │   │   │   └── piper v0.2.5
+│   │   │   │   │       ├── atomic-waker v1.1.2
+│   │   │   │   │       ├── fastrand v2.5.0
+│   │   │   │   │       └── futures-io v0.3.34
+│   │   │   │   └── futures-lite v2.6.1 (*)
+│   │   │   ├── async-io v2.6.0
+│   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   ├── concurrent-queue v2.5.0 (*)
+│   │   │   │   ├── futures-io v0.3.34
+│   │   │   │   ├── futures-lite v2.6.1 (*)
+│   │   │   │   ├── parking v2.2.1
+│   │   │   │   ├── polling v3.11.0
+│   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   └── rustix v1.1.6 (*)
+│   │   │   │   ├── rustix v1.1.6 (*)
+│   │   │   │   └── slab v0.4.12
+│   │   │   │   [build-dependencies]
+│   │   │   │   └── autocfg v1.5.1
+│   │   │   ├── async-lock v3.5.0 (*)
+│   │   │   ├── async-net v2.0.0
+│   │   │   │   ├── async-io v2.6.0 (*)
+│   │   │   │   ├── blocking v1.7.0 (*)
+│   │   │   │   └── futures-lite v2.6.1 (*)
+│   │   │   ├── async-process v2.5.0
+│   │   │   │   ├── async-io v2.6.0 (*)
+│   │   │   │   ├── async-lock v3.5.0 (*)
+│   │   │   │   ├── async-signal v0.2.14
+│   │   │   │   │   ├── async-io v2.6.0 (*)
+│   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   ├── futures-io v0.3.34
+│   │   │   │   │   ├── rustix v1.1.6 (*)
+│   │   │   │   │   └── signal-hook-registry v1.4.8
+│   │   │   │   │       ├── errno v0.3.15 (*)
+│   │   │   │   │       └── libc v0.2.191
+│   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   ├── event-listener v5.4.2 (*)
+│   │   │   │   ├── futures-lite v2.6.1 (*)
+│   │   │   │   └── rustix v1.1.6 (*)
+│   │   │   ├── blocking v1.7.0 (*)
+│   │   │   └── futures-lite v2.6.1 (*)
+│   │   ├── sys-locale v0.3.2
+│   │   ├── tracing v0.1.44 (*)
+│   │   ├── unicode-linebreak v0.1.5
+│   │   ├── unicode-segmentation v1.13.3
+│   │   └── web-time v1.1.0
+│   ├── gpui-component v0.10.0
+│   │   ├── anyhow v1.0.104
+│   │   ├── chrono v0.4.45 (*)
+│   │   ├── core-text v21.0.0
+│   │   │   ├── core-foundation v0.10.1
+│   │   │   │   ├── core-foundation-sys v0.8.7
+│   │   │   │   └── libc v0.2.191
+│   │   │   ├── core-graphics v0.24.0
+│   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   ├── core-foundation v0.10.1 (*)
+│   │   │   │   ├── core-graphics-types v0.2.0
+│   │   │   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   │   │   ├── core-foundation v0.10.1 (*)
+│   │   │   │   │   └── libc v0.2.191
+│   │   │   │   ├── foreign-types v0.5.0
+│   │   │   │   │   ├── foreign-types-macros v0.2.4 (proc-macro)
+│   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │   │   └── foreign-types-shared v0.3.1
+│   │   │   │   └── libc v0.2.191
+│   │   │   ├── foreign-types v0.5.0 (*)
+│   │   │   └── libc v0.2.191
+│   │   ├── enum-iterator v2.3.0
+│   │   │   └── enum-iterator-derive v1.5.0 (proc-macro)
+│   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │       ├── quote v1.0.47 (*)
+│   │   │       └── syn v2.0.119 (*)
+│   │   ├── gpui-base v0.10.0 (*)
+│   │   ├── gpui-component-macros v0.10.0 (proc-macro)
+│   │   │   ├── proc-macro-crate v3.5.0 (*)
+│   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   ├── quote v1.0.47 (*)
+│   │   │   └── syn v2.0.119 (*)
+│   │   ├── gpui-kit-assets v0.10.0
+│   │   │   ├── anyhow v1.0.104
+│   │   │   ├── gpui-pre v0.3.12 (*)
+│   │   │   ├── log v0.4.35 (*)
+│   │   │   └── rust-embed v8.14.0
+│   │   │       ├── rust-embed-impl v8.14.0 (proc-macro)
+│   │   │       │   ├── mime_guess v2.0.5
+│   │   │       │   │   ├── mime v0.3.18
+│   │   │       │   │   └── unicase v2.10.0
+│   │   │       │   │   [build-dependencies]
+│   │   │       │   │   └── unicase v2.10.0
+│   │   │       │   ├── proc-macro2 v1.0.107 (*)
+│   │   │       │   ├── quote v1.0.47 (*)
+│   │   │       │   ├── rust-embed-utils v8.14.0
+│   │   │       │   │   ├── globset v0.4.21
+│   │   │       │   │   │   ├── aho-corasick v1.1.5 (*)
+│   │   │       │   │   │   ├── bstr v1.14.0
+│   │   │       │   │   │   │   └── memchr v2.8.3
+│   │   │       │   │   │   ├── log v0.4.35
+│   │   │       │   │   │   ├── regex-automata v0.4.19 (*)
+│   │   │       │   │   │   └── regex-syntax v0.8.12
+│   │   │       │   │   ├── sha2 v0.11.1
+│   │   │       │   │   │   ├── cfg-if v1.0.5
+│   │   │       │   │   │   ├── cpufeatures v0.3.1
+│   │   │       │   │   │   │   └── libc v0.2.191
+│   │   │       │   │   │   └── digest v0.11.3
+│   │   │       │   │   │       ├── block-buffer v0.12.1
+│   │   │       │   │   │       │   └── hybrid-array v0.4.15
+│   │   │       │   │   │       │       └── typenum v1.20.1
+│   │   │       │   │   │       ├── const-oid v0.10.3
+│   │   │       │   │   │       └── crypto-common v0.2.2
+│   │   │       │   │   │           └── hybrid-array v0.4.15 (*)
+│   │   │       │   │   └── walkdir v2.5.0
+│   │   │       │   │       └── same-file v1.0.6
+│   │   │       │   ├── shellexpand v3.1.2
+│   │   │       │   │   └── dirs v6.0.0
+│   │   │       │   │       └── dirs-sys v0.5.0
+│   │   │       │   │           ├── libc v0.2.191
+│   │   │       │   │           └── option-ext v0.2.0
+│   │   │       │   ├── syn v2.0.119 (*)
+│   │   │       │   └── walkdir v2.5.0 (*)
+│   │   │       ├── rust-embed-utils v8.14.0 (*)
+│   │   │       └── walkdir v2.5.0 (*)
+│   │   ├── gpui-pre v0.3.12 (*)
+│   │   ├── gpui-pre-macros v0.3.12 (proc-macro) (*)
+│   │   ├── gpui-pre-sum-tree v0.3.12 (*)
+│   │   ├── instant v0.1.13 (*)
+│   │   ├── itertools v0.13.0 (*)
+│   │   ├── log v0.4.35 (*)
+│   │   ├── lsp-types v0.97.0 (*)
+│   │   ├── markdown v1.0.0 (*)
+│   │   ├── notify v8.2.2
+│   │   │   ├── bitflags v2.13.2 (*)
+│   │   │   ├── libc v0.2.191
+│   │   │   ├── log v0.4.35 (*)
+│   │   │   ├── notify-types v2.3.1
+│   │   │   │   └── bitflags v2.13.2 (*)
+│   │   │   ├── objc2-core-foundation v0.3.2 (*)
+│   │   │   ├── objc2-core-services v0.3.2
+│   │   │   │   ├── libc v0.2.191
+│   │   │   │   └── objc2-core-foundation v0.3.2 (*)
+│   │   │   └── walkdir v2.5.0 (*)
+│   │   ├── num-traits v0.2.19 (*)
+│   │   ├── objc2 v0.6.5 (*)
+│   │   ├── objc2-app-kit v0.3.2 (*)
+│   │   ├── objc2-foundation v0.3.2 (*)
+│   │   ├── once_cell v1.21.4
+│   │   ├── paste v1.0.15 (proc-macro)
+│   │   ├── raw-window-handle v0.6.2
+│   │   ├── regex v1.13.2 (*)
+│   │   ├── ropey v2.0.0-beta.1 (*)
+│   │   ├── rust-i18n v4.2.4
+│   │   │   ├── rust-i18n-macro v4.2.4 (proc-macro)
+│   │   │   │   ├── glob v0.3.4
+│   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   ├── rust-i18n-support v4.2.4
+│   │   │   │   │   ├── arc-swap v1.9.5
+│   │   │   │   │   │   └── rustversion v1.0.23 (proc-macro)
+│   │   │   │   │   ├── base62 v2.2.6
+│   │   │   │   │   ├── foldhash v0.2.0
+│   │   │   │   │   ├── globwalk v0.8.1
+│   │   │   │   │   │   ├── bitflags v1.3.2
+│   │   │   │   │   │   ├── ignore v0.4.34
+│   │   │   │   │   │   │   ├── crossbeam-deque v0.8.8 (*)
+│   │   │   │   │   │   │   ├── globset v0.4.21 (*)
+│   │   │   │   │   │   │   ├── log v0.4.35
+│   │   │   │   │   │   │   ├── memchr v2.8.3
+│   │   │   │   │   │   │   ├── regex-automata v0.4.19 (*)
+│   │   │   │   │   │   │   ├── same-file v1.0.6
+│   │   │   │   │   │   │   └── walkdir v2.5.0 (*)
+│   │   │   │   │   │   └── walkdir v2.5.0 (*)
+│   │   │   │   │   ├── itertools v0.11.0
+│   │   │   │   │   │   └── either v1.19.0
+│   │   │   │   │   ├── normpath v1.5.2
+│   │   │   │   │   ├── serde v1.0.229
+│   │   │   │   │   │   ├── serde_core v1.0.229
+│   │   │   │   │   │   └── serde_derive v1.0.229 (proc-macro) (*)
+│   │   │   │   │   ├── serde-saphyr v1.3.0
+│   │   │   │   │   │   ├── annotate-snippets v0.12.18
+│   │   │   │   │   │   │   ├── anstyle v1.0.14
+│   │   │   │   │   │   │   └── unicode-width v0.2.3
+│   │   │   │   │   │   ├── base64 v0.23.1
+│   │   │   │   │   │   ├── encoding_rs_io v0.1.8
+│   │   │   │   │   │   │   └── encoding_rs v0.8.44
+│   │   │   │   │   │   │       ├── cfg-if v1.0.5
+│   │   │   │   │   │   │       ├── multiversion_no_op v1.0.0 (proc-macro)
+│   │   │   │   │   │   │       ├── scopeguard v1.2.0
+│   │   │   │   │   │   │       └── simdutf8 v0.1.5
+│   │   │   │   │   │   │       [build-dependencies]
+│   │   │   │   │   │   │       └── rustversion v1.0.23 (proc-macro)
+│   │   │   │   │   │   ├── granit-parser v1.3.0
+│   │   │   │   │   │   │   ├── arraydeque v0.5.1
+│   │   │   │   │   │   │   └── smallvec v1.16.6
+│   │   │   │   │   │   ├── nohash-hasher v0.2.0
+│   │   │   │   │   │   ├── num-traits v0.2.19
+│   │   │   │   │   │   │   [build-dependencies]
+│   │   │   │   │   │   │   └── autocfg v1.5.1
+│   │   │   │   │   │   ├── serde_core v1.0.229
+│   │   │   │   │   │   ├── smallvec v1.16.6
+│   │   │   │   │   │   └── zmij v1.0.23
+│   │   │   │   │   ├── serde_json v1.0.154
+│   │   │   │   │   │   ├── itoa v1.0.19
+│   │   │   │   │   │   ├── memchr v2.8.3
+│   │   │   │   │   │   ├── serde_core v1.0.229
+│   │   │   │   │   │   └── zmij v1.0.23
+│   │   │   │   │   ├── siphasher v1.0.4
+│   │   │   │   │   ├── toml v0.8.23
+│   │   │   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   │   │   ├── serde_spanned v0.6.9
+│   │   │   │   │   │   │   └── serde v1.0.229 (*)
+│   │   │   │   │   │   ├── toml_datetime v0.6.11
+│   │   │   │   │   │   │   └── serde v1.0.229 (*)
+│   │   │   │   │   │   └── toml_edit v0.22.27
+│   │   │   │   │   │       ├── indexmap v2.14.2 (*)
+│   │   │   │   │   │       ├── serde v1.0.229 (*)
+│   │   │   │   │   │       ├── serde_spanned v0.6.9 (*)
+│   │   │   │   │   │       ├── toml_datetime v0.6.11 (*)
+│   │   │   │   │   │       ├── toml_write v0.1.2
+│   │   │   │   │   │       └── winnow v0.7.15
+│   │   │   │   │   └── triomphe v0.1.17
+│   │   │   │   │       ├── arc-swap v1.9.5 (*)
+│   │   │   │   │       ├── serde v1.0.229 (*)
+│   │   │   │   │       └── stable_deref_trait v1.2.1
+│   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   ├── serde_json v1.0.154 (*)
+│   │   │   │   └── syn v2.0.119 (*)
+│   │   │   ├── rust-i18n-support v4.2.4
+│   │   │   │   ├── arc-swap v1.9.5 (*)
+│   │   │   │   ├── base62 v2.2.6
+│   │   │   │   ├── foldhash v0.2.0
+│   │   │   │   ├── siphasher v1.0.4
+│   │   │   │   └── triomphe v0.1.17 (*)
+│   │   │   └── smallvec v1.16.6
+│   │   │   [build-dependencies]
+│   │   │   ├── globwalk v0.8.1 (*)
+│   │   │   └── regex v1.13.2 (*)
+│   │   ├── schemars v1.2.3 (*)
+│   │   ├── serde v1.0.229 (*)
+│   │   ├── serde_json v1.0.154 (*)
+│   │   ├── serde_repr v0.1.21 (proc-macro) (*)
+│   │   ├── similar v2.7.0
+│   │   │   └── unicode-segmentation v1.13.3
+│   │   ├── smallvec v1.16.6
+│   │   ├── smol v2.0.2 (*)
+│   │   ├── tracing v0.1.44 (*)
+│   │   ├── unicode-segmentation v1.13.3
+│   │   ├── unicode-width v0.2.3
+│   │   └── uuid v1.23.5 (*)
+│   ├── gpui-kit-assets v0.10.0 (*)
+│   ├── gpui-pre v0.3.12 (*)
+│   ├── gpui-pre-macros v0.3.12 (proc-macro) (*)
+│   └── gpui-pre-platform v0.3.12
+│       ├── anyhow v1.0.104
+│       ├── gpui-pre v0.3.12 (*)
+│       └── gpui-pre-macos v0.3.12
+│           ├── accesskit v0.24.1 (*)
+│           ├── accesskit_macos v0.26.3
+│           │   ├── accesskit v0.24.1 (*)
+│           │   ├── accesskit_consumer v0.38.0
+│           │   │   ├── accesskit v0.24.1 (*)
+│           │   │   └── hashbrown v0.16.1
+│           │   │       └── foldhash v0.2.0
+│           │   ├── hashbrown v0.16.1 (*)
+│           │   ├── objc2 v0.5.3
+│           │   │   ├── objc-sys v0.3.5
+│           │   │   └── objc2-encode v4.1.0
+│           │   ├── objc2-app-kit v0.2.2
+│           │   │   ├── bitflags v2.13.2 (*)
+│           │   │   ├── objc2 v0.5.3 (*)
+│           │   │   └── objc2-foundation v0.2.2
+│           │   │       ├── bitflags v2.13.2 (*)
+│           │   │       └── objc2 v0.5.3 (*)
+│           │   └── objc2-foundation v0.2.2 (*)
+│           ├── anyhow v1.0.104
+│           ├── block2 v0.6.2 (*)
+│           ├── core-foundation v0.10.1 (*)
+│           ├── core-foundation-sys v0.8.7
+│           ├── core-graphics v0.24.0 (*)
+│           ├── ctor v1.0.14
+│           │   ├── link-section v0.19.4
+│           │   └── linktime-proc-macro v0.2.3 (proc-macro)
+│           ├── dispatch2 v0.3.1 (*)
+│           ├── foreign-types v0.5.0 (*)
+│           ├── futures v0.3.34 (*)
+│           ├── gpui-pre v0.3.12 (*)
+│           ├── gpui-pre-apple v0.3.12
+│           │   ├── anyhow v1.0.104
+│           │   ├── async-task v4.7.1
+│           │   ├── block2 v0.6.2 (*)
+│           │   ├── core-foundation v0.10.1 (*)
+│           │   ├── core-foundation-sys v0.8.7
+│           │   ├── core-graphics v0.24.0 (*)
+│           │   ├── core-text v21.0.0 (*)
+│           │   ├── dispatch2 v0.3.1 (*)
+│           │   ├── etagere v0.2.15 (*)
+│           │   ├── futures v0.3.34 (*)
+│           │   ├── gpui-pre v0.3.12 (*)
+│           │   ├── gpui-pre-collections v0.3.12 (*)
+│           │   ├── gpui-pre-util v0.3.12 (*)
+│           │   ├── image v0.25.10 (*)
+│           │   ├── libc v0.2.191
+│           │   ├── log v0.4.35 (*)
+│           │   ├── mach2 v0.6.0
+│           │   ├── objc2 v0.6.5 (*)
+│           │   ├── objc2-core-foundation v0.3.2 (*)
+│           │   ├── objc2-core-graphics v0.3.2 (*)
+│           │   ├── objc2-core-text v0.3.2 (*)
+│           │   ├── objc2-core-video v0.3.2 (*)
+│           │   ├── objc2-foundation v0.3.2 (*)
+│           │   ├── objc2-metal v0.3.2 (*)
+│           │   ├── objc2-quartz-core v0.3.2 (*)
+│           │   ├── objc2-security v0.3.2
+│           │   │   └── objc2-core-foundation v0.3.2 (*)
+│           │   ├── parking_lot v0.12.5 (*)
+│           │   ├── pathfinder_geometry v0.5.1
+│           │   │   ├── log v0.4.35 (*)
+│           │   │   └── pathfinder_simd v0.5.6
+│           │   │       [build-dependencies]
+│           │   │       └── rustc_version v0.4.1 (*)
+│           │   ├── smallvec v1.16.6
+│           │   ├── thiserror v2.0.21 (*)
+│           │   └── zed-font-kit v0.14.1-zed
+│           │       ├── bitflags v2.13.2 (*)
+│           │       ├── byteorder v1.5.0
+│           │       ├── core-foundation v0.10.1 (*)
+│           │       ├── core-graphics v0.24.0 (*)
+│           │       ├── core-text v21.0.0 (*)
+│           │       ├── dirs v5.0.1
+│           │       │   └── dirs-sys v0.4.1
+│           │       │       ├── libc v0.2.191
+│           │       │       └── option-ext v0.2.0
+│           │       ├── float-ord v0.3.2
+│           │       ├── lazy_static v1.5.1
+│           │       ├── libc v0.2.191
+│           │       ├── log v0.4.35 (*)
+│           │       ├── pathfinder_geometry v0.5.1 (*)
+│           │       ├── pathfinder_simd v0.5.6 (*)
+│           │       └── walkdir v2.5.0 (*)
+│           │   [build-dependencies]
+│           │   └── cbindgen v0.28.0
+│           │       ├── heck v0.4.1
+│           │       ├── indexmap v2.14.2 (*)
+│           │       ├── log v0.4.35
+│           │       ├── proc-macro2 v1.0.107 (*)
+│           │       ├── quote v1.0.47 (*)
+│           │       ├── serde v1.0.229 (*)
+│           │       ├── serde_json v1.0.154 (*)
+│           │       ├── syn v2.0.119 (*)
+│           │       ├── tempfile v3.27.0 (*)
+│           │       └── toml v0.8.23 (*)
+│           ├── gpui-pre-collections v0.3.12 (*)
+│           ├── gpui-pre-scheduler v0.3.12 (*)
+│           ├── gpui-pre-util v0.3.12 (*)
+│           ├── image v0.25.10 (*)
+│           ├── itertools v0.14.0 (*)
+│           ├── log v0.4.35 (*)
+│           ├── objc2 v0.6.5 (*)
+│           ├── objc2-app-kit v0.3.2 (*)
+│           ├── objc2-core-graphics v0.3.2 (*)
+│           ├── objc2-core-video v0.3.2 (*)
+│           ├── objc2-foundation v0.3.2 (*)
+│           ├── objc2-quartz-core v0.3.2 (*)
+│           ├── objc2-uniform-type-identifiers v0.3.2 (*)
+│           ├── objc2-user-notifications v0.3.2
+│           │   ├── bitflags v2.13.2 (*)
+│           │   ├── block2 v0.6.2 (*)
+│           │   ├── objc2 v0.6.5 (*)
+│           │   └── objc2-foundation v0.3.2 (*)
+│           ├── parking_lot v0.12.5 (*)
+│           ├── raw-window-handle v0.6.2
+│           ├── semver v1.0.28 (*)
+│           ├── smallvec v1.16.6
+│           ├── strum v0.28.0 (*)
+│           └── uuid v1.23.5 (*)
+├── serde v1.0.229 (*)
+├── serde_json v1.0.154 (*)
+├── tokio v1.45.1
+│   ├── bytes v1.12.2
+│   ├── libc v0.2.191
+│   ├── mio v1.2.5
+│   │   └── libc v0.2.191
+│   ├── parking_lot v0.12.5 (*)
+│   ├── pin-project-lite v0.2.18
+│   ├── signal-hook-registry v1.4.8 (*)
+│   ├── socket2 v0.5.10
+│   │   └── libc v0.2.191
+│   └── tokio-macros v2.5.0 (proc-macro)
+│       ├── proc-macro2 v1.0.107 (*)
+│       ├── quote v1.0.47 (*)
+│       └── syn v2.0.119 (*)
+└── weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+    ├── anyhow v1.0.104
+    ├── chrono v0.4.45 (*)
+    ├── prost v0.14.6
+    │   ├── bytes v1.12.2
+    │   └── prost-derive v0.14.6 (proc-macro)
+    │       ├── anyhow v1.0.104
+    │       ├── itertools v0.15.0
+    │       │   └── either v1.19.0
+    │       ├── proc-macro2 v1.0.107 (*)
+    │       ├── quote v1.0.47 (*)
+    │       └── syn v2.0.119 (*)
+    ├── rusqlite v0.32.1
+    │   ├── bitflags v2.13.2 (*)
+    │   ├── fallible-iterator v0.3.0
+    │   ├── fallible-streaming-iterator v0.1.9
+    │   ├── hashlink v0.9.1
+    │   │   └── hashbrown v0.14.5
+    │   │       └── ahash v0.8.12
+    │   │           ├── cfg-if v1.0.5
+    │   │           ├── once_cell v1.21.4
+    │   │           └── zerocopy v0.8.63 (*)
+    │   │           [build-dependencies]
+    │   │           └── version_check v0.9.5
+    │   ├── libsqlite3-sys v0.30.1
+    │   │   [build-dependencies]
+    │   │   ├── cc v1.11.2 (*)
+    │   │   ├── pkg-config v0.3.34
+    │   │   └── vcpkg v0.2.15
+    │   └── smallvec v1.16.6
+    ├── serde v1.0.229 (*)
+    ├── serde_json v1.0.154 (*)
+    ├── tauri v2.12.7
+    │   ├── anyhow v1.0.104
+    │   ├── cookie v0.18.2
+    │   │   └── time v0.3.55
+    │   │       ├── deranged v0.5.9
+    │   │       ├── num-conv v0.2.2
+    │   │       ├── powerfmt v0.2.1
+    │   │       ├── time-core v0.1.9
+    │   │       └── time-macros v0.2.32 (proc-macro)
+    │   │           ├── num-conv v0.2.2
+    │   │           └── time-core v0.1.9
+    │   │   [build-dependencies]
+    │   │   └── version_check v0.9.5
+    │   ├── dirs v7.0.0
+    │   │   └── dirs-sys v0.5.0 (*)
+    │   ├── dunce v1.0.5
+    │   ├── embed_plist v1.2.2
+    │   ├── getrandom v0.3.4 (*)
+    │   ├── glob v0.3.4
+    │   ├── http v1.5.0 (*)
+    │   ├── log v0.4.35 (*)
+    │   ├── mime v0.3.18
+    │   ├── muda v0.20.0
+    │   │   ├── crossbeam-channel v0.5.17
+    │   │   │   └── crossbeam-utils v0.8.23
+    │   │   ├── dpi v0.1.2
+    │   │   │   └── serde v1.0.229 (*)
+    │   │   ├── keyboard-types v0.8.3
+    │   │   │   ├── bitflags v2.13.2 (*)
+    │   │   │   └── serde v1.0.229 (*)
+    │   │   ├── objc2 v0.6.5 (*)
+    │   │   ├── objc2-app-kit v0.3.2 (*)
+    │   │   ├── objc2-core-foundation v0.3.2 (*)
+    │   │   ├── objc2-foundation v0.3.2 (*)
+    │   │   ├── once_cell v1.21.4
+    │   │   ├── png v0.18.1 (*)
+    │   │   ├── serde v1.0.229 (*)
+    │   │   └── thiserror v2.0.21 (*)
+    │   ├── objc2 v0.6.5 (*)
+    │   ├── objc2-app-kit v0.3.2 (*)
+    │   ├── objc2-foundation v0.3.2 (*)
+    │   ├── objc2-web-kit v0.3.2
+    │   │   ├── bitflags v2.13.2 (*)
+    │   │   ├── block2 v0.6.2 (*)
+    │   │   ├── objc2 v0.6.5 (*)
+    │   │   ├── objc2-app-kit v0.3.2 (*)
+    │   │   ├── objc2-core-foundation v0.3.2 (*)
+    │   │   └── objc2-foundation v0.3.2 (*)
+    │   ├── percent-encoding v2.3.2
+    │   ├── plist v1.10.4
+    │   │   ├── base64 v0.23.1
+    │   │   ├── indexmap v2.14.2 (*)
+    │   │   ├── quick-xml v0.42.0
+    │   │   │   └── memchr v2.8.3
+    │   │   ├── serde v1.0.229 (*)
+    │   │   └── time v0.3.55 (*)
+    │   ├── raw-window-handle v0.6.2
+    │   ├── serde v1.0.229 (*)
+    │   ├── serde_json v1.0.154 (*)
+    │   ├── serde_repr v0.1.21 (proc-macro) (*)
+    │   ├── serialize-to-javascript v0.1.2
+    │   │   ├── serde v1.0.229 (*)
+    │   │   ├── serde_json v1.0.154 (*)
+    │   │   └── serialize-to-javascript-impl v0.1.2 (proc-macro)
+    │   │       ├── proc-macro2 v1.0.107 (*)
+    │   │       ├── quote v1.0.47 (*)
+    │   │       └── syn v2.0.119 (*)
+    │   ├── tauri-macros v2.7.6 (proc-macro)
+    │   │   ├── heck v0.5.0
+    │   │   ├── proc-macro2 v1.0.107 (*)
+    │   │   ├── quote v1.0.47 (*)
+    │   │   ├── syn v2.0.119 (*)
+    │   │   ├── tauri-codegen v2.7.6
+    │   │   │   ├── base64 v0.23.1
+    │   │   │   ├── brotli v9.1.3
+    │   │   │   │   ├── alloc-no-stdlib v3.0.0
+    │   │   │   │   ├── alloc-stdlib v0.3.0
+    │   │   │   │   │   └── alloc-no-stdlib v3.0.0
+    │   │   │   │   └── brotli-decompressor v6.3.2
+    │   │   │   │       ├── alloc-no-stdlib v3.0.0
+    │   │   │   │       └── alloc-stdlib v0.3.0 (*)
+    │   │   │   ├── ico v0.6.0
+    │   │   │   │   ├── byteorder v1.5.0
+    │   │   │   │   └── png v0.18.1 (*)
+    │   │   │   ├── json-patch v4.2.0
+    │   │   │   │   ├── jsonptr v0.7.1
+    │   │   │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   │   │   └── serde_json v1.0.154 (*)
+    │   │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   │   ├── serde_json v1.0.154 (*)
+    │   │   │   │   └── thiserror v2.0.21 (*)
+    │   │   │   ├── plist v1.10.4 (*)
+    │   │   │   ├── png v0.18.1 (*)
+    │   │   │   ├── proc-macro2 v1.0.107 (*)
+    │   │   │   ├── quote v1.0.47 (*)
+    │   │   │   ├── semver v1.0.28 (*)
+    │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   ├── serde_json v1.0.154 (*)
+    │   │   │   ├── sha2 v0.11.1 (*)
+    │   │   │   ├── syn v2.0.119 (*)
+    │   │   │   ├── tauri-utils v2.10.4
+    │   │   │   │   ├── anyhow v1.0.104
+    │   │   │   │   ├── brotli v9.1.3 (*)
+    │   │   │   │   ├── cargo_metadata v0.19.2
+    │   │   │   │   │   ├── camino v1.2.6
+    │   │   │   │   │   │   └── serde_core v1.0.229
+    │   │   │   │   │   ├── cargo-platform v0.1.9
+    │   │   │   │   │   │   └── serde v1.0.229 (*)
+    │   │   │   │   │   ├── semver v1.0.28 (*)
+    │   │   │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   │   │   ├── serde_json v1.0.154 (*)
+    │   │   │   │   │   └── thiserror v2.0.21 (*)
+    │   │   │   │   ├── ctor v1.0.14
+    │   │   │   │   ├── dom_query v0.28.0
+    │   │   │   │   │   ├── bit-set v0.8.0
+    │   │   │   │   │   │   └── bit-vec v0.8.0
+    │   │   │   │   │   ├── cssparser v0.37.0
+    │   │   │   │   │   │   ├── cssparser-macros v0.7.1 (proc-macro)
+    │   │   │   │   │   │   │   ├── quote v1.0.47 (*)
+    │   │   │   │   │   │   │   └── syn v3.0.10 (*)
+    │   │   │   │   │   │   ├── dtoa-short v0.3.5
+    │   │   │   │   │   │   │   └── dtoa v1.0.11
+    │   │   │   │   │   │   ├── itoa v1.0.19
+    │   │   │   │   │   │   ├── phf v0.13.1
+    │   │   │   │   │   │   │   ├── phf_macros v0.13.1 (proc-macro)
+    │   │   │   │   │   │   │   │   ├── phf_generator v0.13.1
+    │   │   │   │   │   │   │   │   │   ├── fastrand v2.5.0
+    │   │   │   │   │   │   │   │   │   └── phf_shared v0.13.1
+    │   │   │   │   │   │   │   │   │       └── siphasher v1.0.4
+    │   │   │   │   │   │   │   │   ├── phf_shared v0.13.1 (*)
+    │   │   │   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+    │   │   │   │   │   │   │   │   ├── quote v1.0.47 (*)
+    │   │   │   │   │   │   │   │   └── syn v2.0.119 (*)
+    │   │   │   │   │   │   │   └── phf_shared v0.13.1 (*)
+    │   │   │   │   │   │   └── smallvec v1.16.6
+    │   │   │   │   │   ├── foldhash v0.2.0
+    │   │   │   │   │   ├── html5ever v0.39.0
+    │   │   │   │   │   │   ├── log v0.4.35
+    │   │   │   │   │   │   └── markup5ever v0.39.0
+    │   │   │   │   │   │       ├── log v0.4.35
+    │   │   │   │   │   │       ├── tendril v0.5.1
+    │   │   │   │   │   │       │   └── new_debug_unreachable v1.0.6
+    │   │   │   │   │   │       └── web_atoms v0.2.6
+    │   │   │   │   │   │           ├── phf v0.13.1 (*)
+    │   │   │   │   │   │           └── string_cache v0.9.0
+    │   │   │   │   │   │               ├── new_debug_unreachable v1.0.6
+    │   │   │   │   │   │               ├── parking_lot v0.12.5 (*)
+    │   │   │   │   │   │               ├── phf_shared v0.13.1 (*)
+    │   │   │   │   │   │               └── precomputed-hash v0.1.1
+    │   │   │   │   │   │           [build-dependencies]
+    │   │   │   │   │   │           ├── phf_codegen v0.13.1
+    │   │   │   │   │   │           │   ├── phf_generator v0.13.1 (*)
+    │   │   │   │   │   │           │   └── phf_shared v0.13.1 (*)
+    │   │   │   │   │   │           └── string_cache_codegen v0.6.1
+    │   │   │   │   │   │               ├── phf_generator v0.13.1 (*)
+    │   │   │   │   │   │               ├── phf_shared v0.13.1 (*)
+    │   │   │   │   │   │               ├── proc-macro2 v1.0.107 (*)
+    │   │   │   │   │   │               └── quote v1.0.47 (*)
+    │   │   │   │   │   ├── precomputed-hash v0.1.1
+    │   │   │   │   │   ├── selectors v0.38.0
+    │   │   │   │   │   │   ├── bitflags v2.13.2
+    │   │   │   │   │   │   ├── cssparser v0.37.0 (*)
+    │   │   │   │   │   │   ├── derive_more v2.1.1
+    │   │   │   │   │   │   │   └── derive_more-impl v2.1.1 (proc-macro) (*)
+    │   │   │   │   │   │   ├── log v0.4.35
+    │   │   │   │   │   │   ├── new_debug_unreachable v1.0.6
+    │   │   │   │   │   │   ├── phf v0.13.1 (*)
+    │   │   │   │   │   │   ├── precomputed-hash v0.1.1
+    │   │   │   │   │   │   ├── rustc-hash v2.1.3
+    │   │   │   │   │   │   ├── servo_arc v0.4.3
+    │   │   │   │   │   │   │   └── stable_deref_trait v1.2.1
+    │   │   │   │   │   │   └── smallvec v1.16.6
+    │   │   │   │   │   │   [build-dependencies]
+    │   │   │   │   │   │   └── phf_codegen v0.13.1 (*)
+    │   │   │   │   │   └── tendril v0.5.1 (*)
+    │   │   │   │   ├── dunce v1.0.5
+    │   │   │   │   ├── glob v0.3.4
+    │   │   │   │   ├── http v1.5.0 (*)
+    │   │   │   │   ├── infer v0.22.0
+    │   │   │   │   │   └── cfb v0.14.0
+    │   │   │   │   │       ├── fnv v1.0.7
+    │   │   │   │   │       ├── uuid v1.23.5 (*)
+    │   │   │   │   │       └── web-time v1.1.0
+    │   │   │   │   ├── json-patch v4.2.0 (*)
+    │   │   │   │   ├── log v0.4.35
+    │   │   │   │   ├── memchr v2.8.3
+    │   │   │   │   ├── phf v0.13.1 (*)
+    │   │   │   │   ├── plist v1.10.4 (*)
+    │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+    │   │   │   │   ├── quote v1.0.47 (*)
+    │   │   │   │   ├── regex v1.13.2 (*)
+    │   │   │   │   ├── schemars v0.8.22
+    │   │   │   │   │   ├── dyn-clone v1.0.20
+    │   │   │   │   │   ├── indexmap v1.9.3
+    │   │   │   │   │   │   ├── hashbrown v0.12.3
+    │   │   │   │   │   │   └── serde v1.0.229 (*)
+    │   │   │   │   │   │   [build-dependencies]
+    │   │   │   │   │   │   └── autocfg v1.5.1
+    │   │   │   │   │   ├── schemars_derive v0.8.22 (proc-macro)
+    │   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+    │   │   │   │   │   │   ├── quote v1.0.47 (*)
+    │   │   │   │   │   │   ├── serde_derive_internals v0.29.1
+    │   │   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+    │   │   │   │   │   │   │   ├── quote v1.0.47 (*)
+    │   │   │   │   │   │   │   └── syn v2.0.119 (*)
+    │   │   │   │   │   │   └── syn v2.0.119 (*)
+    │   │   │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   │   │   ├── serde_json v1.0.154 (*)
+    │   │   │   │   │   ├── url v2.5.8 (*)
+    │   │   │   │   │   └── uuid v1.23.5 (*)
+    │   │   │   │   ├── semver v1.0.28 (*)
+    │   │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   │   ├── serde-untagged v0.1.9
+    │   │   │   │   │   ├── erased-serde v0.4.11
+    │   │   │   │   │   │   ├── serde_core v1.0.229
+    │   │   │   │   │   │   └── typeid v1.0.3
+    │   │   │   │   │   ├── serde_core v1.0.229
+    │   │   │   │   │   └── typeid v1.0.3
+    │   │   │   │   ├── serde_json v1.0.154 (*)
+    │   │   │   │   ├── serde_with v3.25.0
+    │   │   │   │   │   ├── serde_core v1.0.229
+    │   │   │   │   │   └── serde_with_macros v3.25.0 (proc-macro)
+    │   │   │   │   │       ├── darling v0.24.1
+    │   │   │   │   │       │   ├── darling_core v0.24.1
+    │   │   │   │   │       │   │   ├── ident_case v1.0.1
+    │   │   │   │   │       │   │   ├── proc-macro2 v1.0.107 (*)
+    │   │   │   │   │       │   │   ├── quote v1.0.47 (*)
+    │   │   │   │   │       │   │   ├── strsim v0.11.1
+    │   │   │   │   │       │   │   └── syn v3.0.10 (*)
+    │   │   │   │   │       │   └── darling_macro v0.24.1 (proc-macro)
+    │   │   │   │   │       │       ├── darling_core v0.24.1 (*)
+    │   │   │   │   │       │       ├── quote v1.0.47 (*)
+    │   │   │   │   │       │       └── syn v3.0.10 (*)
+    │   │   │   │   │       ├── proc-macro2 v1.0.107 (*)
+    │   │   │   │   │       ├── quote v1.0.47 (*)
+    │   │   │   │   │       └── syn v3.0.10 (*)
+    │   │   │   │   ├── swift-rs v1.0.9
+    │   │   │   │   │   ├── base64 v0.21.7
+    │   │   │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   │   │   └── serde_json v1.0.154 (*)
+    │   │   │   │   │   [build-dependencies]
+    │   │   │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   │   │   └── serde_json v1.0.154 (*)
+    │   │   │   │   ├── thiserror v2.0.21 (*)
+    │   │   │   │   ├── toml v1.2.1+spec-1.1.0 (*)
+    │   │   │   │   ├── url v2.5.8 (*)
+    │   │   │   │   ├── urlpattern v0.6.0
+    │   │   │   │   │   ├── icu_properties v2.4.0 (*)
+    │   │   │   │   │   ├── regex v1.13.2 (*)
+    │   │   │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   │   │   └── url v2.5.8 (*)
+    │   │   │   │   ├── uuid v1.23.5 (*)
+    │   │   │   │   └── walkdir v2.5.0 (*)
+    │   │   │   ├── thiserror v2.0.21 (*)
+    │   │   │   ├── time v0.3.55
+    │   │   │   │   ├── deranged v0.5.9
+    │   │   │   │   ├── num-conv v0.2.2
+    │   │   │   │   ├── powerfmt v0.2.1
+    │   │   │   │   └── time-core v0.1.9
+    │   │   │   ├── url v2.5.8 (*)
+    │   │   │   ├── uuid v1.23.5 (*)
+    │   │   │   └── walkdir v2.5.0 (*)
+    │   │   └── tauri-utils v2.10.4 (*)
+    │   ├── tauri-runtime v2.12.4
+    │   │   ├── cookie v0.18.2 (*)
+    │   │   ├── dpi v0.1.2 (*)
+    │   │   ├── http v1.5.0 (*)
+    │   │   ├── objc2 v0.6.5 (*)
+    │   │   ├── objc2-web-kit v0.3.2 (*)
+    │   │   ├── raw-window-handle v0.6.2
+    │   │   ├── serde v1.0.229 (*)
+    │   │   ├── serde_json v1.0.154 (*)
+    │   │   ├── tauri-utils v2.10.4
+    │   │   │   ├── anyhow v1.0.104
+    │   │   │   ├── brotli v9.1.3 (*)
+    │   │   │   ├── ctor v1.0.14 (*)
+    │   │   │   ├── dunce v1.0.5
+    │   │   │   ├── glob v0.3.4
+    │   │   │   ├── http v1.5.0 (*)
+    │   │   │   ├── infer v0.22.0 (*)
+    │   │   │   ├── json-patch v4.2.0 (*)
+    │   │   │   ├── log v0.4.35 (*)
+    │   │   │   ├── memchr v2.8.3
+    │   │   │   ├── phf v0.13.1 (*)
+    │   │   │   ├── plist v1.10.4 (*)
+    │   │   │   ├── regex v1.13.2 (*)
+    │   │   │   ├── semver v1.0.28 (*)
+    │   │   │   ├── serde v1.0.229 (*)
+    │   │   │   ├── serde-untagged v0.1.9 (*)
+    │   │   │   ├── serde_json v1.0.154 (*)
+    │   │   │   ├── serde_with v3.25.0 (*)
+    │   │   │   ├── thiserror v2.0.21 (*)
+    │   │   │   ├── toml v1.2.1+spec-1.1.0 (*)
+    │   │   │   ├── url v2.5.8 (*)
+    │   │   │   ├── urlpattern v0.6.0 (*)
+    │   │   │   ├── uuid v1.23.5 (*)
+    │   │   │   └── walkdir v2.5.0 (*)
+    │   │   ├── thiserror v2.0.21 (*)
+    │   │   └── url v2.5.8 (*)
+    │   ├── tauri-runtime-wry v2.12.5
+    │   │   ├── http v1.5.0 (*)
+    │   │   ├── log v0.4.35 (*)
+    │   │   ├── objc2 v0.6.5 (*)
+    │   │   ├── objc2-app-kit v0.3.2 (*)
+    │   │   ├── raw-window-handle v0.6.2
+    │   │   ├── tao v0.37.3
+    │   │   │   ├── bitflags v2.13.2 (*)
+    │   │   │   ├── block2 v0.6.2 (*)
+    │   │   │   ├── core-foundation v0.10.1 (*)
+    │   │   │   ├── core-graphics v0.25.0
+    │   │   │   │   ├── bitflags v2.13.2 (*)
+    │   │   │   │   ├── core-foundation v0.10.1 (*)
+    │   │   │   │   ├── core-graphics-types v0.2.0 (*)
+    │   │   │   │   ├── foreign-types v0.5.0 (*)
+    │   │   │   │   └── libc v0.2.191
+    │   │   │   ├── crossbeam-channel v0.5.17 (*)
+    │   │   │   ├── dispatch2 v0.3.1 (*)
+    │   │   │   ├── dpi v0.1.2 (*)
+    │   │   │   ├── libc v0.2.191
+    │   │   │   ├── log v0.4.35 (*)
+    │   │   │   ├── objc2 v0.6.5 (*)
+    │   │   │   ├── objc2-app-kit v0.3.2 (*)
+    │   │   │   ├── objc2-foundation v0.3.2 (*)
+    │   │   │   ├── raw-window-handle v0.6.2
+    │   │   │   └── url v2.5.8 (*)
+    │   │   ├── tauri-runtime v2.12.4 (*)
+    │   │   ├── tauri-utils v2.10.4 (*)
+    │   │   ├── url v2.5.8 (*)
+    │   │   └── wry v0.57.3
+    │   │       ├── block2 v0.6.2 (*)
+    │   │       ├── cookie v0.18.2 (*)
+    │   │       ├── dirs v7.0.0 (*)
+    │   │       ├── dpi v0.1.2 (*)
+    │   │       ├── http v1.5.0 (*)
+    │   │       ├── objc2 v0.6.5 (*)
+    │   │       ├── objc2-app-kit v0.3.2 (*)
+    │   │       ├── objc2-core-foundation v0.3.2 (*)
+    │   │       ├── objc2-foundation v0.3.2 (*)
+    │   │       ├── objc2-web-kit v0.3.2 (*)
+    │   │       ├── raw-window-handle v0.6.2
+    │   │       ├── thiserror v2.0.21 (*)
+    │   │       └── url v2.5.8 (*)
+    │   │       [build-dependencies]
+    │   │       └── objc2-foundation v0.3.2
+    │   │           ├── bitflags v2.13.2
+    │   │           └── objc2 v0.6.5
+    │   │               └── objc2-encode v4.1.0
+    │   ├── tauri-utils v2.10.4 (*)
+    │   ├── thiserror v2.0.21 (*)
+    │   ├── tokio v1.45.1 (*)
+    │   ├── url v2.5.8 (*)
+    │   └── window-vibrancy v0.8.1
+    │       ├── objc2 v0.6.5 (*)
+    │       ├── objc2-app-kit v0.3.2 (*)
+    │       ├── objc2-core-foundation v0.3.2 (*)
+    │       ├── objc2-foundation v0.3.2 (*)
+    │       ├── objc2-quartz-core v0.3.2 (*)
+    │       └── raw-window-handle v0.6.2
+    │   [build-dependencies]
+    │   ├── glob v0.3.4
+    │   ├── heck v0.5.0
+    │   └── tauri-utils v2.10.4 (*)
+    ├── tempfile v3.27.0 (*)
+    ├── tokio v1.45.1 (*)
+    ├── toml v0.8.23 (*)
+    ├── weather-renderer-common v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/common)
+    │   ├── anyhow v1.0.104
+    │   ├── chrono v0.4.45 (*)
+    │   ├── prost v0.14.6 (*)
+    │   ├── serde v1.0.229 (*)
+    │   ├── serde_json v1.0.154 (*)
+    │   ├── tokio v1.45.1 (*)
+    │   ├── weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
+    │   │   ├── anyhow v1.0.104
+    │   │   ├── hex v0.4.3
+    │   │   ├── hmac v0.12.1
+    │   │   │   └── digest v0.10.7
+    │   │   │       ├── block-buffer v0.10.4
+    │   │   │       │   └── generic-array v0.14.7
+    │   │   │       │       └── typenum v1.20.1
+    │   │   │       │       [build-dependencies]
+    │   │   │       │       └── version_check v0.9.5
+    │   │   │       ├── crypto-common v0.1.7
+    │   │   │       │   ├── generic-array v0.14.7 (*)
+    │   │   │       │   └── typenum v1.20.1
+    │   │   │       └── subtle v2.6.1
+    │   │   ├── prost v0.14.6 (*)
+    │   │   ├── serde v1.0.229 (*)
+    │   │   ├── serde_json v1.0.154 (*)
+    │   │   ├── sha2 v0.10.9
+    │   │   │   ├── cfg-if v1.0.5
+    │   │   │   ├── cpufeatures v0.2.17
+    │   │   │   │   └── libc v0.2.191
+    │   │   │   └── digest v0.10.7 (*)
+    │   │   └── uuid v1.23.5 (*)
+    │   │   [build-dependencies]
+    │   │   ├── prost-build v0.14.6
+    │   │   │   ├── heck v0.5.0
+    │   │   │   ├── itertools v0.15.0 (*)
+    │   │   │   ├── log v0.4.35
+    │   │   │   ├── multimap v0.10.1
+    │   │   │   ├── petgraph v0.8.3
+    │   │   │   │   ├── fixedbitset v0.5.9
+    │   │   │   │   ├── hashbrown v0.15.5
+    │   │   │   │   │   └── foldhash v0.1.5
+    │   │   │   │   └── indexmap v2.14.2 (*)
+    │   │   │   ├── prettyplease v0.3.0
+    │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+    │   │   │   │   └── syn v3.0.10 (*)
+    │   │   │   ├── prost v0.14.6
+    │   │   │   │   ├── bytes v1.12.2
+    │   │   │   │   └── prost-derive v0.14.6 (proc-macro) (*)
+    │   │   │   ├── prost-types v0.14.6
+    │   │   │   │   └── prost v0.14.6 (*)
+    │   │   │   ├── regex v1.13.2 (*)
+    │   │   │   ├── syn v3.0.10 (*)
+    │   │   │   └── tempfile v3.27.0 (*)
+    │   │   └── protoc-bin-vendored v3.0.0
+    │   │       ├── protoc-bin-vendored-linux-aarch_64 v3.0.0
+    │   │       ├── protoc-bin-vendored-linux-ppcle_64 v3.0.0
+    │   │       ├── protoc-bin-vendored-linux-x86_32 v3.0.0
+    │   │       ├── protoc-bin-vendored-linux-x86_64 v3.0.0
+    │   │       ├── protoc-bin-vendored-macos-x86_64 v3.0.0
+    │   │       └── protoc-bin-vendored-win32 v3.0.0
+    │   └── zeromq v0.6.0
+    │       ├── async-trait v0.1.92 (proc-macro)
+    │       │   ├── proc-macro2 v1.0.107 (*)
+    │       │   ├── quote v1.0.47 (*)
+    │       │   └── syn v3.0.10 (*)
+    │       ├── asynchronous-codec v0.7.0
+    │       │   ├── bytes v1.12.2
+    │       │   ├── futures-sink v0.3.34
+    │       │   ├── futures-util v0.3.34 (*)
+    │       │   ├── memchr v2.8.3
+    │       │   └── pin-project-lite v0.2.18
+    │       ├── bytes v1.12.2
+    │       ├── crossbeam-queue v0.3.14 (*)
+    │       ├── futures v0.3.34 (*)
+    │       ├── log v0.4.35 (*)
+    │       ├── num-traits v0.2.19 (*)
+    │       ├── once_cell v1.21.4
+    │       ├── parking_lot v0.12.5 (*)
+    │       ├── rand v0.9.5 (*)
+    │       ├── regex v1.13.2 (*)
+    │       ├── scc v3.9.0
+    │       │   ├── saa v5.6.4
+    │       │   └── sdd v4.10.3
+    │       ├── thiserror v1.0.69 (*)
+    │       ├── tokio v1.45.1 (*)
+    │       ├── tokio-util v0.7.18
+    │       │   ├── bytes v1.12.2
+    │       │   ├── futures-core v0.3.34
+    │       │   ├── futures-io v0.3.34
+    │       │   ├── futures-sink v0.3.34
+    │       │   ├── pin-project-lite v0.2.18
+    │       │   └── tokio v1.45.1 (*)
+    │       └── uuid v1.23.5 (*)
+    └── weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema) (*)
+    [build-dependencies]
+    └── tauri-build v2.7.6
+        ├── anyhow v1.0.104
+        ├── cargo_toml v1.0.1
+        │   ├── semver v1.0.28 (*)
+        │   ├── serde v1.0.229 (*)
+        │   └── toml v1.2.1+spec-1.1.0 (*)
+        ├── dirs v7.0.0 (*)
+        ├── glob v0.3.4
+        ├── heck v0.5.0
+        ├── json-patch v4.2.0 (*)
+        ├── schemars v0.8.22 (*)
+        ├── semver v1.0.28 (*)
+        ├── serde v1.0.229 (*)
+        ├── serde_json v1.0.154 (*)
+        ├── static_vcruntime v3.0.0
+        ├── strsim v0.11.1
+        ├── tauri-utils v2.10.4 (*)
+        ├── tauri-winres v0.3.7
+        │   ├── dunce v1.0.5
+        │   ├── embed-resource v3.0.12 (*)
+        │   └── toml v1.2.1+spec-1.1.0 (*)
+        └── walkdir v2.5.0 (*)
+[dev-dependencies]
+└── gpui-kit v0.10.0 (*)

@@ -1,0 +1,42 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Checking weather-gpui-p0 v0.0.0 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui-p0)
+error: returning the result of a `let` binding from a block
+  --> src/main.rs:50:13
+   |
+37 | /             let task = cx.background_executor().spawn(async move {
+38 | |                 trace(
+39 | |                     "runtime-shutdown-begin",
+40 | |                     "100ms timeout within GPUI 200ms quit hook",
+...  |
+48 | |                 );
+49 | |             });
+   | |_______________- unnecessary `let` binding
+50 |               task
+   |               ^^^^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#let_and_return
+   = note: `-D clippy::let-and-return` implied by `-D warnings`
+   = help: to override `-D warnings` add `#[allow(clippy::let_and_return)]`
+help: return the expression directly
+   |
+37 ~             
+38 ~             cx.background_executor().spawn(async move {
+39 +                 trace(
+40 +                     "runtime-shutdown-begin",
+41 +                     "100ms timeout within GPUI 200ms quit hook",
+42 +                 );
+43 +                 if let Some(runtime) = runtime {
+44 +                     runtime.shutdown_timeout(Duration::from_millis(100));
+45 +                 }
+46 +                 trace(
+47 +                     "runtime-shutdown-end",
+48 +                     "P0 timer task only; no engine cleanup",
+49 +                 );
+50 +             })
+   |
+
+error: could not compile `weather-gpui-p0` (bin "weather-gpui-p0" test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `weather-gpui-p0` (bin "weather-gpui-p0") due to 1 previous error

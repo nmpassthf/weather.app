@@ -1,0 +1,13 @@
+{
+  "command": [
+    "cargo",
+    "fmt",
+    "--manifest-path",
+    "weather-renderer/gpui-p0/Cargo.toml",
+    "--",
+    "--check"
+  ],
+  "exit": 0,
+  "seconds": 0.091,
+  "ended_utc": "2026-11-20T10:43:46.711481+00:00"
+}
