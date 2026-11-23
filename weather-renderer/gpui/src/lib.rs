@@ -1,6 +1,8 @@
 //! Minimal production preview. No provider, RPC, database or process ownership here.
 mod chart_model;
 mod chart_view;
+mod image_model;
+mod image_view;
 #[cfg(target_os = "macos")]
 mod native_quit;
 mod runtime_bridge;
@@ -51,6 +53,11 @@ struct Preview {
     display: DisplayState,
     charts: Entity<chart_view::Charts>,
     page_scroll: ScrollHandle,
+    image_scale: f32,
+    image_pan: Point<Pixels>,
+    image_drag: Option<Point<Pixels>>,
+    image_focus: FocusHandle,
+    image_trigger: Option<FocusHandle>,
     bridge: Bridge,
     search_input: Entity<InputState>,
     config_document: Entity<TextViewState>,
@@ -160,6 +167,11 @@ impl Preview {
             display: DisplayState::default(),
             charts,
             page_scroll: ScrollHandle::new(),
+            image_scale: 1.,
+            image_pan: point(px(0.), px(0.)),
+            image_drag: None,
+            image_focus: cx.focus_handle(),
+            image_trigger: None,
             bridge,
             search_input,
             config_document,
@@ -338,10 +350,14 @@ impl Render for Preview {
                             .when(self.display.station.is_none(), |div| {
                                 div.child("搜索城市或气象站，即可查看实时天气、未来预报与预警。")
                             })
+                            .child(self.image_resources(window, cx))
                             .child(self.charts.clone())
                             .child(weather_view::render(self.display.weather.as_ref())),
                     ),
             )
+            .when(self.display.image.id.is_some(), |root| {
+                root.child(self.image_viewer(cx))
+            })
     }
 }
 

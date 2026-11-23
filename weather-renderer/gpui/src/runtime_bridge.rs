@@ -1,5 +1,6 @@
 //! One runtime owner, service, event subscription; independently cancellable reads.
 use crate::chart_model::{History, Request};
+use crate::image_model::{ImageCache, ImageState, Picture};
 use std::collections::{HashMap, HashSet};
 use std::sync::{
     Arc,
@@ -49,6 +50,7 @@ pub(crate) struct DisplayState {
     pub theme: ThemePreference,
     pub preference_error: Option<String>,
     pub history: History,
+    pub image: ImageState,
 }
 impl Default for DisplayState {
     fn default() -> Self {
@@ -74,12 +76,15 @@ impl Default for DisplayState {
             theme: ThemePreference::System,
             preference_error: None,
             history: History::default(),
+            image: ImageState::default(),
         }
     }
 }
 #[derive(Clone, Debug)]
 pub(crate) enum Command {
     History,
+    Image(String),
+    CloseImage,
     Retry,
     Reload,
     ClearSelection,
@@ -208,6 +213,12 @@ fn redacted_config(config: &str) -> String {
 #[derive(Debug)]
 enum Reply {
     Boot(Box<weather_gui_core::BootstrapPayload>, bool),
+    Image {
+        id: String,
+        station: Option<String>,
+        generation: u64,
+        result: Result<Picture, String>,
+    },
     History(
         Request,
         Box<Result<weather_schema::GetTemperatureHistoryResponse, String>>,
@@ -230,6 +241,17 @@ enum Reply {
     Message(String),
 }
 type Job = JoinHandle<Result<Reply, String>>;
+struct ImageJob {
+    cancel: watch::Sender<bool>,
+    owner: Job,
+}
+async fn cancel_image(job: &mut Option<ImageJob>) {
+    if let Some(job) = job.take() {
+        job.cancel.send_replace(true);
+        // Download is cancellable; blocking decode is bounded and always joined.
+        let _ = job.owner.await;
+    }
+}
 async fn cancel(job: &mut Option<Job>) {
     if let Some(job) = job.take() {
         job.abort();
@@ -334,6 +356,9 @@ async fn drive(
         Err(error) => publish(states, |s| s.preference_error = Some(error.to_string())),
     }
     let mut read = Some(bootstrap(service.clone()));
+    let mut image: Option<ImageJob> = None;
+    let mut image_generation = 0u64;
+    let mut image_cache = ImageCache::default();
     let mut search: Option<Job> = None;
     let mut history: Option<Job> = None;
     let mut summaries: Option<Job> = None;
@@ -357,7 +382,33 @@ async fn drive(
             } => {
                 let Some(command) = command else { break; };
                 let svc = service.clone();
+                if matches!(command, Command::Select(_) | Command::ClearSelection | Command::RestoreSelection(_) | Command::Reload | Command::Retry | Command::SaveStations(_) | Command::Restart | Command::Stop | Command::Hidden(_)) {
+                    cancel_image(&mut image).await; image_generation += 1;
+                    publish(states, |s| s.image = ImageState::default());
+                }
                 match command {
+                    Command::CloseImage => { cancel_image(&mut image).await; image_generation += 1; publish(states, |s| s.image = ImageState::default()); }
+                    Command::Image(id) => {
+                        // Only expose resource IDs supplied by the current engine snapshot.
+                        if !crate::image_view::resources(states.borrow().weather.as_ref()).iter().any(|(_, key)| key == &id) { continue; }
+                        if image.is_some() && states.borrow().image.id.as_ref() == Some(&id) { continue; }
+                        cancel_image(&mut image).await; image_generation += 1;
+                        let cached = image_cache.get(&id);
+                        publish(states, |s| s.image = ImageState { id: Some(id.clone()), loading: cached.is_none(), picture: cached.clone(), error: None });
+                        if cached.is_none() {
+                            let station = states.borrow().station.clone(); let generation = image_generation;
+                            let (cancel, mut cancelled) = watch::channel(false);
+                            let owner = tokio::spawn(async move {
+                                let download = tokio::select! { result = svc.resource(id.clone()) => result, _ = cancelled.changed() => return Err("图片请求已取消".into()) };
+                                let result = match download {
+                                    Ok(bytes) => tokio::task::spawn_blocking(move || crate::image_model::decode(bytes)).await.map_err(|e| e.to_string()).and_then(|r| r),
+                                    Err(error) => Err(error),
+                                };
+                                Ok(Reply::Image { id, station, generation, result })
+                            });
+                            image = Some(ImageJob { cancel, owner });
+                        }
+                    }
                     Command::History => {
                         if history.is_none() && read.is_none() { history = start_history(svc, states); }
                     }
@@ -429,6 +480,17 @@ async fn drive(
                     result => {publish(states, |s| fail_weather(s, reply_error(result))); if history.is_none() && states.borrow().history.station.is_some() && !states.borrow().history.initialized && states.borrow().history.error.is_none() { history=start_history(service.clone(),states); }}
                 }
             }
+            result = async { (&mut image.as_mut().expect("guarded").owner).await }, if image.is_some() => {
+                image.take();
+                match result {
+                    Ok(Ok(Reply::Image { id, station, generation: request_generation, result })) if request_generation == image_generation && station == states.borrow().station && states.borrow().image.id.as_ref() == Some(&id) => {
+                        if let Ok(picture) = &result { image_cache.insert(id, picture.clone()); }
+                        publish(states, |s| { s.image.loading = false; match result { Ok(picture) => s.image.picture = Some(picture), Err(error) => s.image.error = Some(error) } });
+                    }
+                    Ok(Ok(_)) => {},
+                    other => publish(states, |s| { s.image.loading = false; s.image.error = Some(reply_error(other)); }),
+                }
+            }
             result = async { history.as_mut().expect("guarded").await }, if history.is_some() => {
                 history.take();
                 publish(states, |s| match result {
@@ -477,6 +539,7 @@ async fn drive(
     });
     eprintln!("weather-gpui: Closing; waiting for core shutdown_owned");
     cancel(&mut read).await;
+    cancel_image(&mut image).await;
     cancel(&mut search).await;
     cancel(&mut history).await;
     cancel(&mut summaries).await;
