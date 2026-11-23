@@ -351,8 +351,8 @@ impl GuiService {
                 active.events.abort();
             }
             service.emit(ServiceEvent::Connection("connecting"));
-            let deadline = tokio::time::Instant::now() + service.inner.shutdown_timeout;
-            let discovery = service.discover(deadline).await;
+            let discovery_deadline = tokio::time::Instant::now() + service.inner.shutdown_timeout;
+            let discovery = service.discover(discovery_deadline).await;
             let (rpc, publisher, mut ownership, owner_identity) = match discovery {
                 Ok(ready) => ready,
                 Err(error) => {
@@ -377,6 +377,8 @@ impl GuiService {
             }
             // This detached session owner retains the guard through setup and cleanup.
             // Closing waits on the session lock until all ownership has actually drained.
+            // Old Owned cleanup has its own budget; B gets a fresh bounded connection phase.
+            let deadline = tokio::time::Instant::now() + service.inner.shutdown_timeout;
             let key = resolve_hmac_key();
             let connection = async {
                 let key = key?;

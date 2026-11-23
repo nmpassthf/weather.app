@@ -1,0 +1,111 @@
+BEFORE FIX: regression fails as expected
+Compiling weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.34s
+     Running unittests src/lib.rs (target/debug/deps/weather_gui_core-0606b783535fa5b0)
+
+running 1 test
+
+running 1 test
+production A→B reconnect (adopted): stale RPC rejected, B RPC/PUB active, Closing cancels probe, guard drained
+test service::tests::production_reconnect_process_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.24s
+
+
+
+running 1 test
+production A→B reconnect (owned): stale RPC rejected, B RPC/PUB active, Closing cancels probe, guard drained
+test service::tests::production_reconnect_process_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.40s
+
+
+
+running 1 test
+production A→B reconnect (unrelated): stale RPC rejected, B RPC/PUB active, Closing cancels probe, guard drained
+test service::tests::production_reconnect_process_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.50s
+
+
+
+thread 'service::tests::production_reconnect_rediscovery_and_close_are_process_isolated' (8120684) panicked at weather-renderer/gui-core/src/service/tests.rs:2098:9:
+expired-drain:
+running 1 test
+test service::tests::production_reconnect_process_fixture ... FAILED
+
+failures:
+
+failures:
+    service::tests::production_reconnect_process_fixture
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.96s
+
+
+thread 'service::tests::production_reconnect_process_fixture' (8120863) panicked at weather-renderer/gui-core/src/service/tests.rs:1886:30:
+called `Result::unwrap()` on an `Err` value: "引擎连接等待超时"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test service::tests::production_reconnect_rediscovery_and_close_are_process_isolated ... FAILED
+
+failures:
+
+failures:
+    service::tests::production_reconnect_rediscovery_and_close_are_process_isolated
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 77 filtered out; finished in 2.17s
+
+error: test failed, to rerun pass `-p weather-gui-core --lib`
+
+AFTER FIX: focused production process driver passes
+Compiling weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.30s
+     Running unittests src/lib.rs (target/debug/deps/weather_gui_core-0606b783535fa5b0)
+
+running 1 test
+
+running 1 test
+production A→B reconnect (adopted): stale RPC rejected, B RPC/PUB active, Closing cancels probe, guard drained
+test service::tests::production_reconnect_process_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.20s
+
+
+
+running 1 test
+production A→B reconnect (owned): stale RPC rejected, B RPC/PUB active, Closing cancels probe, guard drained
+test service::tests::production_reconnect_process_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.39s
+
+
+
+running 1 test
+production A→B reconnect (unrelated): stale RPC rejected, B RPC/PUB active, Closing cancels probe, guard drained
+test service::tests::production_reconnect_process_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 0.34s
+
+
+
+running 1 test
+production A→B reconnect (expired-drain): stale RPC rejected, B RPC/PUB active, Closing cancels probe, guard drained
+test service::tests::production_reconnect_process_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 1.17s
+
+
+test service::tests::production_reconnect_rediscovery_and_close_are_process_isolated ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 77 filtered out; finished in 2.15s
+
+CLIPPY: gui-core lib/tests -D warnings
+Compiling weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
+    Checking toml_datetime v0.6.11
+    Checking rusqlite v0.32.1
+    Checking toml_edit v0.22.27
+    Checking toml v0.8.23
+    Checking weather-renderer-common v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/common)
+    Checking weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.33s

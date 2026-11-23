@@ -1777,6 +1777,11 @@ async fn production_reconnect_process_fixture() {
                             std::fs::read_to_string(path.join("token")).unwrap().trim()
                         );
                         std::fs::write(path.join("exit"), "old owned cleaned").unwrap();
+                        if std::env::var("WEATHER_RECONNECT_MODE").unwrap() == "expired-drain" {
+                            // The real RPC never replies; close_session must exhaust its budget
+                            // and still reap the actual foreground before connecting B.
+                            return std::future::pending::<RpcResponse>().await;
+                        }
                         reply(Empty {})
                     }
                     kind => panic!("unexpected A request: {kind:?}"),
@@ -1819,10 +1824,15 @@ async fn production_reconnect_process_fixture() {
         std::fs::write(path.join("pub"), &engine.pub_endpoint).unwrap();
     };
     endpoints(&a);
+    let budget = if mode == "expired-drain" {
+        Duration::from_millis(750)
+    } else {
+        Duration::from_secs(2)
+    };
     let service = GuiService::with_shutdown_timeout(
         GuiConfigStore::open(path.join("gui.toml")),
         GuiWeatherCache::new(path.join("cache.db")),
-        Duration::from_secs(2),
+        budget,
     );
     assert_eq!(
         service.bootstrap().await.unwrap().config.stations[0].name,
@@ -1844,7 +1854,7 @@ async fn production_reconnect_process_fixture() {
     });
     while a.next().await.kind != RpcKind::GetWeather as i32 {}
     endpoints(&b);
-    if mode == "unrelated" {
+    if mode == "unrelated" || mode == "expired-drain" {
         std::fs::write(path.join("reported-token"), "foreign-owner").unwrap();
     }
     std::fs::write(path.join("hold"), "hold discovery").unwrap();
@@ -1871,8 +1881,25 @@ async fn production_reconnect_process_fixture() {
             .unwrap()
             .is_empty()
     );
+    let handover_started = tokio::time::Instant::now();
     std::fs::remove_file(path.join("hold")).unwrap();
     reconnect.await.unwrap().unwrap();
+    if mode == "expired-drain" {
+        assert!(
+            handover_started.elapsed() >= budget,
+            "old RPC drain must exhaust the original connection budget"
+        );
+        let pid = std::fs::read_to_string(path.join("pid")).unwrap();
+        assert!(
+            !std::process::Command::new("/bin/kill")
+                .args(["-0", pid.trim()])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .unwrap()
+                .success(),
+            "old Owned must be reaped before B succeeds"
+        );
+    }
     assert!(
         old_pump.is_finished(),
         "old subscription must be joined before publishing B"
@@ -1991,7 +2018,10 @@ async fn production_reconnect_process_fixture() {
     let a_shutdowns = std::iter::from_fn(|| a.requests.try_recv().ok())
         .filter(|r| r.kind == RpcKind::Shutdown as i32)
         .count();
-    assert_eq!(a_shutdowns, usize::from(mode == "unrelated"));
+    assert_eq!(
+        a_shutdowns,
+        usize::from(mode == "unrelated" || mode == "expired-drain")
+    );
     if mode != "adopted" {
         let pid = std::fs::read_to_string(path.join("pid")).unwrap();
         assert!(
@@ -2019,7 +2049,7 @@ async fn production_reconnect_process_fixture() {
 #[tokio::test]
 async fn production_reconnect_rediscovery_and_close_are_process_isolated() {
     use std::os::unix::fs::PermissionsExt as _;
-    for mode in ["adopted", "owned", "unrelated"] {
+    for mode in ["adopted", "owned", "unrelated", "expired-drain"] {
         let temp = tempfile::tempdir().unwrap();
         let script = temp.path().join("daemon");
         std::fs::write(&script, r#"#!/bin/sh
