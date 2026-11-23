@@ -64,6 +64,9 @@ def run_check(name, command, output):
             if violation:
                 result.update(status='FAIL', assertion=violation)
     except OSError as error:
+        # A completed command is not PASS when its required evidence is unreadable.
+        if result['exit_code'] is not None:
+            result['status'] = 'FAIL'
         result['reason'] = str(error)
     result['finished_at'] = now()
     print(f'[{name}] {result["status"]}, exit={result["exit_code"]}; {log}', flush=True)

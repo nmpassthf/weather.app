@@ -46,3 +46,28 @@ using installed Ruby; no shell script changed. Existing fixture/shared-assets
 build/test evidence is reused only at its original revision and layer.
 
 Actual headless timestamps: 2026-11-23T10:48:05.501992+00:00 -> 2026-11-23T10:48:06.363320+00:00
+
+R1/P2 review follow-up — 2026-11-23
+Base: 5f29623350f92b4b59a78a3e01ca22ec5c387236 (feat/gpui, initially clean).
+Only recorder exception status, its narrow regression and this receipt changed.
+PLAN 10.2 requires an actual dependency-isolation assertion; 10.3 keeps native
+acceptance separate. An unreadable/missing tree is not an isolation PASS.
+
+Fix: after a child has returned, an OSError now sets FAIL and retains the actual
+child exit_code (including 0) and diagnostic reason. Missing-tool NOT_RUN/null,
+actual child failures and successful-read isolation logic remain unchanged.
+Regression calls real main -> run_check -> Python subprocess -> log read/save:
+injected OSError and a child that removes its real log both require main exit 1,
+headless/overall FAIL, child exit 0, reason, later NOT_RUN, native NOT_RUN/OPEN.
+
+Actual command, before and after the production fix:
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/scripts -p test_check_gpui_macos.py
+Before: exit 1, 9 tests with exactly two failing subcases (main wrongly returned 0).
+After: exit 0, 9 tests OK in 0.553s; both subcases fail closed as required.
+Logs: target/gpui-ci/r1-log-read/before-verified.log and after.log (ignored local).
+Initial test-only run before.log exposed a /var versus /private/var harness
+alias; canonicalized the path and asserted diagnostic reason before the verified
+red/green run. It is not counted as the verified read-error reproduction.
+Python compile() on both scripts: exit 0; git diff --check: exit 0.
+No Cargo/build matrix, remote CI, GUI/daemon, permissions/lock-screen or native
+acceptance run. Native/phase gates remain unchanged; independent re-review due.

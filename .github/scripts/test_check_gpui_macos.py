@@ -39,6 +39,45 @@ class GpuiMacosChecksTests(unittest.TestCase):
                 self.assertEqual(result['status'], 'FAIL')
                 self.assertIn('assertion', result)
 
+    def test_headless_evidence_read_failure_stops_real_recorder(self):
+        original_read_text = Path.read_text
+        for mode in ('read-error', 'missing-log'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:
+                log = Path(temp).resolve() / 'headless-isolation.log'
+                command = [sys.executable, '-c',
+                           'print("weather-app v0.1.4")' if mode == 'read-error' else
+                           'from pathlib import Path; import sys; Path(sys.argv[1]).unlink()',
+                           str(log)]
+                checks = {'headless-isolation': command,
+                          'later': [sys.executable, '-c', 'print("must not run")']}
+
+                def read_text(path, *args, **kwargs):
+                    if path == log and mode == 'read-error':
+                        raise OSError('injected evidence log read failure')
+                    return original_read_text(path, *args, **kwargs)
+
+                # Run the actual main -> run_check -> subprocess -> log read path.
+                # The missing-log case unlinks the child's real output file;
+                # only the read-error case injects an I/O error. No Cargo runs.
+                with patch.object(sys, 'argv', ['check-gpui-macos.py', '--output', temp]), \
+                        patch.object(CI.platform, 'system', return_value='Darwin'), \
+                        patch.object(CI, 'CHECKS', checks), \
+                        patch.object(Path, 'read_text', read_text):
+                    code = CI.main()
+                report = json.loads((Path(temp) / 'results.json').read_text())
+                result = report['checks']['headless-isolation']
+                self.assertIn('read failure' if mode == 'read-error' else log.name,
+                              result['reason'])
+                self.assertEqual(code, 1)
+                self.assertEqual(report['status'], 'FAIL')
+                self.assertEqual(result['status'], 'FAIL')
+                self.assertEqual(result['exit_code'], 0)  # Preserve the child's actual success.
+                self.assertEqual(result['log'], log.name)
+                self.assertEqual(report['checks']['later']['status'], 'NOT_RUN')
+                self.assertFalse((Path(temp) / 'later.log').exists())
+                self.assertEqual(report['native_status'], 'NOT_RUN')
+                self.assertEqual(report['native_gate'], 'OPEN')
+
     def test_missing_tool_is_not_run_not_pass(self):
         with tempfile.TemporaryDirectory() as temp:
             result = CI.run_check('missing', [str(Path(temp) / 'not-installed')], Path(temp))
