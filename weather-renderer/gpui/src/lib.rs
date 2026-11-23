@@ -109,6 +109,7 @@ impl Preview {
                         // A successful save replaces the draft with authoritative config.
                         if this.display.config != display.config
                             && display.error.is_none()
+                            && display.mutation_error.is_none()
                             && let Some(draft) = this.draft.as_mut()
                         {
                             *draft = display
@@ -274,6 +275,16 @@ impl Render for Preview {
             )
             .when_some(self.display.error.clone(), |div, error| {
                 div.child(gpui_kit::div().p_3().text_color(rgb(0xb94a4e)).child(error))
+            })
+            .when_some(self.display.mutation_error.clone(), |root, error| {
+                root.child(
+                    gpui_kit::div()
+                        .p_3()
+                        .text_color(rgb(0xb94a4e))
+                        .child(format!(
+                            "操作失败：{error}（刷新 / 重试可确认清除；不会自动重新保存）"
+                        )),
+                )
             })
             .when_some(self.display.preference_error.clone(), |root, error| {
                 root.child(gpui_kit::div().p_3().text_color(rgb(0xb94a4e)).child(error))

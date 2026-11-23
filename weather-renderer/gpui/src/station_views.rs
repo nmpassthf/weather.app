@@ -141,6 +141,9 @@ impl Preview {
                 "选择站点预览，再添加城市"
             })
             .when_some(self.display.error.clone(), |div, error| div.child(error))
+            .when_some(self.display.mutation_error.clone(), |div, error| {
+                div.child(format!("操作失败：{error}"))
+            })
             .children(
                 self.display
                     .search
@@ -260,6 +263,9 @@ impl Preview {
             .flex_col()
             .gap_3()
             .when_some(self.display.error.clone(), |div, error| div.child(error))
+            .when_some(self.display.mutation_error.clone(), |div, error| {
+                div.child(format!("操作失败：{error}"))
+            })
             .children(stations.into_iter().enumerate().map(|(index, station)| {
                 div()
                     .flex()

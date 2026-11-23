@@ -100,11 +100,19 @@ async fn actor_sequence_child() {
     let release = Arc::new(Notify::new());
     let started = Arc::new(Notify::new());
     let reject = Arc::new(AtomicBool::new(false));
+    let weather_gate = Arc::new(Mutex::new(None::<String>));
+    let weather_started = Arc::new(Notify::new());
+    let weather_release = Arc::new(Notify::new());
+    let weather_sent = Arc::new(Notify::new());
     let server = tokio::spawn({
         let committed = committed.clone();
         let release = release.clone();
         let started = started.clone();
         let reject = reject.clone();
+        let weather_gate = weather_gate.clone();
+        let weather_started = weather_started.clone();
+        let weather_release = weather_release.clone();
+        let weather_sent = weather_sent.clone();
         async move {
             let mut replies = tokio::task::JoinSet::new();
             loop {
@@ -113,7 +121,9 @@ async fn actor_sequence_child() {
                         let frames = message.unwrap().into_vec();
                         let request = RpcRequest::decode(frames.last().unwrap().as_ref()).unwrap();
                         let committed = committed.clone(); let release = release.clone(); let started = started.clone(); let reject = reject.clone();
+                        let weather_gate = weather_gate.clone(); let weather_started = weather_started.clone(); let weather_release = weather_release.clone();
                         replies.spawn(async move {
+                            let mut delayed = false;
                             let mut response = match RpcKind::try_from(request.kind).unwrap() {
                                 RpcKind::GetConfig => reply(GetConfigResponse { config: Some(committed.lock().await.clone()) }),
                                 RpcKind::GetEngineStatus => reply(EngineStatus { ready: true, ..Default::default() }),
@@ -126,17 +136,26 @@ async fn actor_sequence_child() {
                                 RpcKind::GetWeather => {
                                     let query = GetWeatherRequest::decode(request.payload.as_slice()).unwrap();
                                     let name = ["A", "B", "C"].into_iter().find(|name| unified_station_uuid(name) == query.unified_uuid).unwrap();
-                                    reply(WeatherSnapshot { station: Some(StationRef { name: name.into(), unified_uuid: query.unified_uuid, ..Default::default() }), ..Default::default() })
+                                    {
+                                        let mut gate = weather_gate.lock().await;
+                                        if gate.as_deref() == Some(name) { delayed = true; gate.take(); }
+                                    }
+                                    if delayed { weather_started.notify_one(); weather_release.notified().await; }
+                                    reply(WeatherSnapshot { station: Some(StationRef { name: name.into(), unified_uuid: query.unified_uuid, ..Default::default() }), real: Some(ObservedWeather { info: Some(if delayed { "late" } else { "fresh" }.into()), ..Default::default() }), ..Default::default() })
                                 }
                                 RpcKind::GetTemperatureHistory => reply(GetTemperatureHistoryResponse::default()),
                                 RpcKind::FuzzyMatchStations => reply(FuzzyMatchStationsResponse::default()),
                                 kind => panic!("unexpected {kind:?}"),
                             };
                             response.request_id = request.request_id;
-                            ZmqMessage::try_from(vec![frames[0].clone(), response.encode_to_vec().into()]).unwrap()
+                            (ZmqMessage::try_from(vec![frames[0].clone(), response.encode_to_vec().into()]).unwrap(), delayed)
                         });
                     }
-                    response = replies.join_next(), if !replies.is_empty() => { let _ = router.send(response.unwrap().unwrap()).await; }
+                    response = replies.join_next(), if !replies.is_empty() => {
+                        let (response, delayed) = response.unwrap().unwrap();
+                        let sent = router.send(response).await;
+                        if delayed { sent.unwrap(); weather_sent.notify_one(); }
+                    }
                 }
             }
         }
@@ -186,7 +205,52 @@ async fn actor_sequence_child() {
             s.station.as_deref() == Some("C") && s.weather.is_some()
         })
         .await;
-        // Preview B, delay remote add; close requests C then newest A (hidden -> C).
+        if !fail {
+            // Real RPC reordering: close B preview and finish C before releasing B.
+            // Repeat with C -> C: station equality alone cannot guard generations.
+            for blocked in ["B", "C"] {
+                *weather_gate.lock().await = Some(blocked.into());
+                tx.send(Command::Select(blocked.into())).await.unwrap();
+                tokio::time::timeout(Duration::from_secs(5), weather_started.notified())
+                    .await
+                    .unwrap();
+                assert_eq!(updates.borrow().phase, Phase::Loading);
+                tx.send(Command::Search(String::new())).await.unwrap();
+                tx.send(Command::RestoreSelection(Some("C".into())))
+                    .await
+                    .unwrap();
+                wait(&mut updates, |s| {
+                    s.phase == Phase::Ready
+                        && s.source == "引擎查询"
+                        && s.station.as_deref() == Some("C")
+                        && s.weather
+                            .as_ref()
+                            .and_then(|w| w.real.as_ref())
+                            .and_then(|w| w.info.as_deref())
+                            == Some("fresh")
+                })
+                .await;
+                weather_release.notify_one();
+                tokio::time::timeout(Duration::from_secs(5), weather_sent.notified())
+                    .await
+                    .unwrap();
+                // Subsequent RPC response fences receipt of the late weather frame;
+                // waiting for actor search completion avoids a pre-delivery assertion.
+                let barrier = format!("after-late-{blocked}");
+                tx.send(Command::Search(barrier.clone())).await.unwrap();
+                wait(&mut updates, |s| s.query == barrier && !s.searching).await;
+                let state = updates.borrow();
+                assert_eq!(state.station.as_deref(), Some("C"));
+                let weather = state.weather.as_ref().unwrap();
+                assert_eq!(weather.station.as_ref().unwrap().name, "C");
+                assert_eq!(
+                    weather.real.as_ref().unwrap().info.as_deref(),
+                    Some("fresh")
+                );
+                assert_eq!(state.phase, Phase::Ready);
+            }
+        }
+        // Preview B, delay remote add; pending close intent B then latest C wins.
         tx.send(Command::Select("B".into())).await.unwrap();
         wait(&mut updates, |s| {
             s.station.as_deref() == Some("B")
@@ -213,6 +277,8 @@ async fn actor_sequence_child() {
         release.notify_one();
         wait(&mut updates, |s| {
             !s.busy
+                && s.phase == Phase::Ready
+                && s.source == "引擎查询"
                 && s.station.as_deref() == Some("C")
                 && s.weather
                     .as_ref()
@@ -224,6 +290,39 @@ async fn actor_sequence_child() {
             updates.borrow().config.as_ref().unwrap().stations.len(),
             if fail { 2 } else { 3 }
         );
+        if fail {
+            let failure = updates.borrow().mutation_error.clone();
+            assert!(
+                failure.is_some(),
+                "save failure must survive completed C restoration"
+            );
+            // Bootstrap and its successful weather must not acknowledge a failed save.
+            tx.send(Command::Reload).await.unwrap();
+            tx.send(Command::Search("reload-barrier".into()))
+                .await
+                .unwrap();
+            wait(&mut updates, |s| {
+                s.query == "reload-barrier"
+                    && !s.searching
+                    && s.phase == Phase::Ready
+                    && s.source == "引擎查询"
+            })
+            .await;
+            assert_eq!(updates.borrow().mutation_error, failure);
+            tx.send(Command::Retry).await.unwrap();
+            tx.send(Command::Search("retry-barrier".into()))
+                .await
+                .unwrap();
+            wait(&mut updates, |s| {
+                s.query == "retry-barrier"
+                    && !s.searching
+                    && s.phase == Phase::Ready
+                    && s.source == "引擎查询"
+            })
+            .await;
+            assert!(updates.borrow().mutation_error.is_none());
+            assert_eq!(updates.borrow().config.as_ref().unwrap().stations.len(), 2);
+        }
         if !fail {
             tx.send(Command::SaveStations(config(&["A"]).stations))
                 .await

@@ -29,6 +29,7 @@ impl Preview {
             .child("旧 WebView localStorage 不会自动导入；从旧版本直接升级请手动选择主题。")
             .when_some(self.display.preference_error.clone(), |div, error| div.child(error))
             .when_some(self.display.error.clone(), |div, error| div.child(error))
+            .when_some(self.display.mutation_error.clone(), |div, error| div.child(format!("操作失败：{error}")))
             .child(format!("引擎状态：{} · {}", if self.display.ready { "就绪" } else { "未就绪" }, self.display.status.as_ref().map(|s| s.mode.as_str()).unwrap_or("暂无")))
             .child(format!("引擎版本：{} · 协议：{}", self.display.status.as_ref().map(|s| s.engine_version.as_str()).unwrap_or("暂无"), self.display.status.as_ref().map(|s| s.schema_version.as_str()).unwrap_or("暂无")))
             .child(div().flex().gap_2()

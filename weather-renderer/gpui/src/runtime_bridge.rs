@@ -34,6 +34,8 @@ pub(crate) struct DisplayState {
     pub summaries: HashMap<String, WeatherSnapshot>,
     pub source: &'static str,
     pub error: Option<String>,
+    // Sticky across reads/restoration; acknowledged by Retry or a new mutation.
+    pub mutation_error: Option<String>,
     pub ready: bool,
     pub config: Option<AppConfig>,
     pub status: Option<EngineStatus>,
@@ -58,6 +60,7 @@ impl Default for DisplayState {
             summaries: HashMap::new(),
             source: "尚无天气数据",
             error: None,
+            mutation_error: None,
             ready: false,
             config: None,
             status: None,
@@ -374,6 +377,7 @@ async fn drive(
                         cancel(&mut history).await;
                         cancel(&mut summaries).await;
                         let refresh = matches!(command, Command::Retry);
+                        if refresh { publish(states, |s| s.mutation_error = None); }
                         let selected = match command {
                             Command::Select(name) => Some(name).filter(|name| !hidden.contains(name)),
                             Command::RestoreSelection(Some(name)) => states.borrow().config.as_ref().and_then(|config| visible_selection(config, Some(&name), &hidden)),
@@ -396,7 +400,7 @@ async fn drive(
                     command => {
                         if mutation.is_some() { publish(states, |s| s.error = Some("操作未提交：上一操作尚未完成".into())); continue; }
                         if matches!(command, Command::SaveStations(_) | Command::Restart | Command::Stop) { cancel(&mut read).await; cancel(&mut search).await; cancel(&mut summaries).await; cancel(&mut history).await; publish(states, |s| s.history.reset(s.station.clone())); generation += 1; }
-                        publish(states, |s| { s.busy = true; s.error = None; s.searching = false; });
+                        publish(states, |s| { s.busy = true; s.error = None; s.mutation_error = None; s.searching = false; });
                         mutation = Some(tokio::spawn(async move { match command {
                             Command::SaveStations(stations) => svc.update_stations(stations).await.map(|c| Reply::Config(Box::new(c))),
                             Command::Debug(value) => { svc.set_debug(value).await?; Ok(Reply::Debug(value)) }
@@ -602,7 +606,7 @@ fn apply_mutation(
             } else {
                 Phase::Failed
             };
-            state.error = Some(reply_error(result));
+            state.mutation_error = Some(reply_error(result));
             false
         }
     }
@@ -810,7 +814,8 @@ mod operation_tests {
         assert_eq!(state.config, Some(config));
         assert_eq!(state.theme, ThemePreference::Dark);
         assert!(!state.busy);
-        assert_eq!(state.error.as_deref(), Some("远端保存失败"));
+        assert_eq!(state.mutation_error.as_deref(), Some("远端保存失败"));
+        assert!(state.error.is_none());
     }
     #[test]
     fn successful_station_commit_keeps_full_core_config() {
