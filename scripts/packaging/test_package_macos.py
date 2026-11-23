@@ -25,6 +25,8 @@ if name == 'cargo':
         assert '--remap-path-prefix=' in os.environ['CARGO_ENCODED_RUSTFLAGS']
         assert args[args.index('--features')+1] == 'daemon,tui,gui-gpui'
         assert 'universal-apple-darwin' not in args
+        with open(os.environ['TEST_CALLS'], 'a') as f:
+            f.write(json.dumps(['build-minimum', os.environ.get('MACOSX_DEPLOYMENT_TARGET')]) + '\n')
 elif name == 'rustc':
     print('host: aarch64-apple-darwin')
 elif name == 'lipo':
@@ -72,8 +74,9 @@ class PackageMacosTests(unittest.TestCase):
         self.out = self.base / 'candidate'
         self.calls = self.base / 'calls.jsonl'
         self.env = {**os.environ, 'PATH': str(self.tools) + os.pathsep + os.environ['PATH'],
-                    'TEST_TARGET': str(self.target), 'TEST_CALLS': str(self.calls),
-                    'MACOSX_DEPLOYMENT_TARGET': '15.0'}
+                    'TEST_TARGET': str(self.target), 'TEST_CALLS': str(self.calls)}
+        for variable in ('MACOSX_DEPLOYMENT_TARGET', 'GPUI_MACOSX_DEPLOYMENT_TARGET'):
+            self.env.pop(variable, None)
 
     def run_package(self, *args):
         return subprocess.run([str(ROOT / 'scripts/package-macos.sh'), '--output', str(self.out), *args],
@@ -87,7 +90,7 @@ class PackageMacosTests(unittest.TestCase):
         self.assertEqual(info['CFBundleIdentifier'], 'dev.weather.desktop')
         self.assertEqual(info['CFBundleExecutable'], 'weather.app')
         self.assertEqual(info['CFBundleShortVersionString'], '0.1.4')
-        self.assertEqual(info['LSMinimumSystemVersion'], '15.0')
+        self.assertEqual(info['LSMinimumSystemVersion'], '11.0')
         self.assertEqual([p.name for p in (app / 'MacOS').iterdir()], ['weather.app'])
         self.assertEqual((app / 'Resources' / 'icon.icns').read_bytes(),
                          (ROOT / 'weather-renderer/gui-assets/bundle-icons/icon.icns').read_bytes())
@@ -96,9 +99,48 @@ class PackageMacosTests(unittest.TestCase):
         self.assertTrue((self.out / 'Weather.app.zip').is_file())
         self.assertTrue((self.out / 'Weather_0.1.4_aarch64-apple-darwin.dmg').is_file())
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
+        self.assertEqual([c[1] for c in calls if c[0] == 'build-minimum'], ['11.0'])
         sign = next(i for i, c in enumerate(calls) if c[:2] == ['codesign', '--force'])
         archive = next(i for i, c in enumerate(calls) if c[:2] == ['ditto', '-c'])
         self.assertLess(sign, archive)
+
+    def test_explicit_minimum_reaches_build_and_plist(self):
+        self.env['MACOSX_DEPLOYMENT_TARGET'] = '12.0'
+        result = self.run_package('--target', 'aarch64-apple-darwin')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        info = plistlib.loads((self.out / 'Weather.app/Contents/Info.plist').read_bytes())
+        calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
+        self.assertEqual(info['LSMinimumSystemVersion'], '12.0')
+        self.assertEqual([c[1] for c in calls if c[0] == 'build-minimum'], ['12.0'])
+
+    def test_ci_minimum_default_and_override_precedence(self):
+        # Stop at the real wrapper's packaging boundary: no CI archives or artifacts.
+        root = self.base / 'ci'
+        wrapper = root / '.github/scripts/bundle-macos.sh'
+        wrapper.parent.mkdir(parents=True)
+        wrapper.write_bytes((ROOT / '.github/scripts/bundle-macos.sh').read_bytes())
+        package = root / 'scripts/package-macos.sh'
+        package.parent.mkdir()
+        package.write_text('#!/bin/bash\n'
+                           'printf "%s\\n" "$MACOSX_DEPLOYMENT_TARGET"\n'
+                           'exit 73\n')
+        package.chmod(0o755)
+        env = {**self.env, 'WEATHER_RENDERER': 'gpui', 'TESTED_COMMIT': 'fixture',
+               'SOURCE_RUN': 'fixture', 'GITHUB_RUN_ID': 'fixture',
+               'RUST_TARGET': 'aarch64-apple-darwin', 'MANIFEST_TARGET': 'fixture',
+               'EXPECTED_ARCHS': 'arm64', 'EXPECTED_ARCH_COUNT': '1'}
+        for overrides, expected in (
+            ({}, '11.0'),
+            ({'MACOSX_DEPLOYMENT_TARGET': '12.0'}, '12.0'),
+            ({'GPUI_MACOSX_DEPLOYMENT_TARGET': '13.0'}, '13.0'),
+            ({'MACOSX_DEPLOYMENT_TARGET': '12.0', 'GPUI_MACOSX_DEPLOYMENT_TARGET': '13.0'}, '13.0'),
+            ({'MACOSX_DEPLOYMENT_TARGET': '', 'GPUI_MACOSX_DEPLOYMENT_TARGET': ''}, '11.0'),
+        ):
+            with self.subTest(overrides=overrides):
+                result = subprocess.run(['bash', str(wrapper)], cwd=self.base,
+                                        env={**env, **overrides}, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 73, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected)
 
     def test_external_dylib_is_rejected_before_archive(self):
         self.env['TEST_DYLIB'] = '/opt/homebrew/lib/libzmq.dylib'

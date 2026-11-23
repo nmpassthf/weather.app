@@ -17,7 +17,8 @@ cd "$repository_root"
 case "${WEATHER_RENDERER:-tauri}" in
   gpui)
     candidate_root="$repository_root/target/gpui-ci/$RUST_TARGET"
-    MACOSX_DEPLOYMENT_TARGET="${GPUI_MACOSX_DEPLOYMENT_TARGET:-15.0}" \
+    # The GPUI-specific override wins; otherwise honor the shared deployment target.
+    MACOSX_DEPLOYMENT_TARGET="${GPUI_MACOSX_DEPLOYMENT_TARGET:-${MACOSX_DEPLOYMENT_TARGET:-11.0}}" \
       ./scripts/package-macos.sh --target "$RUST_TARGET" --output "$candidate_root"
     app_path="$candidate_root/Weather.app"
     bundle_root="$candidate_root"

@@ -2,8 +2,8 @@
 set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/packaging/common.sh"
 case "$target" in aarch64-apple-darwin|x86_64-apple-darwin|universal-apple-darwin) ;; *) echo "unsupported macOS target: $target" >&2; exit 2;; esac
-# Kit baseline, not a claim that older systems have been tested.
-export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
+# Preserve the planned deployment target; older-system runtime acceptance is still open.
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
 if [[ "$dry_run" == 1 ]]; then
   if [[ "$target" == universal-apple-darwin ]]; then
     echo 'build x86_64-apple-darwin + aarch64-apple-darwin; lipo -create (never a Cargo universal target)'
