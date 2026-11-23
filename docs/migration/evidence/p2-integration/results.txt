@@ -30,3 +30,5 @@ fmt-final exit=0 11:27:20
 native-sigterm exit=0 11:27:22
 11:27:22 python3 /tmp/weather-p2-root-native-smoke.py --native-quit 
 native-later exit=0 11:28:04
+bun test tests/bridge-selection.test.ts tests/recovery.test.ts exit=0
+bun x tsc --noEmit exit=0

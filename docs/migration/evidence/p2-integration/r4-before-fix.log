@@ -1,0 +1,40 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/bridge-selection.test.ts:
+70 |   // Drain any regressed obsolete emission too, so the old implementation fails
+71 |   // on the event-order assertion rather than merely reaching its ack timeout.
+72 |   for (const event of emitted) acknowledge(event.payload.requestId);
+73 |   await old;
+74 |   expect(oldSettled).toBe(true);
+75 |   expect(emitted).toEqual([{
+                       ^
+error: expect(received).toEqual(expected)
+
+  [
+    {
+      "event": "gui-selection-changed",
+      "payload": {
+        "requestId": 2,
+        "stationName": "上海",
+      },
+    },
++   {
++     "event": "gui-selection-changed",
++     "payload": {
++       "requestId": 1,
++       "stationName": "北京",
++     },
++   },
+  ]
+
+- Expected  - 0
++ Received  + 7
+
+      at <anonymous> (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/tests/bridge-selection.test.ts:75:19)
+(fail) late registration of old intent never emits after latest selection [5.41ms]
+
+ 0 pass
+ 2 filtered out
+ 1 fail
+ 10 expect() calls
+Ran 1 test across 1 file. [55.00ms]

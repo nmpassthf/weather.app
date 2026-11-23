@@ -274,7 +274,9 @@ export async function syncSelectedStation(name: string): Promise<void> {
         if (event.payload[1]) reject(new Error(event.payload[1]));
         else resolve();
       }).then((stop) => {
-        if (finished) { stop(); return; }
+        // Intent is captured before awaiting registration; completion order must
+        // not let an obsolete selection become the newest native event.
+        if (finished || requestId !== selectionRequestId) { stop(); resolve(); return; }
         unlisten = stop;
         return emit("gui-selection-changed", { stationName: name, requestId });
       }).catch(reject);

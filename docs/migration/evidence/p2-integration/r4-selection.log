@@ -1,0 +1,16 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/recovery.test.ts:
+(pass) authoritative recovery selection > preserves second station rather than bootstrap's first [0.18ms]
+(pass) authoritative recovery selection > removed or disabled selection falls back [0.03ms]
+(pass) authoritative recovery selection > empty enabled/visible set clears obsolete display [0.05ms]
+
+tests/bridge-selection.test.ts:
+(pass) late registration of old intent never emits after latest selection [0.47ms]
+(pass) latest selection keeps its event payload and matching acknowledgement token [0.10ms]
+(pass) matching native error acknowledgement still rejects and releases listener [0.11ms]
+
+ 6 pass
+ 0 fail
+ 29 expect() calls
+Ran 6 tests across 2 files. [74.00ms]
