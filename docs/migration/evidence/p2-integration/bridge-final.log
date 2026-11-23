@@ -1,0 +1,13 @@
+   Compiling weather-gpui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.79s
+     Running unittests src/lib.rs (/tmp/weather-gpui-launcher-mwoto2yl/target/debug/deps/weather_gpui-33fbe20cacf96e6a)
+
+running 5 tests
+test runtime_bridge::tests::events_only_update_the_selected_station ... ok
+test runtime_bridge::tests::closing_is_idempotent_and_not_completion ... ok
+test native_quit::tests::native_termination_defers_then_replies_once_and_active_close_quits ... ok
+test runtime_bridge::tests::actual_cleanup_success_publishes_closed_and_lost_watch_does_not ... ok
+test runtime_bridge::tests::gui_wait_timeout_does_not_publish_closed_until_actual_cleanup ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

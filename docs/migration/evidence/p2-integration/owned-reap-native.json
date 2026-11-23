@@ -1,0 +1,11 @@
+{
+  "mode": "AppKit Later/YES",
+  "gui_pid": 32794,
+  "owned_daemon_pid": 32802,
+  "owned_daemon_absent_after_exit": true,
+  "probe": "not_running",
+  "engine_stopped_before_actual_closed": true,
+  "exactly_one_native_reply": true,
+  "deferred_before_closed": true,
+  "root": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-gpui-launcher-native-5l5wa3gq"
+}

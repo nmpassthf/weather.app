@@ -1,0 +1,15 @@
+   Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.92s
+     Running unittests src/main.rs (/tmp/weather-gpui-launcher-mwoto2yl/target/debug/deps/weather_app-eacdda66c744f046)
+
+running 7 tests
+test tests::component_argument_lists_have_compatible_argv_zero ... ok
+test tests::busybox_aliases_select_components ... ok
+test tests::non_gui_arguments_are_not_consumed ... ok
+test tests::launch_environment_selects_default_frontend ... ok
+test tests::renderer_defaults_and_explicit_selection ... ok
+test tests::explicit_selectors_override_launch_environment ... ok
+test tests::renderer_errors_are_explicit ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

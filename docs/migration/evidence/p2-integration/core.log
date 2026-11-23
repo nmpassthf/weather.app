@@ -1,0 +1,98 @@
+   Compiling zerocopy v0.8.63
+   Compiling syn v3.0.10
+   Compiling prost-derive v0.14.6
+   Compiling serde_core v1.0.229
+   Compiling typenum v1.20.1
+   Compiling smallvec v1.16.6
+   Compiling rustix v1.1.6
+   Compiling indexmap v2.14.2
+   Compiling slab v0.4.12
+   Compiling log v0.4.35
+   Compiling generic-array v0.14.7
+   Compiling petgraph v0.8.3
+   Compiling parking_lot_core v0.9.12
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling tempfile v3.27.0
+   Compiling prost v0.14.6
+   Compiling digest v0.10.7
+   Compiling parking_lot v0.12.5
+   Compiling serde_json v1.0.154
+   Compiling prost-types v0.14.6
+   Compiling regex-syntax v0.8.12
+   Compiling num-traits v0.2.19
+   Compiling prettyplease v0.3.0
+   Compiling tokio v1.45.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling uuid v1.23.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling prost-build v0.14.6
+   Compiling ahash v0.8.12
+   Compiling regex-automata v0.4.19
+   Compiling serde_derive v1.0.229
+   Compiling futures-macro v0.3.34
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling futures-util v0.3.34
+   Compiling hashbrown v0.14.5
+   Compiling weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
+   Compiling regex v1.13.2
+   Compiling async-trait v0.1.92
+   Compiling sha2 v0.10.9
+   Compiling thiserror v1.0.69
+   Compiling crossbeam-queue v0.3.14
+   Compiling hmac v0.12.1
+   Compiling chrono v0.4.45
+   Compiling hashlink v0.9.1
+   Compiling serde v1.0.229
+   Compiling tokio-util v0.7.18
+   Compiling rusqlite v0.32.1
+   Compiling futures-executor v0.3.34
+   Compiling asynchronous-codec v0.7.0
+   Compiling serde_spanned v0.6.9
+   Compiling futures v0.3.34
+   Compiling toml_datetime v0.6.11
+   Compiling zeromq v0.6.0
+   Compiling toml_edit v0.22.27
+   Compiling toml v0.8.23
+   Compiling weather-renderer-common v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/common)
+   Compiling weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.64s
+     Running unittests src/lib.rs (/tmp/weather-gpui-launcher-mwoto2yl/target/debug/deps/weather_gui_core-0606b783535fa5b0)
+
+running 32 tests
+test service::tests::bootstrap_and_event_json_keep_existing_casing ... ok
+test service::tests::compatibility_selection_ack_rejects_delayed_event_order ... ok
+test service::tests::explicit_stop_stops_shared_engine_and_finishes_after_cancelled_waiter ... ok
+test service::tests::event_pump_is_joined_and_subscription_dropped_on_close ... ok
+test service::tests::missing_daemon_command_has_an_actionable_chinese_message ... ok
+test service::tests::cache_failure_is_reported_before_weather_without_suppressing_weather ... ok
+test service::tests::history_keeps_cursor_page_size_and_uuid_derivation ... ok
+test service::tests::close_timeout_is_shared_but_closed_means_actual_cleanup_finished ... ok
+test service::tests::normal_close_never_stops_direct_or_adopted_engines ... ok
+test service::tests::old_epoch_event_cannot_cross_stop_or_station_prune_commit ... ok
+test service::tests::production_connect_fixture ... ok
+test service::tests::event_pump_decodes_caches_and_forwards_weather ... ok
+test service::tests::production_lifecycle_process_fixture ... ok
+test service::tests::failed_station_update_preserves_allowlist_and_existing_cache ... ok
+test service::tests::late_weather_is_rejected_after_selection_change_and_close ... ok
+test service::tests::resource_service_preserves_mime_and_raw_bytes ... ok
+test service::tests::raw_lag_resynchronizes_config_selected_weather_and_status ... ok
+test service::tests::cancelled_cache_waiter_keeps_sqlite_work_owned_and_close_drains_it ... ok
+test service::tests::production_direct_connection_and_cancelled_connect_close_are_isolated ... ok
+test service::tests::search_uses_24_item_protocol_pages_and_deduplicates_by_uuid_or_location ... ok
+test service::tests::restart_invalidates_old_requests_and_replaces_only_the_event_pump ... ok
+test service::tests::shutdown_callers_share_completion_even_when_first_waiter_is_cancelled ... ok
+test service::tests::typed_subscriptions_close_and_cannot_be_reopened_after_shutdown ... ok
+test service::tests::same_station_out_of_order_reply_cannot_replace_newer_weather ... ok
+test service::tests::station_updates_send_complete_config_and_prune_only_after_success ... ok
+test service::tests::recovery_handover_replays_updates_received_during_snapshot_rpc ... ok
+test service::tests::weather_event_is_cached_before_publish_and_removed_station_is_not_recached ... ok
+test service::tests::weather_cannot_be_published_while_the_cache_write_gate_is_held ... ok
+test service::tests::selection_change_never_cancels_successful_remote_config_commit ... ok
+test service::tests::owned_close_keeps_guard_alive_and_sends_token_once_for_all_waiters ... ok
+test service::tests::owned_shutdown_timeout_keeps_guard_and_reaps_only_owned_child_in_background ... ok
+test service::tests::process_exit_waits_for_owned_reap_and_cancels_probe_or_readiness ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 43 filtered out; finished in 7.87s
+

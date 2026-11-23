@@ -1,0 +1,36 @@
+{
+  "root": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-gpui-launcher-native-5l5wa3gq",
+  "pid": 32794,
+  "exit_code": 0,
+  "native_termination": {
+    "exit_code": 0,
+    "output": "Optional(true)\n",
+    "error": ""
+  },
+  "native_opened": true,
+  "preview_reply": true,
+  "real_temperature": true,
+  "provider_success": true,
+  "closing": true,
+  "closed": true,
+  "probe_exit": 0,
+  "probe_output": "not_running\n",
+  "probe_error": ""
+}
+--- application-only log ---
+2026-11-23T11:27:22.775+08:00 INFO  weather_daemon::run — starting weather engine mode=foreground config=/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-gpui-launcher-native-5l5wa3gq/weather.toml log_level=info
+weather-gpui: native window opened; real GuiService bootstrap requested
+2026-11-23T11:27:22.865+08:00 INFO  weather_engine::server — weather engine ready mode=foreground rpc_endpoint=tcp://127.0.0.1:55416 pub_endpoint=tcp://127.0.0.1:55417
+2026-11-23T11:27:22.920+08:00 INFO  weather_engine::server — client connected channel=rpc peer=02723bdf58e2edce endpoint=tcp://127.0.0.1:55438
+2026-11-23T11:27:22.937+08:00 INFO  weather_engine::server — client connected channel=rpc peer=1babe71fb019bd11 endpoint=tcp://127.0.0.1:55439
+2026-11-23T11:27:22.937+08:00 INFO  weather_engine::server — client connected channel=events peer=205cfbfe6da9b5d1 endpoint=tcp://127.0.0.1:55440
+2026-11-23T11:27:23.307+08:00 INFO  weather_engine::handlers::events — weather refresh completed station=02ab4a89-29a9-5cff-ae7d-d02ed940a891 outcome=success
+weather-gpui: preview station=Some("北京-北京市") temperature=Some(7.3) stale=Some(false) source=引擎查询（非强制刷新） error=None
+2026-11-23 11:27:24.003 weather-app[32794:7621118] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+weather-gpui: native termination deferred; NSTerminateLater
+weather-gpui: Closing; waiting for core shutdown_owned
+2026-11-23T11:28:04.529+08:00 INFO  weather_engine::server — weather engine socket tasks stopped exit=Shutdown
+2026-11-23T11:28:04.529+08:00 INFO  weather_daemon::run — weather engine stopped
+weather-gpui: Closed; actual core cleanup completed
+weather-gpui: native termination reply=YES; main_thread=true
+
