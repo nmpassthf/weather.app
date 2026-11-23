@@ -1,6 +1,6 @@
 {
   "packages": 530,
-  "original_text_files": 899,
+  "original_text_files": 913,
   "gaps": [
     "block2-0.6.2: no original license/notice text in cached crate",
     "dispatch2-0.3.1: no original license/notice text in cached crate",
@@ -23,13 +23,6 @@
     "objc2-uniform-type-identifiers-0.3.2: no original license/notice text in cached crate",
     "objc2-user-notifications-0.3.2: no original license/notice text in cached crate",
     "pathfinder_geometry-0.5.1: no original license/notice text in cached crate",
-    "protoc-bin-vendored-3.0.0: no original license/notice text in cached crate",
-    "protoc-bin-vendored-linux-aarch_64-3.0.0: no original license/notice text in cached crate",
-    "protoc-bin-vendored-linux-ppcle_64-3.0.0: no original license/notice text in cached crate",
-    "protoc-bin-vendored-linux-x86_32-3.0.0: no original license/notice text in cached crate",
-    "protoc-bin-vendored-linux-x86_64-3.0.0: no original license/notice text in cached crate",
-    "protoc-bin-vendored-macos-x86_64-3.0.0: no original license/notice text in cached crate",
-    "protoc-bin-vendored-win32-3.0.0: no original license/notice text in cached crate",
     "seahash-4.1.0: no original license/notice text in cached crate"
   ],
   "resources": [
@@ -57,7 +50,7 @@
   "candidate_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
   "repeat_equal": true,
   "path_scan": "PASS: checkout/HOME literals absent from generated payload",
-  "strict_generation": "actual exit 1: 29 remaining cached-source/overlay gaps; strict manifest equals audit manifest",
+  "strict_generation": "actual exit 1: 22 remaining cached-source/overlay gaps; strict manifest equals audit manifest",
   "boundary": "Original-source overlay generator audit only. Existing app/ZIP/DMG and original P6b candidate were not modified or regenerated. Historical package copy validation predates R1 and contains superseded inventory. No signed delivery or new release-integrity acceptance.",
   "generator_tests": 9,
   "r1_regression": "Historical R1: objc2-foundation 0.2.2/0.3.2 lacked original texts; copying.rs modules excluded. The later exact-source overlay supplies 0.2.2 only; 0.3.2 remains OPEN.",
@@ -68,16 +61,15 @@
   "path_fix_regression": "Production generate(): returning ../ source paths normalize to crate-relative paths; destination parent/file symlinks cannot escape package payload; external sentinels unchanged.",
   "original_source_overlay": {
     "original_missing_packages": 50,
-    "newly_supplied_packages": 21,
-    "remaining_missing_packages": 29,
-    "unique_original_files": 23,
-    "delivered_original_files": 36,
+    "newly_supplied_packages": 28,
+    "remaining_missing_packages": 22,
+    "unique_original_files": 25,
+    "delivered_original_files": 50,
     "index": "scripts/packaging/license-sources/index.json",
-    "identity_validation": "All 21 supplied cached manifest and VCS identities equal bytes in local .crate archives whose SHA256 matches unchanged Cargo.lock. zune-inflate exact-commit Cargo.toml also equals published Cargo.toml.orig.",
-    "source_boundary": "Official public repository exact-commit GETs: indexed source commits from .cargo_vcs_info.json; zune-inflate official repo additionally bound by published homepage and exact original manifest. Responses preserved byte-for-byte. No generic SPDX text, nearby tags or cache edits.",
+    "identity_validation": "All 28 supplied cached manifest/VCS identities equal lock-checksummed local .crate contents. protoc seven share exact wrapper commit; v3.19.4 version, vendoring script and six descriptor.proto bytes bind supplementary Protobuf notice to exact source tag/commit.",
+    "source_boundary": "Official public exact-source GETs. Wrapper packages bind .cargo_vcs_info commits; supplementary Protobuf original notice binds published v3.19.4 version, official tag-resolved commit and matching include bytes. Original responses unmodified; no generic SPDX/near-version/cache substitution.",
     "remaining_reasons": [
       "19 modern objc2-family packages: exact-commit LICENSE.md links to license websites but contains no original license grant text; left unresolved.",
-      "7 protoc-bin-vendored packages: wrapper root LICENSE.txt available, but compiler binary upstream attribution not verified in time; not accepted as complete original sources.",
       "pathfinder_geometry 0.5.1: exact recorded commit raw LICENSE-MIT/Apache GETs 404; servo and pcwalton GitHub commit API GETs 422. No substitute commit used.",
       "mac 0.1.1: official tag 0.1.1 at 66afc663b68a65633ea165c742b5a9c6734581c2 matches all 12 published files byte-for-byte, but exact source has no original license grant text. README only states MIT/Apache-2.0.",
       "seahash 4.1.0: recorded official GitLab exact-commit tree and raw LICENSE GETs return 403 Forbidden; author/mirror commit queries return 404. No nearby-version text accepted."
@@ -211,5 +203,20 @@
     "classification": "Exact-commit declarations and directly referenced current official response evidence only; not historical original grant/attribution recovery. Not in generator overlay or payload.",
     "strict": "Actual exit 1; unchanged 29-gap manifest equals audit; strict rules unchanged.",
     "decision": "PM authorizes collection but not closing gaps from links alone; all 19 stay OPEN. No legal completeness conclusion."
+  },
+  "protoc_sources": {
+    "index": "docs/migration/evidence/p6-notices/protoc/index.json",
+    "targeted_packages": 7,
+    "recovered_original_text_gaps": 7,
+    "remaining_targeted_gaps": 0,
+    "previous_total_gaps": 29,
+    "current_total_gaps": 22,
+    "current_packages": 530,
+    "current_documents": 913,
+    "role": "Host build-script tools via weather-schema [build-dependencies]; all six platform crates unconditional in selector dependency graph; platform chosen by build host OS/architecture, not app target.",
+    "payload": "Production packaging copies weather-app binary/icons/metadata/notices, not protoc executables or include trees. Graph inventory includes build deps intentionally; not a claim compiler binaries are redistributed.",
+    "notice_sources": "Exact wrapper commit root MIT text plus supplementary Protobuf v3.19.4/22d0e265de7d2b3d2e9a00d071313502e7d4cccf original LICENSE; no generic templates.",
+    "validation": "9 focused tests; offline audit/repeat identical; actual strict exit 1 with unchanged rules and 22 unrelated remaining gaps.",
+    "boundary": "No compiler execution, release rebuild, binary-to-Google-release-asset byte comparison, old-candidate reinspection or legal completeness conclusion."
   }
 }

@@ -10,7 +10,7 @@ Original LICENSE/COPYING/COPYRIGHT/NOTICE files are copied byte-for-byte with ha
 SPDX metadata is never substituted for text. Presence is not a legal completeness
 assessment. Custom/missing declarations and absent texts remain explicit diagnostics.
 
-Actual ARM64 audit: **530 third parties, 899 original text files, 29 missing-text
+Actual ARM64 audit: **530 third parties, 913 original text files, 22 missing-text
 gaps** (results.json identifies exact packages). Strict generation exits 1 with a
 manifest; package scripts retain that diagnostic outside temporary staging. Missing
 texts include gpui-kit, AccessKit and objc families. Do not publish as complete.
@@ -121,3 +121,29 @@ these documents do not close missing-original gaps and are not generator-overlay
 inputs. All 19 targeted gaps remain OPEN; total stays **530/899/29**. Nine existing
 generator tests pass, real offline audit/repeat agree, strict actually exits 1.
 No generator rule, old candidate, other package group or runtime action changed.
+
+## Protoc-family follow-up (current audit)
+
+The seven 3.0.0 packages share exact rust-protoc-bin-vendored commit
+20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430. Recovered that commit's original root
+MIT notice, plus original Protobuf v3.19.4 LICENSE from exact tag-resolved commit
+22d0e265de7d2b3d2e9a00d071313502e7d4cccf. Published version.txt and upstream
+vendoring script bind the version; every cached platform descriptor.proto equals
+that exact Protobuf source. See protoc/index.json and remapped reverse-build-tree.
+No generic license text or nearby version was substituted.
+
+These are weather-schema host build dependencies, not application runtime tools.
+The selector depends unconditionally on all six platform crates but chooses one
+for the build host; app target does not choose the compiler. Current package scripts
+do not copy protoc executables/include trees into the app. Normal+build notice
+inventory intentionally includes these tools; it is not a distribution inventory.
+No strict selection rule was changed to remove them. No new licensing requirement
+was imposed on the build-tool classification.
+
+Current totals supersede historical earlier sections: **530 packages / 913
+original documents / 22 gaps**. Seven targeted original-text gaps recovered, not
+all-P6 acceptance. Overall original 50 gaps now 28 supplied / 22 unresolved. Two
+new unique originals generate 14 per-package document copies. Nine focused tests
+pass; audit/repeat byte-identical; strict actually exits 1 with 22 remaining gaps.
+No compiler execution, binary-to-release-asset byte comparison, app/ZIP/DMG rebuild
+or old artifact reinspection. Source provenance, not legal completeness assurance.

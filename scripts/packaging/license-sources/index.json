@@ -439,6 +439,244 @@
       "version": "1.0.18"
     },
     {
+      "crate_sha256": "005ca8623e5633e298ad1f917d8be0a44bcf406bf3cde3b80e63003e49a3f27d",
+      "files": [
+        {
+          "document_commit": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430",
+          "document_repository": "https://github.com/stepancheg/rust-protoc-bin-vendored",
+          "file": "texts/stepancheg_rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt",
+          "sha256": "97647e63047ef75a82ee2928b335df94f45c87e08777dc033393c73294f3a57a",
+          "source_basis": "Exact wrapper commit root MIT notice.",
+          "upstream_path": "LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/stepancheg/rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt"
+        },
+        {
+          "document_commit": "22d0e265de7d2b3d2e9a00d071313502e7d4cccf",
+          "document_repository": "https://github.com/protocolbuffers/protobuf",
+          "file": "texts/protocolbuffers_protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE",
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+          "source_basis": "Supplementary build-tool Protobuf notice: published wrapper version.txt v3.19.4; exact vendoring script release URLs; tag resolves to this commit; descriptor.proto matches all six cached platform archives. Compiler is used by build.rs, not copied into app payload.",
+          "upstream_path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE"
+        }
+      ],
+      "manifest_sha256": "e36dc03410c359960776298f8e18da4f26739364c507b8a0d1579ba225fa5dfd",
+      "name": "protoc-bin-vendored",
+      "repository": "https://github.com/stepancheg/rust-protoc-bin-vendored/",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "vcs": {
+        "git": {
+          "sha1": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430"
+        },
+        "path_in_vcs": "protoc-bin-vendored"
+      },
+      "version": "3.0.0"
+    },
+    {
+      "crate_sha256": "8fb9fc9cce84c8694b6ea01cc6296617b288b703719b725b8c9c65f7c5874435",
+      "files": [
+        {
+          "document_commit": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430",
+          "document_repository": "https://github.com/stepancheg/rust-protoc-bin-vendored",
+          "file": "texts/stepancheg_rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt",
+          "sha256": "97647e63047ef75a82ee2928b335df94f45c87e08777dc033393c73294f3a57a",
+          "source_basis": "Exact wrapper commit root MIT notice.",
+          "upstream_path": "LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/stepancheg/rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt"
+        },
+        {
+          "document_commit": "22d0e265de7d2b3d2e9a00d071313502e7d4cccf",
+          "document_repository": "https://github.com/protocolbuffers/protobuf",
+          "file": "texts/protocolbuffers_protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE",
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+          "source_basis": "Supplementary build-tool Protobuf notice: published wrapper version.txt v3.19.4; exact vendoring script release URLs; tag resolves to this commit; descriptor.proto matches all six cached platform archives. Compiler is used by build.rs, not copied into app payload.",
+          "upstream_path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE"
+        }
+      ],
+      "manifest_sha256": "08a62f0677cd0676c460e00839585bb8e3da30093e4c43d77d16c547a69963bf",
+      "name": "protoc-bin-vendored-linux-aarch_64",
+      "repository": "https://github.com/stepancheg/rust-protoc-bin-vendored/",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "vcs": {
+        "git": {
+          "sha1": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430"
+        },
+        "path_in_vcs": "protoc-bin-vendored-linux-aarch_64"
+      },
+      "version": "3.0.0"
+    },
+    {
+      "crate_sha256": "02d2a07dcf7173a04d49974930ccbfb7fd4d74df30ecfc8762cf2f895a094516",
+      "files": [
+        {
+          "document_commit": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430",
+          "document_repository": "https://github.com/stepancheg/rust-protoc-bin-vendored",
+          "file": "texts/stepancheg_rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt",
+          "sha256": "97647e63047ef75a82ee2928b335df94f45c87e08777dc033393c73294f3a57a",
+          "source_basis": "Exact wrapper commit root MIT notice.",
+          "upstream_path": "LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/stepancheg/rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt"
+        },
+        {
+          "document_commit": "22d0e265de7d2b3d2e9a00d071313502e7d4cccf",
+          "document_repository": "https://github.com/protocolbuffers/protobuf",
+          "file": "texts/protocolbuffers_protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE",
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+          "source_basis": "Supplementary build-tool Protobuf notice: published wrapper version.txt v3.19.4; exact vendoring script release URLs; tag resolves to this commit; descriptor.proto matches all six cached platform archives. Compiler is used by build.rs, not copied into app payload.",
+          "upstream_path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE"
+        }
+      ],
+      "manifest_sha256": "cee783adc33a6ff296b11b32a20141aca03c2ce4dfc270d5714680249b0aef07",
+      "name": "protoc-bin-vendored-linux-ppcle_64",
+      "repository": "https://github.com/stepancheg/rust-protoc-bin-vendored/",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "vcs": {
+        "git": {
+          "sha1": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430"
+        },
+        "path_in_vcs": "protoc-bin-vendored-linux-ppcle_64"
+      },
+      "version": "3.0.0"
+    },
+    {
+      "crate_sha256": "d54fef0b04fcacba64d1d80eed74a20356d96847da8497a59b0a0a436c9165b0",
+      "files": [
+        {
+          "document_commit": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430",
+          "document_repository": "https://github.com/stepancheg/rust-protoc-bin-vendored",
+          "file": "texts/stepancheg_rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt",
+          "sha256": "97647e63047ef75a82ee2928b335df94f45c87e08777dc033393c73294f3a57a",
+          "source_basis": "Exact wrapper commit root MIT notice.",
+          "upstream_path": "LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/stepancheg/rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt"
+        },
+        {
+          "document_commit": "22d0e265de7d2b3d2e9a00d071313502e7d4cccf",
+          "document_repository": "https://github.com/protocolbuffers/protobuf",
+          "file": "texts/protocolbuffers_protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE",
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+          "source_basis": "Supplementary build-tool Protobuf notice: published wrapper version.txt v3.19.4; exact vendoring script release URLs; tag resolves to this commit; descriptor.proto matches all six cached platform archives. Compiler is used by build.rs, not copied into app payload.",
+          "upstream_path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE"
+        }
+      ],
+      "manifest_sha256": "b42b2bd47064b053d37473db06eb833eae967e888c0de1ef61e85e3edd5ec250",
+      "name": "protoc-bin-vendored-linux-x86_32",
+      "repository": "https://github.com/stepancheg/rust-protoc-bin-vendored/",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "vcs": {
+        "git": {
+          "sha1": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430"
+        },
+        "path_in_vcs": "protoc-bin-vendored-linux-x86_32"
+      },
+      "version": "3.0.0"
+    },
+    {
+      "crate_sha256": "b8782f2ce7d43a9a5c74ea4936f001e9e8442205c244f7a3d4286bd4c37bc924",
+      "files": [
+        {
+          "document_commit": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430",
+          "document_repository": "https://github.com/stepancheg/rust-protoc-bin-vendored",
+          "file": "texts/stepancheg_rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt",
+          "sha256": "97647e63047ef75a82ee2928b335df94f45c87e08777dc033393c73294f3a57a",
+          "source_basis": "Exact wrapper commit root MIT notice.",
+          "upstream_path": "LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/stepancheg/rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt"
+        },
+        {
+          "document_commit": "22d0e265de7d2b3d2e9a00d071313502e7d4cccf",
+          "document_repository": "https://github.com/protocolbuffers/protobuf",
+          "file": "texts/protocolbuffers_protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE",
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+          "source_basis": "Supplementary build-tool Protobuf notice: published wrapper version.txt v3.19.4; exact vendoring script release URLs; tag resolves to this commit; descriptor.proto matches all six cached platform archives. Compiler is used by build.rs, not copied into app payload.",
+          "upstream_path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE"
+        }
+      ],
+      "manifest_sha256": "67454aa365bf111bc198bfe495db90f59dd2df99e19b7a15e3cc15d20b7e121f",
+      "name": "protoc-bin-vendored-linux-x86_64",
+      "repository": "https://github.com/stepancheg/rust-protoc-bin-vendored/",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "vcs": {
+        "git": {
+          "sha1": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430"
+        },
+        "path_in_vcs": "protoc-bin-vendored-linux-x86_64"
+      },
+      "version": "3.0.0"
+    },
+    {
+      "crate_sha256": "b5de656c7ee83f08e0ae5b81792ccfdc1d04e7876b1d9a38e6876a9e09e02537",
+      "files": [
+        {
+          "document_commit": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430",
+          "document_repository": "https://github.com/stepancheg/rust-protoc-bin-vendored",
+          "file": "texts/stepancheg_rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt",
+          "sha256": "97647e63047ef75a82ee2928b335df94f45c87e08777dc033393c73294f3a57a",
+          "source_basis": "Exact wrapper commit root MIT notice.",
+          "upstream_path": "LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/stepancheg/rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt"
+        },
+        {
+          "document_commit": "22d0e265de7d2b3d2e9a00d071313502e7d4cccf",
+          "document_repository": "https://github.com/protocolbuffers/protobuf",
+          "file": "texts/protocolbuffers_protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE",
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+          "source_basis": "Supplementary build-tool Protobuf notice: published wrapper version.txt v3.19.4; exact vendoring script release URLs; tag resolves to this commit; descriptor.proto matches all six cached platform archives. Compiler is used by build.rs, not copied into app payload.",
+          "upstream_path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE"
+        }
+      ],
+      "manifest_sha256": "9a2e71bb9d1af7a656fa5ee69722bafd7537cd8fcaf2161b9f60463215bae9b7",
+      "name": "protoc-bin-vendored-macos-x86_64",
+      "repository": "https://github.com/stepancheg/rust-protoc-bin-vendored/",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "vcs": {
+        "git": {
+          "sha1": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430"
+        },
+        "path_in_vcs": "protoc-bin-vendored-macos-x86_64"
+      },
+      "version": "3.0.0"
+    },
+    {
+      "crate_sha256": "9653c3ed92974e34c5a6e0a510864dab979760481714c172e0a34e437cb98804",
+      "files": [
+        {
+          "document_commit": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430",
+          "document_repository": "https://github.com/stepancheg/rust-protoc-bin-vendored",
+          "file": "texts/stepancheg_rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt",
+          "sha256": "97647e63047ef75a82ee2928b335df94f45c87e08777dc033393c73294f3a57a",
+          "source_basis": "Exact wrapper commit root MIT notice.",
+          "upstream_path": "LICENSE.txt",
+          "url": "https://raw.githubusercontent.com/stepancheg/rust-protoc-bin-vendored/20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430/LICENSE.txt"
+        },
+        {
+          "document_commit": "22d0e265de7d2b3d2e9a00d071313502e7d4cccf",
+          "document_repository": "https://github.com/protocolbuffers/protobuf",
+          "file": "texts/protocolbuffers_protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE",
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+          "source_basis": "Supplementary build-tool Protobuf notice: published wrapper version.txt v3.19.4; exact vendoring script release URLs; tag resolves to this commit; descriptor.proto matches all six cached platform archives. Compiler is used by build.rs, not copied into app payload.",
+          "upstream_path": "LICENSE",
+          "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/22d0e265de7d2b3d2e9a00d071313502e7d4cccf/LICENSE"
+        }
+      ],
+      "manifest_sha256": "290bb83dcd18182d9b940fdd1e9a5c1d00fd6befd9f00410c3873f6e3dbd4740",
+      "name": "protoc-bin-vendored-win32",
+      "repository": "https://github.com/stepancheg/rust-protoc-bin-vendored/",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "vcs": {
+        "git": {
+          "sha1": "20ebfb74aad5fb0f084ca2c2ebc0885b4ad18430"
+        },
+        "path_in_vcs": "protoc-bin-vendored-win32"
+      },
+      "version": "3.0.0"
+    },
+    {
       "crate_sha256": "d54a28dd9d46108d56b9f0c85b220908844233e561c03087890325104f90f2c6",
       "files": [
         {

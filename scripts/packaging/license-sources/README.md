@@ -34,3 +34,11 @@ attribution/terms notice added at exact published VCS commit. Cargo.toml.orig
 matches that commit's zune-inflate/Cargo.toml byte-for-byte; published homepage
 identifies the official repository despite repository metadata being absent.
 Current supplied packages: 21 (23 unique original files, 36 per-package copies).
+
+Protoc follow-up: seven exact 3.0.0 packages now carry the wrapper commit's
+original MIT notice and a supplementary original Protobuf v3.19.4 notice, bound by
+published version.txt, same-commit vendoring script, official tag commit and six
+exact descriptor.proto comparisons. These are host build tools, not copied compiler
+payloads in current app packaging. No selector/strict rules were weakened; no
+binary-to-release-asset identity or legal sufficiency claim. Current totals:
+28 supplied packages, 25 unique original files, 50 per-package document copies.
