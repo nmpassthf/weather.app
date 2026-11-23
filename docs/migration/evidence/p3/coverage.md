@@ -29,3 +29,28 @@ Theme (supporting P3; F14 not claimed): independent reviewed UiPreferencesStore,
 - No provider/RPC/protobuf/engine DB/TUI business changes, no dependency upgrades, no second runtime. One small core public debug getter exposes existing validated config payload; corrupt config no longer silently uses launch fallback.
 
 Native core builds are real root executable `target/debug/weather-app`, not the stale `target/debug/weather.app` file. Build commands use the existing launcher package name and do not rename/version/publish artifacts. `toml` is reused from the existing workspace version only for safe structured config redaction; lockfile adds the dependency edge, no package versions change. GPUI/native Quit gate source is unchanged.
+
+## Targeted repair checkpoint — 2026-11-23
+
+- R2/R3 control-flow repair: `f02fcf11c3cfb26a167ddfe47a6a9fa70c7e1d72`.
+  The actor owns the session-hidden allowlist for every bootstrap fallback. Search
+  close restores an explicit empty selection instead of implicitly bootstrapping.
+  Selection/close intents received during mutation retain the latest intent and
+  execute only after core finishes its atomic reconciliation (success or failure).
+- `p3-repair/actor-tests.log`: 30 tests pass. New child-isolated real drive +
+  GuiService + controlled RPC sequences cover all-hidden search close/reload,
+  hidden-first fallback after deleting the current visible station, and delayed
+  add success/failure with the latest restore intent. No live provider in tests.
+- R1 remains **BLOCKED / NOT_ACCEPTED**: opt-in `WEATHER_GPUI_TRACE=1` proves
+  Ready from watch reaches the same UI EntityId; the actual render stays Loading.
+  Querying only session metadata found `CGSSessionScreenIsLocked=true`, console
+  and login true; GPUI window visibility is Hidden. AppKit suppresses visible
+  frame delivery while locked. This explains the observed run, not proof that
+  unlocked rendering is correct. No lock bypass or scheduler change is retained.
+- `p3-repair/weather-window.png` is another Loading-only failure capture from
+  this application's PID/window, **not Ready weather/alert evidence**. Historical
+  images remain unchanged. Backend observed=true, RPC/history success and exit 0
+  do not satisfy visual acceptance. User must manually unlock before rerunning.
+- Search/add/save/hide native pointer interaction, retry/failure, modal focus,
+  IME/Tab/Escape, confirmation/cancel and resize remain NOT_RUN. VoiceOver DEFERRED
+  by user, never PASS. **P3 gate remains OPEN; no expansion of P4/P5 scope.**

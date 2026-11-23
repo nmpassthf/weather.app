@@ -1,0 +1,5 @@
+   Compiling weather-engine v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/engine)
+   Compiling weather-gpui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui)
+   Compiling weather-daemon v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/daemon)
+   Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.83s

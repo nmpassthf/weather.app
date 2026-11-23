@@ -53,3 +53,14 @@ or system setting changed. Pointer/keyboard/resize/touch/pinch native matrix is
 NOT_RUN, VoiceOver DEFERRED by user. Live multi-page prepend is NOT_RUN because the
 isolated DB has only today's snapshot; multiple pages/races/retries are model tests,
 not a native UI or live DB acceptance claim. No performance/FPS claim.
+
+
+### P3 targeted repair clarification — 2026-11-23
+
+The later isolated R1 investigation found the current macOS session locked
+(`CGSSessionScreenIsLocked=true`) and GPUI visibility Hidden while the same entity
+accepted real Ready weather. This is an observed frame-delivery blocker, not an
+unlocked-window verification or retrospective explanation of every historical run.
+All historical P3/P4 Loading images remain failure evidence; no Ready chart, native
+interaction or P3/P4 stage gate is passed. The opt-in trace does not change scheduler,
+visibility, native permissions or chart implementation. VoiceOver remains DEFERRED.

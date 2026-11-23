@@ -1,0 +1,9 @@
+2026-11-23 12:36:44 CST: CGSessionCopyCurrentDictionary, allowlisted fields only:
+CGSSessionScreenIsLocked=true
+kCGSSessionOnConsoleKey=true
+kCGSessionLoginDoneKey=true
+No session unlock attempt, permission request or AX change.
+Window-local invalidation/activation trials still reported GPUI visibility Hidden;
+those speculative edits were reverted. One temporary caffeinate -u -t 15 activity
+assertion did not unlock the session and expired normally. No power settings changed.
+Final native run uses original scheduler/render update logic plus opt-in trace only.

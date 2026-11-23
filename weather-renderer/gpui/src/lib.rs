@@ -23,6 +23,13 @@ use weather_schema::StationConfig;
 
 gpui_kit::actions!(weather_gpui, [Quit]);
 
+// Opt-in local diagnostics: correlate real bridge delivery with actual render.
+// Never changes scheduling, visibility, weather data or native permissions.
+fn trace_ui() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var_os("WEATHER_GPUI_TRACE").is_some())
+}
+
 // Ship Kit component assets plus the existing application icon; no demo weather/assets.
 struct Assets;
 impl AssetSource for Assets {
@@ -86,6 +93,14 @@ impl Preview {
         });
         let task = cx.spawn(async move |weak, cx| {
             while let Some(display) = updates.next().await {
+                if trace_ui() {
+                    eprintln!(
+                        "weather-gpui: watch phase={:?} station={:?} observed={}",
+                        display.phase,
+                        display.station,
+                        display.weather.as_ref().is_some_and(|w| w.real.is_some())
+                    );
+                }
                 let closed = display.phase == Phase::Closed;
                 // Async entity updates do not flush GPUI effects on their own.
                 let applied = cx.update(|app| {
@@ -109,6 +124,14 @@ impl Preview {
                         }
                         this.charts
                             .update(cx, |charts, cx| charts.sync(&display, cx));
+                        if trace_ui() {
+                            eprintln!(
+                                "weather-gpui: apply id={:?} phase={:?} station={:?}",
+                                cx.entity_id(),
+                                display.phase,
+                                display.station
+                            );
+                        }
                         this.display = display;
                         if changed_theme {
                             this.apply_theme(cx);
@@ -179,7 +202,20 @@ impl Preview {
     }
 }
 impl Render for Preview {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if trace_ui() {
+            eprintln!(
+                "weather-gpui: render id={:?} phase={:?} station={:?} observed={} visibility={:?}",
+                cx.entity_id(),
+                self.display.phase,
+                self.display.station,
+                self.display
+                    .weather
+                    .as_ref()
+                    .is_some_and(|w| w.real.is_some()),
+                window.visibility()
+            );
+        }
         let closing = matches!(self.display.phase, Phase::Closing | Phase::Closed);
         let dark = cx.theme().mode.is_dark();
         let phase = match self.display.phase {

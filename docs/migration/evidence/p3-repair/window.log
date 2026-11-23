@@ -1,0 +1,7 @@
+["kCGWindowLayer": 0, "kCGWindowBounds": {
+    Height = 793;
+    Width = 1180;
+    X = 166;
+    Y = 128;
+}, "kCGWindowOwnerName": weather-app, "kCGWindowSharingState": 1, "kCGWindowMemoryUsage": 2368, "kCGWindowAlpha": 1, "kCGWindowNumber": 6031, "kCGWindowName": Weather · GPUI, "kCGWindowOwnerPID": 78187, "kCGWindowStoreType": 1, "kCGWindowIsOnscreen": 1]
+WINDOW_ID=6031

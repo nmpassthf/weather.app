@@ -1,0 +1,62 @@
+weather-gpui: render id=EntityId(1v1) phase=Loading station=None observed=false visibility=Hidden
+2026-11-23T12:40:32.116+08:00 INFO  weather_daemon::run — starting weather engine mode=foreground config=/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p3-repair-elnik50f/weather.toml log_level=info
+weather-gpui: native window opened; real GuiService bootstrap requested
+2026-11-23T12:40:32.236+08:00 INFO  weather_engine::server — weather engine ready mode=foreground rpc_endpoint=tcp://127.0.0.1:62902 pub_endpoint=tcp://127.0.0.1:62903
+weather-gpui: render id=EntityId(1v1) phase=Loading station=None observed=false visibility=Hidden
+weather-gpui: watch phase=Loading station=None observed=false
+weather-gpui: apply id=EntityId(1v1) phase=Loading station=None
+2026-11-23T12:40:32.270+08:00 INFO  weather_engine::server — client connected channel=rpc peer=5b548d43880db4f1 endpoint=tcp://127.0.0.1:62914
+2026-11-23T12:40:32.286+08:00 INFO  weather_engine::server — client connected channel=rpc peer=21958695985d08ad endpoint=tcp://127.0.0.1:62915
+2026-11-23T12:40:32.286+08:00 INFO  weather_engine::server — client connected channel=events peer=7a4f1ed23f0d563a endpoint=tcp://127.0.0.1:62916
+weather-gpui: watch phase=Loading station=None observed=false
+weather-gpui: apply id=EntityId(1v1) phase=Loading station=None
+weather-gpui: bootstrap ready; configured_stations=2
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=false
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=false
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=false
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+2026-11-23T12:40:32.309+08:00 INFO  weather_engine::handlers::events — weather refresh completed station=02ab4a89-29a9-5cff-ae7d-d02ed940a891 outcome=success
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=false
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=false
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: weather station="北京-北京市" generation=1 stale=false observed=true
+weather-gpui: history request station="北京-北京市" generation=1 id=1 page_size=7 before=None
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: history response id=1 points=7 has_more=false next=None
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+2026-11-23T12:40:37.256+08:00 INFO  weather_engine::handlers::events — weather refresh completed station=0d529497-4016-5922-b22b-662be8d6b54d outcome=success
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+weather-gpui: watch phase=Ready station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Ready station=Some("北京-北京市")
+
+CAPTURE_EXIT=0
+GUI_PID=78187
+weather-gpui: Closing; waiting for core shutdown_owned
+weather-gpui: watch phase=Closing station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Closing station=Some("北京-北京市")
+2026-11-23T12:40:44.339+08:00 INFO  weather_engine::server — weather engine socket tasks stopped exit=Shutdown
+2026-11-23T12:40:44.339+08:00 INFO  weather_daemon::run — weather engine stopped
+weather-gpui: Closed; actual core cleanup completed
+weather-gpui: watch phase=Closed station=Some("北京-北京市") observed=true
+weather-gpui: apply id=EntityId(1v1) phase=Closed station=Some("北京-北京市")
+weather-gpui: active cleanup complete; quit
+
+NATIVE_EXIT=0
