@@ -1,0 +1,4 @@
+{
+  "original_command": "git diff -- .gitignore",
+  "patch": "diff --git a/.gitignore b/.gitignore\nindex 011e491..8dd543a 100644\n--- a/.gitignore\n+++ b/.gitignore\n@@ -6,7 +6,10 @@\n /target\n \n /todo\n+/PLAN.md\n+\n superpowers/\n+.pi/\n *.prd.*\n \n .DS_Store\n"
+}

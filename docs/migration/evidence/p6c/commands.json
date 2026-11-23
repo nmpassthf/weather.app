@@ -1,0 +1,65 @@
+{
+  "note": "Initial exploratory Python stdin commands are described by exact searched anchors and source; final checked-in audit is the replayable equivalent. No claim that omitted exploratory bodies are verbatim shell transcripts. File write/edit tools created only the two new scripts and P6c evidence; all subsequent checks recorded in validation.json.",
+  "commands": [
+    {
+      "command": "pwd; git branch --show-current; git rev-parse HEAD; git status --short; git diff --cached --name-status; ps -axo pid,ppid,comm | grep -E '(codex|claude|pi|node|git)' | head -60; ls -l AGENT.md plan.md PLAN.md 2>/dev/null",
+      "expected": "requested branch/SHA, only user ignore change, empty index; no conflicting authorized writer",
+      "actual": "feat/gpui; 140bda89ce325c581b70b05430fac6bd67507a6c; only .gitignore modified; index empty. Multiple pi/codex processes; paused and obtained supervisor confirmation this is sole authorized writer."
+    },
+    {
+      "command": "cat AGENT.md; rg -n 'P6|Windows|NSIS|升级|卸载|兼容' plan.md | head -100; git diff -- .gitignore; git ls-files '*windows*' '*nsis*' '*p6a*' '*p6b*' '*tauri.conf*' '*hooks*'; git status --porcelain=v1; date -u '+%Y-%m-%dT%H:%M:%SZ'",
+      "expected": "narrow task anchors, user diff protection",
+      "actual": "AGENT and exact Windows/P6/compatibility PLAN lines identified; preserved +3 user ignore lines; status unchanged; 2026-11-23T06:31:20Z"
+    },
+    {
+      "command": "sed -n '457,470p' plan.md; sed -n '487,522p' plan.md; cat scripts/package-windows.ps1; cat weather-renderer/gui/src-tauri/nsis-hooks.nsh; cat weather-renderer/gui/src-tauri/tauri.conf.json; cat .github/scripts/bundle-windows.ps1; cat docs/migration/evidence/p6a/README.md; cat docs/migration/evidence/p6b/README.md; ls scripts; git tag --list; rg -n 'tauri-bundler|tauri-cli|version = \"2\\\\.' Cargo.lock weather-renderer/gui/package.json weather-renderer/gui/*lock* | head -50",
+      "expected": "read packaging seams and concise evidence indexes only",
+      "actual": "GPUI explicit NSIS fails closed; default Tauri/hooks retained; old source SHA identified by P6b index; no tags listed; no Windows acceptance in indexes"
+    },
+    {
+      "command": "ls scripts/packaging; cat weather-renderer/gui/package.json; ls weather-renderer/gui/node_modules/@tauri-apps 2>/dev/null; git show 3e9ba8cda3f75b67742f592d5698e4f9efabf8dc:weather-renderer/gui/src-tauri/tauri.conf.json; git show 3e9ba8cda3f75b67742f592d5698e4f9efabf8dc:weather-renderer/gui/package.json; rg -n -A8 -B2 '@tauri-apps/cli' weather-renderer/gui/bun.lock; ls \"$HOME/.cargo/registry/src\"; command -v pwsh || true; command -v makensis || true; ls target/release/bundle/nsis target 2>/dev/null | head -35; git log -5 --oneline -- scripts/package-windows.ps1",
+      "expected": "local old-object availability, installed CLI, available tools/known artifacts",
+      "actual": "old config available; CLI/platform 2.12.6 lock; known local npm CLI exists; registry source index directory exists; no pwsh/makensis or known target NSIS path; no HOME-wide scan"
+    },
+    {
+      "command": "ls -d \"$HOME\"/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tauri-bundler-* \"$HOME\"/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tauri-cli-* 2>/dev/null; cat weather-renderer/gui/node_modules/@tauri-apps/cli-darwin-arm64/package.json; ls -l weather-renderer/gui/node_modules/@tauri-apps/cli-darwin-arm64; git show 3e9ba8cda3f75b67742f592d5698e4f9efabf8dc:weather-renderer/gui/bun.lock | grep -F '\"@tauri-apps/cli\": ['; git show 3e9ba8cda3f75b67742f592d5698e4f9efabf8dc:weather-renderer/gui/src-tauri/nsis-hooks.nsh; rg -n 'config|remove|with_bin|with-bin' weather-core/daemon/src/service/windows.rs | head -60; sed -n '1,150p' scripts/packaging/test_package_macos.py",
+      "expected": "locked local generating artifact + old hooks; existing test style",
+      "actual": "no cached tauri-bundler/tauri-cli source; installed native CLI metadata 2.12.6 matches pinned old lock; pinned hooks include unguarded preinstall status; local test conventions read"
+    },
+    {
+      "command": "python3 stdin: read known cli.darwin-arm64.node bytes; find exact anchors InstallDir, UNINSTALL_REGISTRY_KEY, UNINSTALL_KEY, MANUFACTURER, MUI2.nsh, Uninstall registry prefix, product_name, install_dir; print bounded snippets",
+      "expected": "extract only embedded NSIS rules, no binary execution",
+      "actual": "MANUFACTURER placeholder, UNINSTKEY based on PRODUCTNAME, placeholder InstallDir found; absent alternate key spellings. This exploratory stdin snippet is superseded reproducibly by audit_windows_identity.py; no generated identity assumed."
+    },
+    {
+      "command": "python3 stdin: print bounded bytes around !define MANUFACTURER (preceding includes and install/uninstall section)",
+      "expected": "confirm template boundaries and relevant install semantics",
+      "actual": "embedded include list, registry writes, MainBinaryName, hook order, uninstall template found; no native execution"
+    },
+    {
+      "command": "python3 stdin: bounded search in embedded template for SetContext, PROGRAMFILES, SetRegView, MANUPRODUCTKEY, manufacturer, ReadRegStr $INSTDIR, NSIS_HOOK_PREINSTALL, ExecWait, NSIS_HOOK_PREUNINSTALL; sed -n '45,110p' weather-core/daemon/src/service/windows.rs; sed -n '270,310p' weather-core/daemon/src/service/windows.rs; git status --short; git rev-parse HEAD",
+      "expected": "resolve actual generator rules and system service removal safety; recheck write boundary",
+      "actual": "perMachine shell all; 64-bit view/default directory under x64; saved manufacturer key unresolved; uninstall abort handling; service code removes SCM then optional bin not data; only user .gitignore; SHA unchanged"
+    },
+    {
+      "command": "date -u '+%Y-%m-%dT%H:%M:%SZ'; git status --short; git diff --cached --name-status; git rev-parse HEAD; mkdir -p docs/migration/evidence/p6c; shasum -a 256 .gitignore plan.md .github/scripts/bundle-windows.ps1 weather-renderer/gui/src-tauri/nsis-hooks.nsh weather-renderer/gui/src-tauri/tauri.conf.json Cargo.lock scripts/package-windows.ps1 > docs/migration/evidence/p6c/protected-before.sha256; git diff -- .gitignore > docs/migration/evidence/p6c/user-gitignore.patch; git status --short > docs/migration/evidence/p6c/initial-status.txt",
+      "expected": "unchanged source/index and preserve baseline before first write",
+      "actual": "2026-11-23T06:32:45Z; branch SHA unchanged; index empty; only user ignore diff; snapshots written"
+    },
+    {
+      "command": "python3 scripts/packaging/audit_windows_identity.py > docs/migration/evidence/p6c/identity-audit.json; printf 'audit exit=%s\\n' \"$?\"; wc -c docs/migration/evidence/p6c/identity-audit.json; date -u '+%Y-%m-%dT%H:%M:%SZ'",
+      "expected": "normal local evidence extraction; still OPEN",
+      "actual": "exit 0; initial audit 17537 bytes; 2026-11-23T06:33:22Z; no installer generated"
+    },
+    {
+      "command": "python3 stdin: bounded snippets of Function RestorePreviousInstallLocation, Function un.onInit and DeleteRegKey SHCTX ${MANUPRODUCTKEY} from same known native CLI",
+      "expected": "verify saved-directory read and uninstall data-deletion branch",
+      "actual": "saved manufacturer key read proven; optional APPDATA/LOCALAPPDATA removal found and flagged; added two captured fragments to audit"
+    },
+    {
+      "command": "python3 scripts/packaging/audit_windows_identity.py > docs/migration/evidence/p6c/identity-audit.json; PYTHONDONTWRITEBYTECODE=1 python3 scripts/packaging/test_windows_identity.py > docs/migration/evidence/p6c/tests.log 2>&1; result=$?; cat docs/migration/evidence/p6c/tests.log; printf tests_exit=%s \"$result\"; python3 stdin: ast.parse both new script files",
+      "expected": "audit emits OPEN; controlled/source-contract tests pass, Python syntax valid",
+      "actual": "audit emitted; 11 tests PASS (0.310s); both AST parses PASS; these are not installer runtime tests"
+    }
+  ]
+}
