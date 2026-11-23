@@ -1,6 +1,6 @@
 {
   "packages": 530,
-  "original_text_files": 897,
+  "original_text_files": 899,
   "gaps": [
     "block2-0.6.2: no original license/notice text in cached crate",
     "dispatch2-0.3.1: no original license/notice text in cached crate",
@@ -30,8 +30,7 @@
     "protoc-bin-vendored-linux-x86_64-3.0.0: no original license/notice text in cached crate",
     "protoc-bin-vendored-macos-x86_64-3.0.0: no original license/notice text in cached crate",
     "protoc-bin-vendored-win32-3.0.0: no original license/notice text in cached crate",
-    "seahash-4.1.0: no original license/notice text in cached crate",
-    "zune-inflate-0.2.54: no original license/notice text in cached crate"
+    "seahash-4.1.0: no original license/notice text in cached crate"
   ],
   "resources": [
     {
@@ -58,10 +57,10 @@
   "candidate_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
   "repeat_equal": true,
   "path_scan": "PASS: checkout/HOME literals absent from generated payload",
-  "strict_generation": "actual exit 1: 30 remaining cached-source/overlay gaps; strict manifest equals audit manifest",
+  "strict_generation": "actual exit 1: 29 remaining cached-source/overlay gaps; strict manifest equals audit manifest",
   "boundary": "Original-source overlay generator audit only. Existing app/ZIP/DMG and original P6b candidate were not modified or regenerated. Historical package copy validation predates R1 and contains superseded inventory. No signed delivery or new release-integrity acceptance.",
   "generator_tests": 9,
-  "r1_regression": "objc2-foundation 0.2.2 and 0.3.2: no original text; copying.rs implementation files excluded",
+  "r1_regression": "Historical R1: objc2-foundation 0.2.2/0.3.2 lacked original texts; copying.rs modules excluded. The later exact-source overlay supplies 0.2.2 only; 0.3.2 remains OPEN.",
   "prior_copy_validation": {
     "candidate_copy_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
     "zip_notice_entry": true
@@ -69,24 +68,131 @@
   "path_fix_regression": "Production generate(): returning ../ source paths normalize to crate-relative paths; destination parent/file symlinks cannot escape package payload; external sentinels unchanged.",
   "original_source_overlay": {
     "original_missing_packages": 50,
-    "newly_supplied_packages": 20,
-    "remaining_missing_packages": 30,
-    "unique_original_files": 21,
-    "delivered_original_files": 34,
+    "newly_supplied_packages": 21,
+    "remaining_missing_packages": 29,
+    "unique_original_files": 23,
+    "delivered_original_files": 36,
     "index": "scripts/packaging/license-sources/index.json",
-    "identity_validation": "All 20 cached manifest and VCS identities equal bytes inside locally cached .crate archives whose SHA256 matches unchanged Cargo.lock.",
-    "source_boundary": "Official GitHub repositories at exact commits from .cargo_vcs_info.json. Original responses preserved byte-for-byte. No generic SPDX text, nearest tags or cache edits.",
+    "identity_validation": "All 21 supplied cached manifest and VCS identities equal bytes in local .crate archives whose SHA256 matches unchanged Cargo.lock. zune-inflate exact-commit Cargo.toml also equals published Cargo.toml.orig.",
+    "source_boundary": "Official public repository exact-commit GETs: indexed source commits from .cargo_vcs_info.json; zune-inflate official repo additionally bound by published homepage and exact original manifest. Responses preserved byte-for-byte. No generic SPDX text, nearby tags or cache edits.",
     "remaining_reasons": [
       "19 modern objc2-family packages: exact-commit LICENSE.md links to license websites but contains no original license grant text; left unresolved.",
       "7 protoc-bin-vendored packages: wrapper root LICENSE.txt available, but compiler binary upstream attribution not verified in time; not accepted as complete original sources.",
-      "pathfinder_geometry 0.5.1: GitHub exact-commit recursive tree query returned HTTP 422 Unprocessable Entity.",
-      "mac 0.1.1: cached .crate has no .cargo_vcs_info.json; exact upstream commit not established.",
-      "seahash 4.1.0 and zune-inflate 0.2.54: source retrieval deferred at bounded shared-group scope; no claim of network failure."
+      "pathfinder_geometry 0.5.1: exact recorded commit raw LICENSE-MIT/Apache GETs 404; servo and pcwalton GitHub commit API GETs 422. No substitute commit used.",
+      "mac 0.1.1: official tag 0.1.1 at 66afc663b68a65633ea165c742b5a9c6734581c2 matches all 12 published files byte-for-byte, but exact source has no original license grant text. README only states MIT/Apache-2.0.",
+      "seahash 4.1.0: recorded official GitLab exact-commit tree and raw LICENSE GETs return 403 Forbidden; author/mirror commit queries return 404. No nearby-version text accepted."
     ],
     "network_failure": {
       "package": "pathfinder_geometry-0.5.1",
       "url": "https://api.github.com/repos/servo/pathfinder/git/trees/a5e98fac00f433fe2ff4b2135383d82491b8bfc5?recursive=1",
       "result": "HTTP 422 Unprocessable Entity; no replacement commit used"
     }
+  },
+  "four_individual_packages": {
+    "resolved": [
+      "zune-inflate-0.2.54"
+    ],
+    "remaining": [
+      "seahash-4.1.0",
+      "mac-0.1.1",
+      "pathfinder_geometry-0.5.1"
+    ],
+    "previous_gaps": 30,
+    "current_gaps": 29,
+    "current_packages": 530,
+    "current_documents": 899,
+    "mac_exact_tag_binding": {
+      "package": "mac-0.1.1",
+      "url": "https://api.github.com/repos/reem/rust-mac/tarball/66afc663b68a65633ea165c742b5a9c6734581c2",
+      "tag": "0.1.1",
+      "commit": "66afc663b68a65633ea165c742b5a9c6734581c2",
+      "archive_sha256": "d3ccad7c55c5ef4924c511e241c64f4f0d29d2c4eddf6fef5dc3d8212e41de24",
+      "published_files_equal": [
+        ".gitignore",
+        ".travis.yml",
+        "Cargo.toml",
+        "README.md",
+        "src/cfg.rs",
+        "src/format.rs",
+        "src/inspect.rs",
+        "src/lib.rs",
+        "src/matches.rs",
+        "src/mem.rs",
+        "src/syntax_ext.rs",
+        "src/test.rs"
+      ],
+      "remaining": "Exact official release tag matches all published files, but neither archive/tag contains original license grant text. README only says MIT/Apache-2.0; remains OPEN."
+    },
+    "request_results": [
+      {
+        "name": "pathfinder-mit",
+        "url": "https://raw.githubusercontent.com/servo/pathfinder/a5e98fac00f433fe2ff4b2135383d82491b8bfc5/LICENSE-MIT",
+        "error": "HTTPError: HTTP Error 404: Not Found"
+      },
+      {
+        "name": "pathfinder-apache",
+        "url": "https://raw.githubusercontent.com/servo/pathfinder/a5e98fac00f433fe2ff4b2135383d82491b8bfc5/LICENSE-APACHE",
+        "error": "HTTPError: HTTP Error 404: Not Found"
+      },
+      {
+        "name": "pathfinder-commit",
+        "url": "https://api.github.com/repos/servo/pathfinder/commits/a5e98fac00f433fe2ff4b2135383d82491b8bfc5",
+        "error": "HTTPError: HTTP Error 422: Unprocessable Entity"
+      },
+      {
+        "name": "seahash-tree",
+        "url": "https://gitlab.redox-os.org/api/v4/projects/redox-os%2Fseahash/repository/tree?ref=94b632aeac099031c373599313d5b5f0acbbaec0",
+        "error": "HTTPError: HTTP Error 403: Forbidden"
+      },
+      {
+        "name": "seahash-license",
+        "url": "https://gitlab.redox-os.org/redox-os/seahash/-/raw/94b632aeac099031c373599313d5b5f0acbbaec0/LICENSE",
+        "error": "HTTPError: HTTP Error 403: Forbidden"
+      },
+      {
+        "name": "zune-tree",
+        "url": "https://api.github.com/repos/etemesi254/zune-image/git/trees/69502ce83fdfecdd0beefd677e2abb3781b29d98?recursive=1",
+        "final_url": "https://api.github.com/repos/etemesi254/zune-image/git/trees/69502ce83fdfecdd0beefd677e2abb3781b29d98?recursive=1",
+        "bytes": 1056554,
+        "sha256": "7783572f7d71db806a0d19ca7f4821486e50910fff7ed438db01dd1bdc4ba1ba",
+        "content_type": "application/json; charset=utf-8"
+      },
+      {
+        "name": "mac-tags",
+        "url": "https://api.github.com/repos/reem/rust-mac/tags",
+        "final_url": "https://api.github.com/repos/reem/rust-mac/tags",
+        "bytes": 793,
+        "sha256": "896c1aa7f0d96568fa3b37edab37064f6fd5fd6cab3e541108670e5e194369d7",
+        "content_type": "application/json; charset=utf-8"
+      },
+      {
+        "name": "zune-license",
+        "url": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE.md",
+        "final_url": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE.md",
+        "bytes": 384
+      },
+      {
+        "name": "zune-zlib",
+        "url": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE-ZLIB",
+        "final_url": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE-ZLIB",
+        "bytes": 818
+      },
+      {
+        "name": "mac-tree",
+        "url": "https://api.github.com/repos/reem/rust-mac/git/trees/66afc663b68a65633ea165c742b5a9c6734581c2?recursive=1",
+        "final_url": "https://api.github.com/repos/reem/rust-mac/git/trees/66afc663b68a65633ea165c742b5a9c6734581c2?recursive=1",
+        "bytes": 2968
+      },
+      {
+        "name": "seahash-mirror",
+        "url": "https://api.github.com/repos/redox-os/seahash/commits/94b632aeac099031c373599313d5b5f0acbbaec0",
+        "error": "HTTP Error 404: Not Found"
+      },
+      {
+        "name": "seahash-author",
+        "url": "https://api.github.com/repos/ticki/seahash/commits/94b632aeac099031c373599313d5b5f0acbbaec0",
+        "error": "HTTP Error 404: Not Found"
+      }
+    ]
   }
 }

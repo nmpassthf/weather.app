@@ -28,3 +28,9 @@ original texts. It rejects identity/hash changes, missing originals and escaping
 paths; per-file provenance accompanies payload copies. Lock changes deliberately
 invalidate existing entries until explicitly reverified. Remaining-source details
 and current audit counts: docs/migration/evidence/p6-notices/results.json.
+
+Follow-up: zune-inflate 0.2.54 original LICENSE-ZLIB permission text and LICENSE.md
+attribution/terms notice added at exact published VCS commit. Cargo.toml.orig
+matches that commit's zune-inflate/Cargo.toml byte-for-byte; published homepage
+identifies the official repository despite repository metadata being absent.
+Current supplied packages: 21 (23 unique original files, 36 per-package copies).

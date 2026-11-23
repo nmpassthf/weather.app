@@ -10,7 +10,7 @@ Original LICENSE/COPYING/COPYRIGHT/NOTICE files are copied byte-for-byte with ha
 SPDX metadata is never substituted for text. Presence is not a legal completeness
 assessment. Custom/missing declarations and absent texts remain explicit diagnostics.
 
-Actual ARM64 audit: **530 third parties, 897 original text files, 30 missing-text
+Actual ARM64 audit: **530 third parties, 899 original text files, 29 missing-text
 gaps** (results.json identifies exact packages). Strict generation exits 1 with a
 manifest; package scripts retain that diagnostic outside temporary staging. Missing
 texts include gpui-kit, AccessKit and objc families. Do not publish as complete.
@@ -83,3 +83,26 @@ Payload and repository overlay checkout/HOME literal scans pass. No app/ZIP/DMG,
 release build or GUI action. Original signed/audited artifacts remain untouched.
 Exact remaining packages/reasons are in results.json. This is source evidence,
 not a legal sufficiency/completeness assessment; P6 remains OPEN.
+
+## Four-individual-package follow-up (current audit)
+
+Only zune-inflate, seahash, mac and pathfinder_geometry were investigated. Added
+zune-inflate 0.2.54: exact .cargo_vcs_info commit and published homepage identify
+the official source; exact-commit crate manifest equals Cargo.toml.orig bytes.
+Unmodified root LICENSE.md attribution/terms notice plus original LICENSE-ZLIB
+permission text are delivered (not generic replacement Apache/MIT terms).
+The root notice alone is not treated as the recovered permission text.
+
+Current totals supersede earlier audit counts: **530 packages / 899 documents /
+29 gaps**. This follow-up closes 1 of 4 selected gaps; cumulative original 50 gaps
+now have 21 supplied and 29 unresolved. 23 unique official files yield 36 overlay
+package copies. mac official 0.1.1 tag matches all 12 published files but includes
+no original permission text; remains OPEN. seahash official exact-commit GitLab
+GETs return 403; pathfinder exact-commit raw/API GETs return 404/422. Exact URLs,
+responses and mac tag binding are recorded in results.json. No neighboring sources
+or generic SPDX texts were used; modern objc2/protoc groups untouched.
+
+9 generator tests pass; actual locked/offline ARM64 audit and production repeat
+are identical; strict actually exits 1 with equal 29-gap manifest. Path scan passes.
+No generator code change was needed; previous canonical/source identity protections
+remain intact. No retained app/ZIP/DMG changed. P6 remains OPEN, not legal clearance.

@@ -525,6 +525,36 @@
         "path_in_vcs": ""
       },
       "version": "0.15.1"
+    },
+    {
+      "crate_sha256": "73ab332fe2f6680068f3582b16a24f90ad7096d5d39b974d1c0aff0125116f02",
+      "files": [
+        {
+          "file": "texts/etemesi254_zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE.md",
+          "sha256": "e870d7fd7819a9f0453c62798cb52ae95d148a8c91dc2de1d983f997143c72de",
+          "source_basis": "Published Cargo.toml homepage names etemesi254/zune-image/zune-inflate; .cargo_vcs_info.json binds exact root commit and zune-inflate path. LICENSE.md is an attribution/terms notice; LICENSE-ZLIB contains the original permission text.",
+          "upstream_path": "LICENSE.md",
+          "url": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE.md"
+        },
+        {
+          "file": "texts/etemesi254_zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE-ZLIB",
+          "sha256": "7fa429541e55b1509909e058f2d21a37467e4958ec713b357f6e0cf9dc4ee352",
+          "source_basis": "Published Cargo.toml homepage names etemesi254/zune-image/zune-inflate; .cargo_vcs_info.json binds exact root commit and zune-inflate path. LICENSE.md is an attribution/terms notice; LICENSE-ZLIB contains the original permission text.",
+          "upstream_path": "LICENSE-ZLIB",
+          "url": "https://raw.githubusercontent.com/etemesi254/zune-image/69502ce83fdfecdd0beefd677e2abb3781b29d98/LICENSE-ZLIB"
+        }
+      ],
+      "manifest_sha256": "f3da162dd3818fcdf23c9ce34930d66064106873a692d6994abd49b80e60ea66",
+      "name": "zune-inflate",
+      "repository": null,
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "vcs": {
+        "git": {
+          "sha1": "69502ce83fdfecdd0beefd677e2abb3781b29d98"
+        },
+        "path_in_vcs": "zune-inflate"
+      },
+      "version": "0.2.54"
     }
   ],
   "schema": 1
