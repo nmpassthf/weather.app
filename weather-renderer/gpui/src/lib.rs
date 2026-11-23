@@ -75,14 +75,15 @@ impl Preview {
                     .update(cx, |this, cx| {
                         let changed_theme = this.display.theme != display.theme;
                         // A successful save replaces the draft with authoritative config.
-                        if this.display.config != display.config && display.error.is_none() {
-                            if let Some(draft) = this.draft.as_mut() {
-                                *draft = display
-                                    .config
-                                    .as_ref()
-                                    .map(|c| c.stations.clone())
-                                    .unwrap_or_default();
-                            }
+                        if this.display.config != display.config
+                            && display.error.is_none()
+                            && let Some(draft) = this.draft.as_mut()
+                        {
+                            *draft = display
+                                .config
+                                .as_ref()
+                                .map(|c| c.stations.clone())
+                                .unwrap_or_default();
                         }
                         if this.display.config_text != display.config_text {
                             let fenced = format!("```toml\n{}\n```", display.config_text);
@@ -211,6 +212,9 @@ impl Render for Preview {
             )
             .when_some(self.display.error.clone(), |div, error| {
                 div.child(gpui_kit::div().p_3().text_color(rgb(0xb94a4e)).child(error))
+            })
+            .when_some(self.display.preference_error.clone(), |root, error| {
+                root.child(gpui_kit::div().p_3().text_color(rgb(0xb94a4e)).child(error))
             })
             .child(
                 div()

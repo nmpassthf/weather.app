@@ -1,4 +1,5 @@
 //! One runtime owner, service, event subscription; independently cancellable reads.
+use std::collections::HashMap;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -29,6 +30,7 @@ pub(crate) struct DisplayState {
     pub connection: String,
     pub station: Option<String>,
     pub weather: Option<WeatherSnapshot>,
+    pub summaries: HashMap<String, WeatherSnapshot>,
     pub source: &'static str,
     pub error: Option<String>,
     pub ready: bool,
@@ -51,6 +53,7 @@ impl Default for DisplayState {
             connection: "连接中".into(),
             station: None,
             weather: None,
+            summaries: HashMap::new(),
             source: "尚无天气数据",
             error: None,
             ready: false,
@@ -71,6 +74,8 @@ impl Default for DisplayState {
 #[derive(Clone, Debug)]
 pub(crate) enum Command {
     Retry,
+    Reload,
+    ClearSelection,
     Select(String),
     Search(String),
     SaveStations(Vec<StationConfig>),
@@ -167,26 +172,29 @@ fn log(state: &mut DisplayState, message: String) {
 }
 // Do not expose credentials, proxy URLs, raw provider payloads or arbitrary log text.
 fn redacted_config(config: &str) -> String {
-    config
-        .lines()
-        .map(|line| {
-            let key = line
-                .split('=')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_ascii_lowercase();
-            if ["key", "proxy", "endpoint", "url"]
-                .iter()
-                .any(|word| key.contains(word))
-            {
-                format!("{key} = \"[已脱敏]\"")
-            } else {
-                line.to_string()
+    fn scrub(value: &mut toml::Value) {
+        match value {
+            toml::Value::Table(table) => {
+                for (key, value) in table {
+                    if ["key", "proxy", "endpoint", "url"]
+                        .iter()
+                        .any(|word| key.to_ascii_lowercase().contains(word))
+                    {
+                        *value = toml::Value::String("[已脱敏]".into());
+                    } else {
+                        scrub(value);
+                    }
+                }
             }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+            toml::Value::Array(values) => values.iter_mut().for_each(scrub),
+            _ => {}
+        }
+    }
+    let Ok(mut value) = config.parse::<toml::Value>() else {
+        return "配置无法安全解析；未显示原文".into();
+    };
+    scrub(&mut value);
+    toml::to_string_pretty(&value).unwrap_or_else(|_| "配置无法安全显示".into())
 }
 #[derive(Debug)]
 enum Reply {
@@ -201,8 +209,9 @@ enum Reply {
         generation: u64,
         stations: Vec<StationRef>,
     },
+    Summaries(Vec<WeatherSnapshot>),
     Config(Box<AppConfig>),
-    Diagnostics(EngineStatus, String),
+    Diagnostics(Box<EngineStatus>, String),
     Debug(bool),
     Theme(ThemePreference),
     Message(String),
@@ -216,8 +225,8 @@ async fn cancel(job: &mut Option<Job>) {
 }
 fn bootstrap(service: GuiService) -> Job {
     tokio::spawn(async move {
+        let debug = service.gui_config().await?.debug();
         let data = service.bootstrap().await?;
-        let debug = service.debug_for_launch().await?;
         Ok(Reply::Boot(Box::new(data), debug))
     })
 }
@@ -227,11 +236,44 @@ fn weather(service: GuiService, station: String, generation: u64, refresh: bool)
             .select_station_request(station.clone(), generation)
             .await?;
         let snapshot = service.weather(station.clone(), None, refresh).await?;
+        eprintln!(
+            "weather-gpui: weather station={station:?} generation={generation} stale={} observed={}",
+            snapshot.stale,
+            snapshot.real.is_some()
+        );
         Ok(Reply::Weather {
             station,
             generation,
             snapshot: Box::new(snapshot),
         })
+    })
+}
+// One owned task; at most two concurrent sidebar reads. Never selects a station.
+fn station_summaries(
+    service: GuiService,
+    stations: Vec<StationConfig>,
+    selected: Option<String>,
+) -> Job {
+    tokio::spawn(async move {
+        let names: Vec<_> = stations
+            .into_iter()
+            .filter(|s| s.enabled && selected.as_deref() != Some(&s.name))
+            .map(|s| s.name)
+            .collect();
+        let mut snapshots = Vec::new();
+        for pair in names.chunks(2) {
+            if let Some(second) = pair.get(1) {
+                let (a, b) = tokio::join!(
+                    service.weather(pair[0].clone(), None, false),
+                    service.weather(second.clone(), None, false)
+                );
+                snapshots.extend(a.ok());
+                snapshots.extend(b.ok());
+            } else if let Ok(snapshot) = service.weather(pair[0].clone(), None, false).await {
+                snapshots.push(snapshot);
+            }
+        }
+        Ok(Reply::Summaries(snapshots))
     })
 }
 fn current_reply(
@@ -266,6 +308,8 @@ async fn drive(
     }
     let mut read = Some(bootstrap(service.clone()));
     let mut search: Option<Job> = None;
+    let mut summaries: Option<Job> = None;
+    let mut diagnostics: Option<Job> = None;
     let mut mutation: Option<Job> = None;
     let mut generation = 0u64;
     let mut search_generation = 0u64;
@@ -281,26 +325,36 @@ async fn drive(
                 let Some(command) = command else { break; };
                 let svc = service.clone();
                 match command {
-                    Command::Retry | Command::Select(_) => {
+                    Command::Retry | Command::Reload | Command::Select(_) => {
                         if mutation.is_some() { publish(states, |s| s.error = Some("正在保存，请等待完成后重试".into())); continue; }
                         cancel(&mut read).await;
-                        let selected = match command { Command::Select(name) => Some(name), _ => states.borrow().station.clone() };
+                        cancel(&mut summaries).await;
+                        let refresh = matches!(command, Command::Retry);
+                        let selected = match command { Command::Select(name) => Some(name), Command::Reload => None, _ => states.borrow().station.clone() };
                         generation += 1;
-                        publish(states, |s| { s.phase = Phase::Loading; s.error = None; if s.station != selected { s.weather = None; } s.station = selected.clone(); });
-                        read = Some(match selected { Some(name) => weather(svc, name, generation, true), None => bootstrap(svc) });
+                        publish(states, |s| { s.phase = Phase::Loading; s.error = None; if s.station != selected { s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); } s.station = selected.clone(); });
+                        read = Some(match selected { Some(name) => weather(svc, name, generation, refresh), None => bootstrap(svc) });
                     }
                     Command::Search(query) => {
                         cancel(&mut search).await; search_generation += 1;
                         publish(states, |s| { s.query = query.clone(); s.search.clear(); s.searching = !query.trim().is_empty(); });
                         if !query.trim().is_empty() { let generation = search_generation; search = Some(tokio::spawn(async move { tokio::time::sleep(std::time::Duration::from_millis(220)).await; let stations = svc.search_stations(query.clone()).await?; Ok(Reply::Search { query, generation, stations }) })); }
                     }
+                    Command::ClearSelection => {
+                        cancel(&mut read).await; cancel(&mut summaries).await; generation += 1;
+                        if let Err(error) = svc.select_station_request(String::new(), generation).await { publish(states, |s| s.error = Some(error)); }
+                        publish(states, |s| { s.station = None; s.weather = None; s.phase = Phase::Ready; s.source = "所有城市已隐藏，可恢复显示"; });
+                    }
+                    Command::Diagnostics => {
+                        cancel(&mut diagnostics).await;
+                        diagnostics = Some(tokio::spawn(async move { let status = svc.status().await?; let config = svc.config_text(false).await?; Ok(Reply::Diagnostics(Box::new(status), redacted_config(&config))) }));
+                    }
                     command => {
                         if mutation.is_some() { publish(states, |s| s.error = Some("操作未提交：上一操作尚未完成".into())); continue; }
-                        if matches!(command, Command::SaveStations(_) | Command::Restart | Command::Stop) { cancel(&mut read).await; cancel(&mut search).await; generation += 1; }
-                        publish(states, |s| { s.busy = true; s.error = None; });
+                        if matches!(command, Command::SaveStations(_) | Command::Restart | Command::Stop) { cancel(&mut read).await; cancel(&mut search).await; cancel(&mut summaries).await; generation += 1; }
+                        publish(states, |s| { s.busy = true; s.error = None; s.searching = false; });
                         mutation = Some(tokio::spawn(async move { match command {
                             Command::SaveStations(stations) => svc.update_stations(stations).await.map(|c| Reply::Config(Box::new(c))),
-                            Command::Diagnostics => { let status = svc.status().await?; let config = svc.config_text(false).await?; Ok(Reply::Diagnostics(status, redacted_config(&config))) }
                             Command::Debug(value) => { svc.set_debug(value).await?; Ok(Reply::Debug(value)) }
                             Command::Theme(theme) => { tokio::task::spawn_blocking(move || { let mut store = resolve_ui_preferences_path().and_then(UiPreferencesStore::open).map_err(|e| format!("{e:#}"))?; store.set_theme(theme).map_err(|e| format!("{e:#}"))?; Ok(Reply::Theme(theme)) }).await.map_err(|e| e.to_string())? }
                             Command::Restart => svc.restart_engine().await.map(Reply::Message),
@@ -314,12 +368,15 @@ async fn drive(
                 read.take();
                 match result {
                     Ok(Ok(Reply::Boot(data, debug))) => {
+                        eprintln!("weather-gpui: bootstrap ready; configured_stations={}", data.config.stations.len());
                         let selected = states.borrow().station.clone().filter(|name| data.config.stations.iter().any(|s| s.enabled && s.name == *name)).or_else(|| data.config.stations.iter().find(|s| s.enabled).map(|s| s.name.clone()));
-                        publish(states, |s| { s.phase = Phase::Ready; s.station = selected.clone(); s.config = Some(data.config); s.status = Some(data.status.clone()); s.ready = data.status.ready; s.debug = debug; s.weather = data.cached_weather.into_iter().find(|w| matching_station(selected.as_deref(), w)); s.source = "GUI 当日缓存 · 正在查询引擎"; s.error = None; });
+                        publish(states, |s| { s.phase = Phase::Ready; s.station = selected.clone(); s.config = Some(data.config); s.status = Some(data.status.clone()); s.ready = data.status.ready; s.debug = debug; s.summaries = data.cached_weather.into_iter().filter_map(|w| w.station.as_ref().map(|station| (station.name.clone(), w.clone()))).collect(); s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); s.source = if selected.is_some() { "GUI 当日缓存 · 正在查询引擎" } else { "没有启用站点；搜索城市以添加第一个城市" }; s.error = None; });
+                        cancel(&mut summaries).await;
+                        summaries = Some(station_summaries(service.clone(), states.borrow().config.as_ref().map(|c| c.stations.clone()).unwrap_or_default(), selected.clone()));
                         if let Some(name) = selected { generation += 1; read = Some(weather(service.clone(), name, generation, false)); }
                     }
-                    Ok(Ok(Reply::Weather { station, generation: reply_generation, snapshot })) => { publish(states, |s| { if current_reply(s.station.as_deref(), generation, &station, reply_generation) { s.phase = Phase::Ready; s.source = if snapshot.stale { "引擎查询 · 过期缓存" } else { "引擎查询" }; s.weather = Some(*snapshot); s.error = None; } }); }
-                    result => publish(states, |s| { s.phase = if s.weather.is_some() { Phase::Ready } else { Phase::Failed }; s.error = Some(reply_error(result)); }),
+                    Ok(Ok(Reply::Weather { station, generation: reply_generation, snapshot })) => { publish(states, |s| { if current_reply(s.station.as_deref(), generation, &station, reply_generation) { s.phase = Phase::Ready; s.source = if snapshot.stale { "引擎查询 · 过期缓存" } else { "引擎查询" }; s.summaries.insert(station, *snapshot.clone()); s.weather = Some(*snapshot); s.error = None; } }); }
+                    result => publish(states, |s| fail_weather(s, reply_error(result))),
                 }
             }
             result = async { search.as_mut().expect("guarded").await }, if search.is_some() => {
@@ -330,11 +387,23 @@ async fn drive(
                 publish(states, |s| reload = apply_mutation(s, result));
                 if reload { read = Some(bootstrap(service.clone())); }
             }
+            result = async { diagnostics.as_mut().expect("guarded").await }, if diagnostics.is_some() => {
+                diagnostics.take(); publish(states, |s| match result {
+                    Ok(Ok(Reply::Diagnostics(status, text))) => { s.ready = status.ready; s.status = Some(*status); s.config_text = text; }
+                    result => s.error = Some(reply_error(result)),
+                });
+            }
+            result = async { summaries.as_mut().expect("guarded").await }, if summaries.is_some() => {
+                summaries.take(); if let Ok(Ok(Reply::Summaries(snapshots))) = result { publish(states, |s| { for snapshot in snapshots { if let Some(station) = &snapshot.station { s.summaries.insert(station.name.clone(), snapshot); } } }); }
+            }
             event = events.recv() => match event {
                 Ok(ServiceEvent::Connection(connection)) => publish(states, |s| s.connection = connection.into()),
                 Ok(ServiceEvent::Resynchronized(config)) => { publish(states, |s| s.config = Some(*config)); if read.is_none() && mutation.is_none() { read = Some(bootstrap(service.clone())); } }
                 Ok(ServiceEvent::Engine(event)) => publish(states, |s| match *event {
-                    GuiEngineEvent::Weather { snapshot } => if matching_station(s.station.as_deref(), &snapshot) { s.weather = Some(*snapshot); s.source = "引擎实时事件"; },
+                    GuiEngineEvent::Weather { snapshot } => {
+                        if let Some(station) = &snapshot.station { s.summaries.insert(station.name.clone(), *snapshot.clone()); }
+                        if matching_station(s.station.as_deref(), &snapshot) { s.weather = Some(*snapshot); s.source = "引擎实时事件"; }
+                    },
                     GuiEngineEvent::Status { status } => { s.ready = status.ready; s.status = Some(status); },
                     GuiEngineEvent::Fetch { event, .. } => log(s, format!("数据获取：{}", if event.ok { "成功" } else { "失败" })),
                     GuiEngineEvent::Refresh { event, .. } => log(s, format!("天气刷新：{}", if event.completed { "完成" } else if event.started { "开始" } else { "等待" })),
@@ -352,6 +421,8 @@ async fn drive(
     eprintln!("weather-gpui: Closing; waiting for core shutdown_owned");
     cancel(&mut read).await;
     cancel(&mut search).await;
+    cancel(&mut summaries).await;
+    cancel(&mut diagnostics).await;
     // Never abort a remote-successful mutation before core has reconciled it.
     if let Some(mutation) = mutation {
         let _ = mutation.await;
@@ -371,6 +442,19 @@ fn reply_error(result: Result<Result<Reply, String>, tokio::task::JoinError>) ->
         Err(error) => error.to_string(),
         Ok(Ok(_)) => "响应类型不匹配".into(),
     }
+}
+fn fail_weather(state: &mut DisplayState, error: String) {
+    state.phase = if state.weather.is_some() {
+        Phase::Ready
+    } else {
+        Phase::Failed
+    };
+    state.source = if state.weather.is_some() {
+        "天气更新失败 · 保留已有天气"
+    } else {
+        "暂无天气 · 请重试"
+    };
+    state.error = Some(error);
 }
 fn apply_search(
     state: &mut DisplayState,
@@ -401,7 +485,7 @@ fn apply_mutation(
         }
         Ok(Ok(Reply::Diagnostics(status, config))) => {
             state.ready = status.ready;
-            state.status = Some(status);
+            state.status = Some(*status);
             state.config_text = config;
             false
         }
@@ -416,6 +500,8 @@ fn apply_mutation(
         }
         Ok(Ok(Reply::Message(message))) => {
             log(state, message);
+            state.phase = Phase::Ready;
+            state.source = "引擎操作已接受；可点击重试重新读取";
             state.ready = false;
             false
         }
@@ -554,6 +640,25 @@ mod tests {
 mod operation_tests {
     use super::*;
     #[test]
+    fn weather_failure_retains_real_cache_or_explicit_empty_error() {
+        let mut empty = DisplayState::default();
+        fail_weather(&mut empty, "连接失败".into());
+        assert_eq!(empty.phase, Phase::Failed);
+        assert!(empty.weather.is_none());
+        let snapshot = WeatherSnapshot {
+            stale: true,
+            ..Default::default()
+        };
+        let mut cached = DisplayState {
+            weather: Some(snapshot.clone()),
+            ..Default::default()
+        };
+        fail_weather(&mut cached, "刷新失败".into());
+        assert_eq!(cached.phase, Phase::Ready);
+        assert_eq!(cached.weather, Some(snapshot));
+        assert_eq!(cached.error.as_deref(), Some("刷新失败"));
+    }
+    #[test]
     fn station_and_generation_both_gate_results() {
         assert!(current_reply(Some("北京"), 8, "北京", 8));
         assert!(!current_reply(Some("北京"), 8, "北京", 7));
@@ -638,6 +743,9 @@ mod operation_tests {
         let text = redacted_config(
             "hmac_key = \"secret\"\nhttps_proxy = \"http://user:password@proxy\"\nbase_url = \"https://example/token\"\nconfig_version = 2",
         );
+        let multiline = redacted_config("[ipc]\nhmac_key = \"\"\"\nprivate-token\n\"\"\"\n");
+        assert!(!multiline.contains("private-token"));
+        assert_eq!(redacted_config("invalid"), "配置无法安全解析；未显示原文");
         assert!(!text.contains("secret"));
         assert!(!text.contains("password"));
         assert!(!text.contains("example"));

@@ -1,7 +1,3 @@
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on package cache
-    Blocking waiting for file lock on build directory
    Compiling weather-gpui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui)
    Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.18s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.76s

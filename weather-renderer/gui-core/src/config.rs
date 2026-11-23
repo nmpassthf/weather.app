@@ -36,6 +36,13 @@ pub struct GuiConfigPayload {
     config_path: String,
 }
 
+impl GuiConfigPayload {
+    /// Native renderers read the validated persisted setting, not a launch fallback.
+    pub fn debug(&self) -> bool {
+        self.debug
+    }
+}
+
 pub struct GuiConfigStore {
     path: PathBuf,
     document: Option<GuiConfigDocument>,

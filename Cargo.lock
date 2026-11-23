@@ -10216,6 +10216,7 @@ dependencies = [
  "anyhow",
  "gpui-kit",
  "tokio",
+ "toml 0.8.23",
  "weather-gui-core",
  "weather-schema",
 ]

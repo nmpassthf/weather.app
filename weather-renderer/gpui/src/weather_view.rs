@@ -260,3 +260,57 @@ mod tests {
         assert_eq!(number(Some(f64::NAN), "°C"), "暂无");
     }
 }
+
+#[cfg(test)]
+mod dto_tests {
+    use super::cards;
+    use weather_schema::{
+        ClimateMonth, ClimateSummary, ForecastDay, ForecastReport, ObservedWeather, WeatherAlert,
+        WeatherSnapshot,
+    };
+    #[test]
+    fn alert_origin_day_night_and_climate_units_survive_projection() {
+        let snapshot = WeatherSnapshot {
+            real: Some(ObservedWeather {
+                alerts: vec![WeatherAlert {
+                    alert: Some("大风".into()),
+                    signal_level: Some("黄色".into()),
+                    inherited: true,
+                    issue_content: Some("注意安全".into()),
+                    prevention: Some("减少外出".into()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }),
+            predict: Some(ForecastReport {
+                days: vec![ForecastDay {
+                    date: "2026-11-23".into(),
+                    day_info: Some("晴".into()),
+                    night_info: Some("多云".into()),
+                    day_temperature: Some("12".into()),
+                    night_temperature: Some("-2".into()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }),
+            climate: Some(ClimateSummary {
+                period: Some("1991—2020".into()),
+                month: vec![ClimateMonth {
+                    month: Some(11),
+                    average_max_temperature: Some(13.5),
+                    average_min_temperature: None,
+                    precipitation: Some(22.),
+                }],
+            }),
+            ..Default::default()
+        };
+        let result = cards(Some(&snapshot));
+        assert!(result[1].title.contains("大风 · 黄色"));
+        assert!(result[1].lines[0].contains("父级站点"));
+        assert_eq!(result[1].lines[2], "防御建议：减少外出");
+        assert!(result[2].lines[1].contains("白天 晴 12 °C · 夜间 多云 -2 °C"));
+        assert!(
+            result[4].lines[1].contains("11月 · 平均最高 13.5 °C · 平均最低 暂无 · 降水 22.0 mm")
+        );
+    }
+}

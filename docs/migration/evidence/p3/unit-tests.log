@@ -1,21 +1,27 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
    Compiling weather-gpui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.61s
-     Running unittests src/lib.rs (target/debug/deps/weather_gpui-33fbe20cacf96e6a)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.15s
+     Running unittests src/lib.rs (target/debug/deps/weather_gpui-1f4fa1d8eb55ddf5)
 
-running 13 tests
+running 15 tests
 test runtime_bridge::operation_tests::station_and_generation_both_gate_results ... ok
-test runtime_bridge::operation_tests::stale_search_cannot_replace_new_input_or_new_generation ... ok
+test runtime_bridge::operation_tests::weather_failure_retains_real_cache_or_explicit_empty_error ... ok
 test runtime_bridge::operation_tests::failed_mutation_preserves_authoritative_configuration_and_theme ... ok
+test runtime_bridge::operation_tests::stale_search_cannot_replace_new_input_or_new_generation ... ok
 test runtime_bridge::operation_tests::successful_station_commit_keeps_full_core_config ... ok
 test runtime_bridge::tests::events_only_update_the_selected_station ... ok
-test runtime_bridge::operation_tests::diagnostics_redact_secrets_and_activity_is_bounded ... ok
-test weather_view::tests::missing_dto_has_six_explicit_empty_pollutants_not_zero ... ok
-test native_quit::tests::native_termination_defers_then_replies_once_and_active_close_quits ... ok
-test weather_view::tests::real_dto_keeps_zero_and_never_derives_pollutants_from_aqi ... ok
 test runtime_bridge::tests::closing_is_idempotent_and_not_completion ... ok
+test weather_view::dto_tests::alert_origin_day_night_and_climate_units_survive_projection ... ok
+test weather_view::tests::real_dto_keeps_zero_and_never_derives_pollutants_from_aqi ... ok
+test native_quit::tests::native_termination_defers_then_replies_once_and_active_close_quits ... ok
+test weather_view::tests::missing_dto_has_six_explicit_empty_pollutants_not_zero ... ok
 test runtime_bridge::tests::actual_cleanup_success_publishes_closed_and_lost_watch_does_not ... ok
 test runtime_bridge::operation_tests::cancelling_read_joins_task_and_full_queue_reports_failure ... ok
+test runtime_bridge::operation_tests::diagnostics_redact_secrets_and_activity_is_bounded ... ok
 test runtime_bridge::tests::gui_wait_timeout_does_not_publish_closed_until_actual_cleanup ... ok
 
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 

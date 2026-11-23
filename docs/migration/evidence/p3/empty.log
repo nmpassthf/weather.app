@@ -1,0 +1,15 @@
+2026-11-23T11:54:20.733+08:00 INFO  weather_daemon::run — starting weather engine mode=foreground config=/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p3-ivgj3pis/empty/weather.toml log_level=info
+2026-11-23T11:54:20.779+08:00 INFO  weather_engine::server — weather engine ready mode=foreground rpc_endpoint=tcp://127.0.0.1:57960 pub_endpoint=tcp://127.0.0.1:57961
+2026-11-23T11:54:20.811+08:00 INFO  weather_engine::server — client connected channel=rpc peer=9b2fc3b03c466308 endpoint=tcp://127.0.0.1:58554
+2026-11-23T11:54:20.826+08:00 INFO  weather_engine::server — client connected channel=rpc peer=c658c991c9a3a753 endpoint=tcp://127.0.0.1:58555
+2026-11-23T11:54:20.826+08:00 INFO  weather_engine::server — client connected channel=events peer=c3fd1c288c1e44d3 endpoint=tcp://127.0.0.1:58556
+weather-gpui: bootstrap ready; configured_stations=0
+weather-gpui: native window opened; real GuiService bootstrap requested
+2026-11-23 11:54:21.794 weather-app[50805:7704938] error messaging the mach port for IMKCFRunLoopWakeUpReliable
+weather-gpui: Closing; waiting for core shutdown_owned
+2026-11-23T11:54:24.089+08:00 INFO  weather_engine::server — weather engine socket tasks stopped exit=Shutdown
+2026-11-23T11:54:24.090+08:00 INFO  weather_daemon::run — weather engine stopped
+weather-gpui: Closed; actual core cleanup completed
+weather-gpui: active cleanup complete; quit
+
+NATIVE_EXIT=0

@@ -14,10 +14,10 @@ impl Preview {
     }
     fn confirm_engine(&mut self, stop: bool, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
-        window.open_dialog(cx, move |dialog, _, _| {
-            dialog.title(if stop { "停止引擎？" } else { "重启引擎？" })
+        window.open_alert_dialog(cx, move |dialog, _, _| {
+            dialog.confirm().title(if stop { "停止引擎？" } else { "重启引擎？" })
                 .child(if stop { "这会显式停止引擎，也会影响共享此引擎的其他客户端。普通关闭窗口不会停止外部引擎。" } else { "天气服务将暂时不可用，稍后可重试重新读取。" })
-                .button_props(DialogButtonProps::default().ok_text("确认").cancel_text("取消"))
+                .button_props(DialogButtonProps::default().show_cancel(true).ok_text("确认").cancel_text("取消"))
                 .on_ok({ let weak = weak.clone(); move |_, _, cx| weak.update(cx, |this, cx| { this.send(if stop { Command::Stop } else { Command::Restart }, cx); true }).unwrap_or(true) })
         });
     }

@@ -1,0 +1,9 @@
+["kCGWindowName": Weather · GPUI, "kCGWindowBounds": {
+    Height = 793;
+    Width = 1180;
+    X = 166;
+    Y = 128;
+}, "kCGWindowNumber": 5910, "kCGWindowSharingState": 1, "kCGWindowStoreType": 1, "kCGWindowMemoryUsage": 2368, "kCGWindowIsOnscreen": 1, "kCGWindowLayer": 0, "kCGWindowAlpha": 1, "kCGWindowOwnerPID": 51538, "kCGWindowOwnerName": weather-app]
+capture exit 0
+
+exit=0

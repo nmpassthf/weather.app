@@ -27,12 +27,29 @@ impl Preview {
                     .map(|(index, station)| {
                         let name = station.name.clone();
                         let hide = name.clone();
+                        let summary = self
+                            .display
+                            .summaries
+                            .get(&name)
+                            .and_then(|w| w.real.as_ref())
+                            .map(|r| {
+                                format!(
+                                    "{} · {}",
+                                    r.temperature
+                                        .filter(|n| n.is_finite())
+                                        .map(|n| format!("{n:.1} °C"))
+                                        .unwrap_or_else(|| "暂无温度".into()),
+                                    weather_view::text(r.info.as_deref())
+                                )
+                            })
+                            .unwrap_or_else(|| "暂无天气摘要".into());
                         div()
                             .flex()
                             .flex_col()
                             .gap_1()
                             .child(
                                 Button::new(("station", index))
+                                    .disabled(self.display.busy)
                                     .label(format!(
                                         "{}{}",
                                         if self.display.station.as_deref() == Some(&name) {
@@ -46,13 +63,34 @@ impl Preview {
                                         this.send(Command::Select(name.clone()), cx)
                                     })),
                             )
-                            .child(Button::new(("hide", index)).label("本次隐藏").on_click(
-                                cx.listener(move |this, _, _, cx| {
-                                    this.hidden.insert(hide.clone());
-                                    cx.notify();
-                                    cx.refresh_windows();
-                                }),
-                            ))
+                            .child(summary)
+                            .child(
+                                Button::new(("hide", index))
+                                    .label("本次隐藏")
+                                    .disabled(self.display.busy)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.hidden.insert(hide.clone());
+                                        if this.display.station.as_deref() == Some(&hide) {
+                                            let next = this
+                                                .display
+                                                .config
+                                                .as_ref()
+                                                .and_then(|c| {
+                                                    c.stations.iter().find(|s| {
+                                                        s.enabled && !this.hidden.contains(&s.name)
+                                                    })
+                                                })
+                                                .map(|s| s.name.clone());
+                                            this.send(
+                                                next.map(Command::Select)
+                                                    .unwrap_or(Command::ClearSelection),
+                                                cx,
+                                            );
+                                        }
+                                        cx.notify();
+                                        cx.refresh_windows();
+                                    })),
+                            )
                     }),
             )
             .child(
@@ -60,16 +98,42 @@ impl Preview {
                     .label("显示隐藏城市")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.hidden.clear();
+                        if this.display.station.is_none() {
+                            this.send(Command::Reload, cx);
+                        }
                         cx.notify();
                         cx.refresh_windows();
                     })),
             )
     }
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.send(
+            Command::Search(self.search_input.read(cx).value().to_string()),
+            cx,
+        );
         let weak = cx.entity().downgrade();
+        let previous = self.display.station.clone();
         window.open_dialog(cx, move |dialog, _, cx| {
             let content = weak.update(cx, |this, cx| this.search_content(cx)).ok();
-            dialog.title("搜索城市").w(px(620.)).children(content)
+            dialog
+                .title("搜索城市")
+                .w(px(620.))
+                .children(content)
+                .on_close({
+                    let weak = weak.clone();
+                    let previous = previous.clone();
+                    move |_, _, cx| {
+                        let _ = weak.update(cx, |this, cx| {
+                            this.preview_station = None;
+                            this.send(Command::Search(String::new()), cx);
+                            if let Some(name) = &previous {
+                                this.send(Command::Select(name.clone()), cx);
+                            } else {
+                                this.send(Command::Reload, cx);
+                            }
+                        });
+                    }
+                })
         });
         self.search_input
             .update(cx, |input, cx| input.focus(window, cx));
@@ -138,7 +202,14 @@ impl Preview {
                                     .disabled(
                                         exists
                                             || self.display.busy
-                                            || self.preview_station.as_deref() != Some(&name),
+                                            || self.preview_station.as_deref() != Some(&name)
+                                            || self.display.phase != Phase::Ready
+                                            || self
+                                                .display
+                                                .weather
+                                                .as_ref()
+                                                .and_then(|w| w.station.as_ref())
+                                                .is_none_or(|s| s.name != name),
                                     )
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.send(Command::SaveStations(stations.clone()), cx)
@@ -163,17 +234,19 @@ impl Preview {
         );
         let weak = cx.entity().downgrade();
         let save = weak.clone();
-        window.open_dialog(cx, move |dialog, _, cx| {
+        window.open_alert_dialog(cx, move |dialog, _, cx| {
             let content = weak.update(cx, |this, cx| this.stations_content(cx)).ok();
             let busy = weak
                 .upgrade()
                 .is_some_and(|view| view.read(cx).display.busy);
             dialog
+                .confirm()
                 .title("管理站点")
-                .w(px(640.))
+                .width(px(640.))
                 .children(content)
                 .button_props(
                     DialogButtonProps::default()
+                        .show_cancel(true)
                         .ok_text("保存站点")
                         .cancel_text("关闭"),
                 )
