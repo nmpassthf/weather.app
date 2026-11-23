@@ -4,12 +4,13 @@
 --output target/notices` selects weather-app normal/build edges with the candidate's
 `daemon,tui,gui-gpui` features, no defaults, locked/offline Cargo tree. Metadata only
 maps those selected exact names/versions to cached source, upstream and SPDX fields.
-No dev edges, optional Tauri closure, downloads, dependency or lock changes.
+No dev edges or optional Tauri closure. The generator performs no downloads; no
+dependency or lock changes. Verified original-source overlay details follow.
 Original LICENSE/COPYING/COPYRIGHT/NOTICE files are copied byte-for-byte with hashes;
 SPDX metadata is never substituted for text. Presence is not a legal completeness
 assessment. Custom/missing declarations and absent texts remain explicit diagnostics.
 
-Actual ARM64 audit: **530 third parties, 863 original text files, 50 missing-text
+Actual ARM64 audit: **530 third parties, 897 original text files, 30 missing-text
 gaps** (results.json identifies exact packages). Strict generation exits 1 with a
 manifest; package scripts retain that diagnostic outside temporary staging. Missing
 texts include gpui-kit, AccessKit and objc families. Do not publish as complete.
@@ -28,7 +29,7 @@ Linux AppImage additionally refuses copying native libraries without their origi
 license sources. Windows NSIS stays OPEN. Other target source caches may be missing;
 No cross-platform compatibility or full license coverage is claimed.
 
-Validation: 7 generator tests, 5 controlled macOS layout/signing-order tests, shell
+Validation: 9 generator tests, 5 controlled macOS layout/signing-order tests, shell
 syntax; two real offline generations byte-identical, strict missing-source failure,
 no Tauri/Wry closure, generated payload checkout/HOME literal scan. Injected notices
 into a **copy** of the existing P6b app and real ZIP; binary hash unchanged (results).
@@ -55,3 +56,30 @@ paths, unchanged external sentinels, both destination symlink forms, source esca
 and conventional/explicit document collection. Two fresh offline inventories match;
 counts remain 530/863/50. Strict generation correctly exits 1 (not a successful
 complete delivery) with the same manifest. No app/ZIP/DMG was regenerated.
+
+## Verified original-source overlay (current audit)
+
+The earlier 50-gap/863-document results above describe R1/path-fix history, not
+current delivery. The current inventory supplies **20 of the original 50 packages**,
+adding 34 delivered documents from 21 unique official original files; **30 remain
+OPEN**. See `scripts/packaging/license-sources/index.json`: exact package/version,
+registry identity, locked .crate SHA256, cached manifest SHA256, .cargo_vcs_info
+commit/path, official immutable URL and original text SHA256. Before retrieval all
+20 cached manifest/VCS identities were checked against their lock-checksummed local
+.crate archives. Cached archives contained no genuine license documents (Rust
+copying modules excluded). No Cargo cache/lock/dependency changes.
+
+Generator fallback applies only when cached crate texts are absent. It checks the
+index's lock identity, package/version/source/repository, manifest and VCS identity,
+canonical source/destination boundaries and original hash before copying upstream
+texts under the package payload. No runtime network fallback. Identity/hash/missing
+source failures stop generation. Conventional/explicit license_file and prior path
+regressions remain intact. Source provenance is delivered in the manifest.
+
+9 generator tests and 5 existing controlled macOS tests pass; final actual locked
+ARM64 output and metadata-reused repeat compare byte-identical. Strict actually
+exits 1 with 30 gaps and an equal manifest, not a successful complete distribution.
+Payload and repository overlay checkout/HOME literal scans pass. No app/ZIP/DMG,
+release build or GUI action. Original signed/audited artifacts remain untouched.
+Exact remaining packages/reasons are in results.json. This is source evidence,
+not a legal sufficiency/completeness assessment; P6 remains OPEN.

@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURES = 'daemon,tui,gui-gpui'
+SOURCE_INDEX = ROOT / 'scripts/packaging/license-sources/index.json'
 # Conventional notice basenames also occur in implementation modules (copying.rs).
 CODE_SUFFIXES = frozenset('''
 .rs .py .pyi .js .jsx .ts .tsx .c .h .cc .hh .cpp .hpp .cxx .hxx .inc
@@ -49,7 +50,45 @@ def license_files(directory, declared=None):
     return sorted(normalized)
 
 
-def generate(packages, output, target, features):
+def overlay_documents(package, source, index_path):
+    index_path = Path(index_path)
+    index = json.loads(index_path.read_text())
+    matches = [p for p in index['packages'] if
+               (p['name'], p['version']) == (package['name'], package['version'])]
+    if not matches:
+        return []
+    if len(matches) != 1:
+        raise ValueError('duplicate license overlay package identity')
+    entry = matches[0]
+    vcs = source / '.cargo_vcs_info.json'
+    if (index['cargo_lock_sha256'] != hashlib.sha256((ROOT / 'Cargo.lock').read_bytes()).hexdigest()
+            or entry['source'] != package['source']
+            or entry['repository'] != package.get('repository')
+            or entry['manifest_sha256'] != hashlib.sha256((source / 'Cargo.toml').read_bytes()).hexdigest()
+            or not vcs.is_file() or entry['vcs'] != json.loads(vcs.read_text())):
+        raise ValueError('license overlay source identity mismatch')
+    documents = []
+    for item in entry['files']:
+        file = (index_path.parent / item['file']).resolve()
+        if not file.is_relative_to(index_path.parent.resolve()):
+            raise ValueError('license overlay source escapes index directory')
+        relative = Path(item['upstream_path'])
+        if relative.is_absolute() or '..' in relative.parts or relative.suffix.lower() in CODE_SUFFIXES:
+            raise ValueError('invalid license overlay document path')
+        if not re.match(r'^(licen[cs]e|copying|copyright|notice)([._-]|$)', relative.name, re.I):
+            raise ValueError('invalid license overlay document name')
+        if not file.is_file():
+            raise ValueError('license overlay original text missing: ' + item['file'])
+        data = file.read_bytes()
+        if hashlib.sha256(data).hexdigest() != item['sha256']:
+            raise ValueError('license overlay original text hash mismatch')
+        documents.append((file, 'upstream/' + relative.as_posix(), dict(item,
+            repository=entry['repository'], vcs=entry['vcs'], crate_sha256=entry['crate_sha256'],
+            manifest_sha256=entry['manifest_sha256'])))
+    return documents
+
+
+def generate(packages, output, target, features, overlay_index=SOURCE_INDEX):
     output.mkdir(parents=True, exist_ok=False)
     gaps = []
     entries = []
@@ -61,8 +100,11 @@ def generate(packages, output, target, features):
             continue
         key = p['name'] + '-' + p['version']
         texts = []
-        for file in license_files(source, p.get('license_file')):
-            relative = file.relative_to(source).as_posix()
+        documents = [(file, file.relative_to(source).as_posix(), None)
+                     for file in license_files(source, p.get('license_file'))]
+        if not documents and overlay_index is not None:
+            documents = overlay_documents(p, source, overlay_index)
+        for file, relative, provenance in documents:
             package_payload = output.resolve() / 'texts' / key
             destination = package_payload / relative
             if not destination.resolve().is_relative_to(package_payload):
@@ -77,7 +119,8 @@ def generate(packages, output, target, features):
                     raise ValueError(f'private path in {key}/{relative}')
             destination.write_bytes(data)
             texts.append({'path': destination.relative_to(output.resolve()).as_posix(),
-                          'source_path': relative, 'sha256': hashlib.sha256(data).hexdigest()})
+                          'source_path': relative, 'sha256': hashlib.sha256(data).hexdigest(),
+                          **({'provenance': provenance} if provenance else {})})
         issues = []
         if not texts:
             issues.append('no original license/notice text in cached crate')

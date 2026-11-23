@@ -1,23 +1,11 @@
 {
   "packages": 530,
-  "original_text_files": 863,
+  "original_text_files": 897,
   "gaps": [
-    "accesskit-0.24.1: no original license/notice text in cached crate",
-    "accesskit_consumer-0.38.0: no original license/notice text in cached crate",
-    "accesskit_macos-0.26.3: no original license/notice text in cached crate",
     "block2-0.6.2: no original license/notice text in cached crate",
     "dispatch2-0.3.1: no original license/notice text in cached crate",
-    "gpui-kit-0.10.0: no original license/notice text in cached crate",
-    "lyon-1.0.19: no original license/notice text in cached crate",
-    "lyon_algorithms-1.0.22: no original license/notice text in cached crate",
-    "lyon_geom-1.0.20: no original license/notice text in cached crate",
-    "lyon_path-1.0.19: no original license/notice text in cached crate",
-    "lyon_tessellation-1.0.23: no original license/notice text in cached crate",
     "mac-0.1.1: no original license/notice text in cached crate",
-    "objc-sys-0.3.5: no original license/notice text in cached crate",
-    "objc2-0.5.3: no original license/notice text in cached crate",
     "objc2-0.6.5: no original license/notice text in cached crate",
-    "objc2-app-kit-0.2.2: no original license/notice text in cached crate",
     "objc2-app-kit-0.3.2: no original license/notice text in cached crate",
     "objc2-cloud-kit-0.3.2: no original license/notice text in cached crate",
     "objc2-core-data-0.3.2: no original license/notice text in cached crate",
@@ -28,7 +16,6 @@
     "objc2-core-text-0.3.2: no original license/notice text in cached crate",
     "objc2-core-video-0.3.2: no original license/notice text in cached crate",
     "objc2-encode-4.1.0: no original license/notice text in cached crate",
-    "objc2-foundation-0.2.2: no original license/notice text in cached crate",
     "objc2-foundation-0.3.2: no original license/notice text in cached crate",
     "objc2-metal-0.3.2: no original license/notice text in cached crate",
     "objc2-quartz-core-0.3.2: no original license/notice text in cached crate",
@@ -36,9 +23,6 @@
     "objc2-uniform-type-identifiers-0.3.2: no original license/notice text in cached crate",
     "objc2-user-notifications-0.3.2: no original license/notice text in cached crate",
     "pathfinder_geometry-0.5.1: no original license/notice text in cached crate",
-    "pathfinder_simd-0.5.6: no original license/notice text in cached crate",
-    "profiling-1.0.18: no original license/notice text in cached crate",
-    "profiling-procmacros-1.0.18: no original license/notice text in cached crate",
     "protoc-bin-vendored-3.0.0: no original license/notice text in cached crate",
     "protoc-bin-vendored-linux-aarch_64-3.0.0: no original license/notice text in cached crate",
     "protoc-bin-vendored-linux-ppcle_64-3.0.0: no original license/notice text in cached crate",
@@ -46,11 +30,7 @@
     "protoc-bin-vendored-linux-x86_64-3.0.0: no original license/notice text in cached crate",
     "protoc-bin-vendored-macos-x86_64-3.0.0: no original license/notice text in cached crate",
     "protoc-bin-vendored-win32-3.0.0: no original license/notice text in cached crate",
-    "rust-i18n-macro-4.2.4: no original license/notice text in cached crate",
-    "rust-i18n-support-4.2.4: no original license/notice text in cached crate",
     "seahash-4.1.0: no original license/notice text in cached crate",
-    "svg_fmt-0.4.5: no original license/notice text in cached crate",
-    "taffy-0.15.1: no original license/notice text in cached crate",
     "zune-inflate-0.2.54: no original license/notice text in cached crate"
   ],
   "resources": [
@@ -78,13 +58,35 @@
   "candidate_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
   "repeat_equal": true,
   "path_scan": "PASS: checkout/HOME literals absent from generated payload",
-  "strict_generation": "expected exit 1 with 50 cached-source gaps; strict manifest equals audit manifest",
-  "boundary": "Path-fix generator audit only. App/ZIP audit copies were not regenerated; prior copy validation predates R1 and contains superseded inventory. Original P6b candidate not modified. No signed delivery or new release-integrity acceptance.",
-  "generator_tests": 7,
+  "strict_generation": "actual exit 1: 30 remaining cached-source/overlay gaps; strict manifest equals audit manifest",
+  "boundary": "Original-source overlay generator audit only. Existing app/ZIP/DMG and original P6b candidate were not modified or regenerated. Historical package copy validation predates R1 and contains superseded inventory. No signed delivery or new release-integrity acceptance.",
+  "generator_tests": 9,
   "r1_regression": "objc2-foundation 0.2.2 and 0.3.2: no original text; copying.rs implementation files excluded",
   "prior_copy_validation": {
     "candidate_copy_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
     "zip_notice_entry": true
   },
-  "path_fix_regression": "Production generate(): returning ../ source paths normalize to crate-relative paths; destination parent/file symlinks cannot escape package payload; external sentinels unchanged."
+  "path_fix_regression": "Production generate(): returning ../ source paths normalize to crate-relative paths; destination parent/file symlinks cannot escape package payload; external sentinels unchanged.",
+  "original_source_overlay": {
+    "original_missing_packages": 50,
+    "newly_supplied_packages": 20,
+    "remaining_missing_packages": 30,
+    "unique_original_files": 21,
+    "delivered_original_files": 34,
+    "index": "scripts/packaging/license-sources/index.json",
+    "identity_validation": "All 20 cached manifest and VCS identities equal bytes inside locally cached .crate archives whose SHA256 matches unchanged Cargo.lock.",
+    "source_boundary": "Official GitHub repositories at exact commits from .cargo_vcs_info.json. Original responses preserved byte-for-byte. No generic SPDX text, nearest tags or cache edits.",
+    "remaining_reasons": [
+      "19 modern objc2-family packages: exact-commit LICENSE.md links to license websites but contains no original license grant text; left unresolved.",
+      "7 protoc-bin-vendored packages: wrapper root LICENSE.txt available, but compiler binary upstream attribution not verified in time; not accepted as complete original sources.",
+      "pathfinder_geometry 0.5.1: GitHub exact-commit recursive tree query returned HTTP 422 Unprocessable Entity.",
+      "mac 0.1.1: cached .crate has no .cargo_vcs_info.json; exact upstream commit not established.",
+      "seahash 4.1.0 and zune-inflate 0.2.54: source retrieval deferred at bounded shared-group scope; no claim of network failure."
+    ],
+    "network_failure": {
+      "package": "pathfinder_geometry-0.5.1",
+      "url": "https://api.github.com/repos/servo/pathfinder/git/trees/a5e98fac00f433fe2ff4b2135383d82491b8bfc5?recursive=1",
+      "result": "HTTP 422 Unprocessable Entity; no replacement commit used"
+    }
+  }
 }

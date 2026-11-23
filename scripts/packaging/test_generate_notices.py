@@ -1,5 +1,6 @@
 """Offline notice delivery tests; fixture licenses are not release notices."""
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -144,6 +145,79 @@ class NoticesTests(unittest.TestCase):
                         notices.generate([package], output, 'aarch64-apple-darwin', 'gui-gpui')
                 self.assertEqual(sentinel.read_bytes(), b'keep')
                 self.assertEqual(list(outside.iterdir()), [sentinel])
+
+    def overlay_fixture(self, root):
+        source = root / 'crate'
+        source.mkdir()
+        (source / 'Cargo.toml').write_text('[package]\nname="fixture"\nversion="1"\n')
+        vcs = {'git': {'sha1': 'a' * 40}, 'path_in_vcs': 'crate'}
+        (source / '.cargo_vcs_info.json').write_text(json.dumps(vcs))
+        package = dict(name='fixture', version='1', source='registry+example',
+                       repository='https://github.com/example/upstream', license='MIT',
+                       manifest_path=str(source / 'Cargo.toml'))
+        overlay = root / 'overlay'
+        overlay.mkdir()
+        original = overlay / 'LICENSE-MIT'
+        original.write_bytes(b'Original fixture permission text\n')
+        entry = dict(name='fixture', version='1', source=package['source'],
+                     repository=package['repository'], vcs=vcs, crate_sha256='b' * 64,
+                     manifest_sha256=hashlib.sha256((source / 'Cargo.toml').read_bytes()).hexdigest(),
+                     files=[dict(file='LICENSE-MIT', upstream_path='LICENSE-MIT',
+                         url='https://raw.githubusercontent.com/example/upstream/' + 'a' * 40 + '/LICENSE-MIT',
+                         sha256=hashlib.sha256(original.read_bytes()).hexdigest())])
+        index = overlay / 'index.json'
+        index.write_text(json.dumps(dict(packages=[entry], cargo_lock_sha256=
+            hashlib.sha256((notices.ROOT / 'Cargo.lock').read_bytes()).hexdigest())))
+        return package, index, original
+
+    def test_overlay_exact_match_original_bytes_and_determinism(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package, index, original = self.overlay_fixture(root)
+            for name in ('a', 'b'):
+                result = notices.generate([package], root / name, 'aarch64-apple-darwin', 'gui-gpui', index)
+                self.assertEqual(result['gaps'], [])
+                text = result['packages'][0]['texts'][0]
+                self.assertEqual((root / name / text['path']).read_bytes(), original.read_bytes())
+                self.assertEqual(text['provenance']['sha256'], hashlib.sha256(original.read_bytes()).hexdigest())
+            self.assertEqual((root / 'a/manifest.json').read_bytes(), (root / 'b/manifest.json').read_bytes())
+            unmatched = {**package, 'version': '2'}
+            result = notices.generate([unmatched], root / 'unmatched', 'aarch64-apple-darwin', 'gui-gpui', index)
+            self.assertEqual(len(result['gaps']), 1)
+            self.assertEqual(result['packages'][0]['texts'], [])
+
+    def test_overlay_rejects_identity_hash_and_missing_original(self):
+        for failure in ('identity', 'manifest', 'vcs', 'lock', 'hash', 'missing', 'source_escape', 'code'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                package, index, original = self.overlay_fixture(root)
+                data = json.loads(index.read_text())
+                expected = {'identity': 'source identity mismatch', 'manifest': 'source identity mismatch',
+                            'vcs': 'source identity mismatch', 'lock': 'source identity mismatch',
+                            'hash': 'text hash mismatch',
+                            'missing': 'text missing', 'source_escape': 'escapes index',
+                            'code': 'invalid license overlay document path'}[failure]
+                if failure == 'identity':
+                    package['source'] = 'registry+other'
+                elif failure == 'manifest':
+                    (Path(package['manifest_path'])).write_text('changed manifest')
+                elif failure == 'vcs':
+                    data['packages'][0]['vcs']['git']['sha1'] = 'c' * 40
+                elif failure == 'lock':
+                    data['cargo_lock_sha256'] = 'd' * 64
+                elif failure == 'hash':
+                    original.write_bytes(b'changed')
+                elif failure == 'missing':
+                    original.unlink()
+                elif failure == 'source_escape':
+                    outside = root / 'LICENSE'
+                    outside.write_bytes(original.read_bytes())
+                    data['packages'][0]['files'][0]['file'] = '../LICENSE'
+                else:
+                    data['packages'][0]['files'][0]['upstream_path'] = 'copying.rs'
+                index.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, expected):
+                    notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui', index)
 
     def test_private_paths_rejected(self):
         with tempfile.TemporaryDirectory() as temp:

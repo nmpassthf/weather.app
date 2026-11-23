@@ -1,0 +1,30 @@
+# Exact original-source overlay
+
+This checked-in overlay fills only verified missing crate notice sources. It is
+not a generic license catalog and gives no legal completeness conclusion.
+
+`index.json` binds each entry to package/version, registry identity, unchanged
+Cargo.lock hash, lock-checksummed local .crate hash, Cargo.toml SHA256 and original
+.cargo_vcs_info.json commit/path. The archive's Cargo.toml/VCS bytes were checked
+against the cached extraction before retrieval. Official public GitHub tree APIs
+at those exact commits located repository-root license documents. Each indexed
+raw.githubusercontent.com URL is immutable by commit; its original response bytes
+are checked in without substitution/normalization, with SHA256 in the index.
+To independently refetch, GET only those indexed URLs and compare SHA256 before
+using them; generation itself is entirely offline and never updates this overlay.
+No credentials or project content were transmitted.
+
+Covered groups: AccessKit (3 packages; root Apache/MIT and Chromium attribution),
+GPUI Kit (1; root Apache), Lyon (5; root Apache/MIT), older objc2/objc-sys/framework
+versions (4; exact-commit root MIT text), pathfinder_simd (1; root Apache/MIT),
+profiling (2; root Apache/MIT), rust-i18n (2; root license), svg_fmt and taffy (1 each).
+The separate GPUI documentation license was not attributed to the runtime crate.
+Modern objc2 LICENSE.md contains links/discussion, not original license grant
+texts; those 19 package gaps stay OPEN. No nearby-version substitution occurred.
+Vendored compiler source attribution is not resolved merely by its wrapper license.
+
+Generator uses this overlay only when its exact selected package has no cached
+original texts. It rejects identity/hash changes, missing originals and escaping
+paths; per-file provenance accompanies payload copies. Lock changes deliberately
+invalidate existing entries until explicitly reverified. Remaining-source details
+and current audit counts: docs/migration/evidence/p6-notices/results.json.
