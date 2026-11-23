@@ -30,6 +30,12 @@ else
   cp "$(binary_path "$target")" "$binary"
 fi
 chmod 755 "$binary"
+python3 - "$binary" "$repository_root" <<'PYPATH'
+from pathlib import Path
+import sys
+if sys.argv[2].encode() in Path(sys.argv[1]).read_bytes():
+    raise SystemExit('checkout absolute path remains in binary; refusing candidate')
+PYPATH
 archs="$(lipo -archs "$binary")"
 case "$target:$archs" in aarch64-apple-darwin:arm64|x86_64-apple-darwin:x86_64|universal-apple-darwin:'x86_64 arm64'|universal-apple-darwin:'arm64 x86_64') ;; *) echo "unexpected architectures: $archs" >&2; exit 1;; esac
 otool -L "$binary" > "$output/dependencies.txt"
@@ -45,7 +51,9 @@ import plistlib, sys
 with open(sys.argv[1], 'wb') as f:
     plistlib.dump(dict(CFBundleName='Weather', CFBundleDisplayName='Weather',
         CFBundleIdentifier='dev.weather.desktop', CFBundleExecutable='weather.app',
-        CFBundlePackageType='APPL', CFBundleShortVersionString=sys.argv[2],
+        CFBundlePackageType='APPL', CFBundleInfoDictionaryVersion='6.0',
+        LSApplicationCategoryType='public.app-category.weather',
+        CFBundleShortVersionString=sys.argv[2],
         CFBundleVersion=sys.argv[2], CFBundleIconFile='icon.icns',
         LSMinimumSystemVersion=sys.argv[3], NSHighResolutionCapable=True,
         NSPrincipalClass='NSApplication'), f)

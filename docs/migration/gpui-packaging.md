@@ -12,7 +12,7 @@ make bundle-gpui GPUI_PACKAGE_ARGS='--target aarch64-apple-darwin --output /tmp/
 All builds use existing dependencies with `--locked --offline`. Version is Cargo
 metadata's `weather-app` version. macOS preserves Weather/dev.weather.desktop/
 weather.app, bundles icon, candidate notice and license, audits system-only dylibs,
-records Mach-O commands, locally ad-hoc signs the completed app, then creates ZIP
+records Mach-O commands, remaps build paths and rejects checkout-path leaks, locally ad-hoc signs the completed app, then creates ZIP
 and DMG with checksums. No Developer ID, notarization, certificate installation or
 publication. Minimum declaration defaults to macOS 15; older-system runtime is OPEN.
 Universal builds two real Rust targets, lipo merges, then signs. No Cargo pseudo-target.
@@ -24,6 +24,8 @@ Linux entry: `scripts/package-linux.sh --target x86_64-unknown-linux-gnu`. Requi
 existing dpkg tools plus pinned local `APPIMAGETOOL` and `APPIMAGETOOL_SHA256`; no
 network/download bootstrap. Builds actual AppDir/AppImage and DEB with desktop/icon,
 GLIBC <=2.35 check, GLIBCXX inventory and resolved DEB library dependencies. AppImage
+bundles resolved non-system libraries with relative rpaths, excluding libc and
+hardware-specific Vulkan/OpenGL/DRM drivers. AppImage
 system dependencies remain explicit in dependencies.txt; clean-host execution,
 X11/Wayland/FUSE and Vulkan driver compatibility remain OPEN, not portable-certified.
 

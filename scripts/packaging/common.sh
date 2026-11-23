@@ -40,7 +40,22 @@ build_gpui() {
   if [[ "$build_target" != "$(rustc -vV | awk '/^host:/ {print $2}')" ]]; then
     build_args+=(--target "$build_target")
   fi
-  cargo build "${build_args[@]}"
+  # Generated Rust diagnostics must not disclose checkout/home paths in a bundle.
+  # Cargo's encoded flags preserve path arguments containing whitespace.
+  local encoded_flags
+  encoded_flags="$(python3 - "$repository_root" <<'PYFLAGS'
+import os, sys
+flags = (os.environ['CARGO_ENCODED_RUSTFLAGS'].split('\x1f')
+         if 'CARGO_ENCODED_RUSTFLAGS' in os.environ
+         else os.environ.get('RUSTFLAGS', '').split())
+flags = [flag for flag in flags if flag]
+flags.append('--remap-path-prefix=' + sys.argv[1] + '=/weather')
+if os.environ.get('HOME'):
+    flags.append('--remap-path-prefix=' + os.environ['HOME'] + '=/build-home')
+print('\x1f'.join(flags))
+PYFLAGS
+)"
+  CARGO_ENCODED_RUSTFLAGS="$encoded_flags" cargo build "${build_args[@]}"
 }
 write_notices() {
   cp "$repository_root/LICENSE" "$1/LICENSE"

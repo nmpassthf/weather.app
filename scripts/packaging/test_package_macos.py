@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Packaging-control/layout unit tests with fake host tools, not artifact/GUI acceptance."""
+import json
+import os
+from pathlib import Path
+import plistlib
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+FAKE_TOOL = r'''#!/usr/bin/env python3
+import json, os, pathlib, sys
+name = pathlib.Path(sys.argv[0]).name
+args = sys.argv[1:]
+with open(os.environ['TEST_CALLS'], 'a') as f:
+    f.write(json.dumps([name, *args]) + '\n')
+if name == 'cargo':
+    if args[0] == 'metadata':
+        print(json.dumps({'packages':[{'name':'weather-app','version':'0.1.4'}], 'target_directory':os.environ['TEST_TARGET']}))
+    elif args[0] == 'build':
+        assert '--locked' in args and '--offline' in args
+        assert '--remap-path-prefix=' in os.environ['CARGO_ENCODED_RUSTFLAGS']
+        assert args[args.index('--features')+1] == 'daemon,tui,gui-gpui'
+        assert 'universal-apple-darwin' not in args
+elif name == 'rustc':
+    print('host: aarch64-apple-darwin')
+elif name == 'lipo':
+    if '-archs' in args:
+        print('x86_64 arm64' if os.environ.get('TEST_UNIVERSAL') else 'arm64')
+    else:
+        assert '-create' in args
+        pathlib.Path(args[args.index('-output')+1]).write_bytes(b'mock merged binary')
+elif name == 'otool':
+    if '-L' in args:
+        print(args[-1] + ':')
+        print('\t' + os.environ.get('TEST_DYLIB', '/usr/lib/libSystem.B.dylib') + ' (compatibility version 1.0.0, current version 1.0.0)')
+    else:
+        print('mock load commands')
+elif name == 'ditto':
+    if '-c' in args:
+        pathlib.Path(args[-1]).write_bytes(b'mock zip')
+    else:
+        import shutil
+        shutil.copytree(args[-2], args[-1])
+elif name == 'hdiutil':
+    pathlib.Path(args[-1]).write_bytes(b'mock dmg')
+'''
+
+
+class PackageMacosTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.tools = self.base / 'bin'
+        self.tools.mkdir()
+        for name in ('cargo', 'rustc', 'lipo', 'otool', 'codesign', 'ditto', 'hdiutil'):
+            tool = self.tools / name
+            tool.write_text(FAKE_TOOL)
+            tool.chmod(0o755)
+        self.target = self.base / 'target'
+        for profile in ('release', 'debug'):
+            binary = self.target / profile / 'weather-app'
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b'mock native binary')
+        binary = self.target / 'x86_64-apple-darwin' / 'release' / 'weather-app'
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b'mock intel binary')
+        self.out = self.base / 'candidate'
+        self.calls = self.base / 'calls.jsonl'
+        self.env = {**os.environ, 'PATH': str(self.tools) + os.pathsep + os.environ['PATH'],
+                    'TEST_TARGET': str(self.target), 'TEST_CALLS': str(self.calls)}
+
+    def run_package(self, *args):
+        return subprocess.run([str(ROOT / 'scripts/package-macos.sh'), '--output', str(self.out), *args],
+                              cwd=self.base, env=self.env, capture_output=True, text=True)
+
+    def test_layout_identity_archives_and_signing_order(self):
+        result = self.run_package('--target', 'aarch64-apple-darwin', '--profile', 'dev')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        app = self.out / 'Weather.app' / 'Contents'
+        info = plistlib.loads((app / 'Info.plist').read_bytes())
+        self.assertEqual(info['CFBundleIdentifier'], 'dev.weather.desktop')
+        self.assertEqual(info['CFBundleExecutable'], 'weather.app')
+        self.assertEqual(info['CFBundleShortVersionString'], '0.1.4')
+        self.assertEqual(info['LSMinimumSystemVersion'], '15.0')
+        self.assertEqual([p.name for p in (app / 'MacOS').iterdir()], ['weather.app'])
+        self.assertTrue((app / 'Resources' / 'icon.icns').is_file())
+        self.assertIn('notarized', (app / 'Resources' / 'CANDIDATE.txt').read_text())
+        self.assertTrue((self.out / 'Weather.app.zip').is_file())
+        self.assertTrue((self.out / 'Weather_0.1.4_aarch64-apple-darwin.dmg').is_file())
+        calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
+        sign = next(i for i, c in enumerate(calls) if c[:2] == ['codesign', '--force'])
+        archive = next(i for i, c in enumerate(calls) if c[:2] == ['ditto', '-c'])
+        self.assertLess(sign, archive)
+
+    def test_external_dylib_is_rejected_before_archive(self):
+        self.env['TEST_DYLIB'] = '/opt/homebrew/lib/libzmq.dylib'
+        result = self.run_package('--target', 'aarch64-apple-darwin')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('non-system dylib', result.stderr)
+        self.assertFalse((self.out / 'Weather.app').exists())
+        self.assertEqual(list(self.out.glob('.stage.*')), [])
+
+    def test_universal_uses_real_targets_and_merges_before_signing(self):
+        self.env['TEST_UNIVERSAL'] = '1'
+        result = self.run_package('--target', 'universal-apple-darwin')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
+        builds = [c for c in calls if c[:2] == ['cargo', 'build']]
+        self.assertEqual(len(builds), 2)
+        self.assertIn('x86_64-apple-darwin', builds[0])
+        self.assertNotIn('--target', builds[1])
+        merge = next(i for i, c in enumerate(calls) if c[:2] == ['lipo', '-create'])
+        sign = next(i for i, c in enumerate(calls) if c[:2] == ['codesign', '--force'])
+        self.assertLess(merge, sign)
+
+    def test_existing_app_not_overwritten(self):
+        app = self.out / 'Weather.app'
+        app.mkdir(parents=True)
+        sentinel = app / 'sentinel'
+        sentinel.write_text('keep')
+        result = self.run_package('--target', 'aarch64-apple-darwin')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(sentinel.read_text(), 'keep')
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

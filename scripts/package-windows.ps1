@@ -33,7 +33,8 @@ try {
     $flagName = 'CARGO_TARGET_' + $Target.Replace('-', '_').ToUpper() + '_RUSTFLAGS'
     $oldFlags = [Environment]::GetEnvironmentVariable($flagName)
     try {
-        [Environment]::SetEnvironmentVariable($flagName, "$oldFlags -C target-feature=+crt-static")
+        $remapRoot = $root.Replace('\', '/')
+        [Environment]::SetEnvironmentVariable($flagName, "$oldFlags -C target-feature=+crt-static --remap-path-prefix=$remapRoot=/weather")
         Invoke-Checked { cargo build --locked --offline -p weather-app --no-default-features --features daemon,tui,gui-gpui --target $Target --profile $Profile }
     } finally { [Environment]::SetEnvironmentVariable($flagName, $oldFlags) }
     $profileDir = if ($Profile -eq 'dev') { 'debug' } else { $Profile }
@@ -41,6 +42,8 @@ try {
     if (Test-Path $Output) { throw "choose a fresh output directory: $Output" }
     New-Item -ItemType Directory $Output | Out-Null
     $Output = (Resolve-Path $Output).Path
+    $archiveArch = if ($Target.StartsWith('aarch64')) { 'arm64' } else { 'x86_64' }
+    $archive = Join-Path $Output "weather-windows-$archiveArch.tar.gz"
     $payload = Join-Path $Output 'payload'
     New-Item -ItemType Directory $payload | Out-Null
     Copy-Item $binary "$payload/weather.app.exe"
@@ -51,8 +54,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'dumpbin dependency inspection failed' }
     $dependencies | Set-Content "$Output/dependencies.txt"
     if ($dependencies -match '(?i)(VCRUNTIME|MSVCP|ucrtbased)\S*\.dll') { throw 'external VC runtime dependency found' }
-    Invoke-Checked { tar -C $payload -czf "$Output/weather-windows-x86_64.tar.gz" weather.app.exe LICENSE CANDIDATE.txt }
-    $entries = & tar -tzf "$Output/weather-windows-x86_64.tar.gz"
+    Invoke-Checked { tar -C $payload -czf $archive weather.app.exe LICENSE CANDIDATE.txt }
+    $entries = & tar -tzf $archive
     if ($LASTEXITCODE -ne 0 -or 'weather.app.exe' -notin $entries) { throw 'portable archive layout invalid' }
     Remove-Item -Recurse $payload
     Get-ChildItem $Output -File | Sort-Object Name | ForEach-Object {
