@@ -4,6 +4,8 @@ mod chart_view;
 mod image_model;
 mod image_view;
 #[cfg(target_os = "macos")]
+mod native_motion;
+#[cfg(target_os = "macos")]
 mod native_quit;
 mod runtime_bridge;
 mod settings_view;
@@ -59,6 +61,7 @@ struct Preview {
     image_pan: Point<Pixels>,
     image_drag: Option<Point<Pixels>>,
     image_focus: FocusHandle,
+    image_controls: [FocusHandle; 5],
     image_trigger: Option<FocusHandle>,
     bridge: Bridge,
     search_input: Entity<InputState>,
@@ -68,6 +71,8 @@ struct Preview {
     preview_station: Option<String>,
     _subscriptions: Vec<Subscription>,
     _updates: Task<()>,
+    #[cfg(target_os = "macos")]
+    _motion: Task<()>,
 }
 impl Preview {
     fn new(runtime: Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -164,6 +169,24 @@ impl Preview {
                 }
             }
         });
+        #[cfg(target_os = "macos")]
+        let motion = cx.spawn(async move |weak, cx| {
+            loop {
+                if cx
+                    .update(|app| {
+                        weak.update(app, |_, cx| {
+                            cx.set_reduce_motion(native_motion::reduced());
+                        })
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(1))
+                    .await;
+            }
+        });
         Theme::sync_system_appearance(Some(window), cx);
         Self {
             display: DisplayState::default(),
@@ -175,6 +198,7 @@ impl Preview {
             image_pan: point(px(0.), px(0.)),
             image_drag: None,
             image_focus: cx.focus_handle(),
+            image_controls: std::array::from_fn(|_| cx.focus_handle()),
             image_trigger: None,
             bridge,
             search_input,
@@ -189,6 +213,8 @@ impl Preview {
                 page_subscription,
             ],
             _updates: task,
+            #[cfg(target_os = "macos")]
+            _motion: motion,
         }
     }
     fn apply_theme(&self, cx: &mut App) {
@@ -373,6 +399,8 @@ pub fn run(runtime: Handle) -> anyhow::Result<()> {
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             gpui_kit::init(cx);
+            #[cfg(target_os = "macos")]
+            cx.set_reduce_motion(native_motion::reduced());
             gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Light, None, cx);
             #[cfg(target_os = "macos")]
             native_quit::install().expect("install native quit gate before starting service");

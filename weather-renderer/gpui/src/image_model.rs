@@ -19,6 +19,7 @@ pub(crate) struct Picture {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ImageState {
     pub id: Option<String>,
+    pub generation: u64,
     pub picture: Option<Picture>,
     pub error: Option<String>,
     pub loading: bool,
@@ -91,6 +92,8 @@ fn collect_frames<'a>(
     Ok(output)
 }
 pub(crate) fn decode(resource: ResourceBytes) -> Result<Picture, String> {
+    #[cfg(test)]
+    tests::wait_for_decode_gate();
     if resource.bytes.len() > MAX_ENCODED || resource.bytes.is_empty() {
         return Err("图片编码大小超过预算或为空".into());
     }
@@ -256,8 +259,44 @@ pub(crate) fn decode(resource: ResourceBytes) -> Result<Picture, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    pub(crate) struct DecodeGate {
+        pub started: tokio::sync::Notify,
+        released: std::sync::Mutex<bool>,
+        ready: std::sync::Condvar,
+    }
+    static DECODE_GATE: std::sync::Mutex<Option<Arc<DecodeGate>>> = std::sync::Mutex::new(None);
+    pub(crate) fn arm_decode() -> Arc<DecodeGate> {
+        let gate = Arc::new(DecodeGate {
+            started: tokio::sync::Notify::new(),
+            released: std::sync::Mutex::new(false),
+            ready: std::sync::Condvar::new(),
+        });
+        *DECODE_GATE.lock().unwrap() = Some(gate.clone());
+        gate
+    }
+    impl DecodeGate {
+        pub fn release(&self) {
+            *self.released.lock().unwrap() = true;
+            self.ready.notify_one();
+        }
+    }
+    pub(super) fn wait_for_decode_gate() {
+        let gate = DECODE_GATE.lock().unwrap().take();
+        if let Some(gate) = gate {
+            gate.started.notify_one();
+            let (_guard, timeout) = gate
+                .ready
+                .wait_timeout_while(
+                    gate.released.lock().unwrap(),
+                    std::time::Duration::from_secs(5),
+                    |released| !*released,
+                )
+                .unwrap();
+            assert!(!timeout.timed_out(), "production decoder gate not released");
+        }
+    }
     pub(crate) fn png() -> Vec<u8> {
         let mut bytes = Cursor::new(Vec::new());
         image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
@@ -321,6 +360,59 @@ mod tests {
             std::time::Duration::from(picture.image.delay(1)).as_millis(),
             80
         );
+    }
+    // Offline synthetic RIFF: locked image encoder supplies VP8L; ANIM/ANMF
+    // containers are constructed here (two opaque 2x2 canvases, no third-party art).
+    pub(crate) fn animated_webp() -> Vec<u8> {
+        fn chunk(tag: &[u8; 4], data: &[u8]) -> Vec<u8> {
+            let mut out = tag.to_vec();
+            out.extend((data.len() as u32).to_le_bytes());
+            out.extend(data);
+            if !data.len().is_multiple_of(2) {
+                out.push(0);
+            }
+            out
+        }
+        let mut body = b"WEBP".to_vec();
+        body.extend(chunk(b"VP8X", &[2, 0, 0, 0, 1, 0, 0, 1, 0, 0]));
+        body.extend(chunk(b"ANIM", &[0; 6]));
+        for (color, delay) in [([255, 0, 0, 255], 20u8), ([0, 255, 0, 255], 80)] {
+            let mut encoded = Cursor::new(Vec::new());
+            image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(2, 2, image::Rgba(color)))
+                .write_to(&mut encoded, ImageFormat::WebP)
+                .unwrap();
+            let mut frame = vec![0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, delay, 0, 0, 2];
+            frame.extend(&encoded.into_inner()[12..]);
+            body.extend(chunk(b"ANMF", &frame));
+        }
+        let mut out = b"RIFF".to_vec();
+        out.extend((body.len() as u32).to_le_bytes());
+        out.extend(body);
+        out
+    }
+    #[test]
+    fn animated_webp_and_apng_decode_every_pixel_and_delay() {
+        for (bytes, mime) in [
+            (animated_webp(), "image/webp"),
+            (
+                include_bytes!("../tests/fixtures/two-frame.apng").to_vec(),
+                "image/png",
+            ),
+        ] {
+            let picture = decode(resource(bytes, mime)).unwrap();
+            assert_eq!(picture.image.frame_count(), 2);
+            assert_eq!(picture.bytes, 32);
+            for (i, (pixel, delay)) in [([0, 0, 255, 255], 20), ([0, 255, 0, 255], 80)]
+                .into_iter()
+                .enumerate()
+            {
+                assert_eq!(picture.image.as_bytes(i).unwrap(), pixel.repeat(4));
+                assert_eq!(
+                    std::time::Duration::from(picture.image.delay(i)).as_millis(),
+                    delay
+                );
+            }
+        }
     }
     #[test]
     fn bad_header_truncation_mime_and_budget_reject() {

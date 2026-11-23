@@ -394,7 +394,7 @@ async fn drive(
                         if image.is_some() && states.borrow().image.id.as_ref() == Some(&id) { continue; }
                         cancel_image(&mut image).await; image_generation += 1;
                         let cached = image_cache.get(&id);
-                        publish(states, |s| s.image = ImageState { id: Some(id.clone()), loading: cached.is_none(), picture: cached.clone(), error: None });
+                        publish(states, |s| s.image = ImageState { id: Some(id.clone()), generation: image_generation, loading: cached.is_none(), picture: cached.clone(), error: None });
                         if cached.is_none() {
                             let station = states.borrow().station.clone(); let generation = image_generation;
                             let (cancel, mut cancelled) = watch::channel(false);
@@ -535,6 +535,7 @@ async fn drive(
     }
     publish(states, |s| {
         s.phase = Phase::Closing;
+        s.image = ImageState::default();
         s.connection = "正在清理本窗口拥有的会话…".into();
     });
     eprintln!("weather-gpui: Closing; waiting for core shutdown_owned");

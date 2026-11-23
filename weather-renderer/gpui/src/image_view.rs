@@ -102,8 +102,20 @@ impl Preview {
             .flex_col()
             .gap_3()
             .track_focus(&self.image_focus)
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 match event.keystroke.key.as_str() {
+                    "tab" => {
+                        let count = if this.display.image.error.is_some() {
+                            5
+                        } else {
+                            4
+                        };
+                        let current = this.image_controls[..count]
+                            .iter()
+                            .position(|f| f.is_focused(window));
+                        let next = focus_step(current, count, event.keystroke.modifiers.shift);
+                        window.focus(&this.image_controls[next], cx);
+                    }
                     "escape" => this.close_image(window, cx),
                     "+" | "=" => this.image_scale = (this.image_scale + 0.25).min(5.),
                     "-" => this.image_scale = (this.image_scale - 0.25).max(0.5),
@@ -121,24 +133,34 @@ impl Preview {
                     .flex()
                     .gap_3()
                     .child(
-                        Button::new("image-close").label("关闭 · Esc").on_click(
-                            cx.listener(|this, _, window, cx| this.close_image(window, cx)),
-                        ),
+                        Button::new("image-close")
+                            .track_focus(&self.image_controls[0])
+                            .label("关闭 · Esc")
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.close_image(window, cx)),
+                            ),
                     )
-                    .child(Button::new("image-minus").label("−").on_click(cx.listener(
-                        |this, _, _, cx| {
-                            this.image_scale = (this.image_scale - 0.25).max(0.5);
-                            cx.notify();
-                        },
-                    )))
-                    .child(Button::new("image-plus").label("+").on_click(cx.listener(
-                        |this, _, _, cx| {
-                            this.image_scale = (this.image_scale + 0.25).min(5.);
-                            cx.notify();
-                        },
-                    )))
+                    .child(
+                        Button::new("image-minus")
+                            .track_focus(&self.image_controls[1])
+                            .label("−")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.image_scale = (this.image_scale - 0.25).max(0.5);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("image-plus")
+                            .track_focus(&self.image_controls[2])
+                            .label("+")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.image_scale = (this.image_scale + 0.25).min(5.);
+                                cx.notify();
+                            })),
+                    )
                     .child(
                         Button::new("image-reset")
+                            .track_focus(&self.image_controls[3])
                             .label("复位")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.image_scale = 1.;
@@ -156,16 +178,16 @@ impl Preview {
             )
             .when(state.loading, |root| root.child("正在下载并解码…"))
             .when_some(state.error, |root, error| {
-                root.child(error)
-                    .child(
-                        Button::new("image-retry")
-                            .label("重试")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Some(id) = this.display.image.id.clone() {
-                                    this.send(Command::Image(id), cx);
-                                }
-                            })),
-                    )
+                root.child(error).child(
+                    Button::new("image-retry")
+                        .track_focus(&self.image_controls[4])
+                        .label("重试")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if let Some(id) = this.display.image.id.clone() {
+                                this.send(Command::Image(id), cx);
+                            }
+                        })),
+                )
             })
             .child(
                 div()
@@ -186,6 +208,26 @@ impl Preview {
                         .absolute()
                         .size_full(),
                     )
+                    .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
+                        let delta = f32::from(event.delta.pixel_delta(px(30.)).y);
+                        if delta == 0. || !delta.is_finite() {
+                            return;
+                        }
+                        let bounds = this.image_bounds.get();
+                        let anchor = event.position - bounds.origin;
+                        let scale = (this.image_scale + delta.signum() * 0.25).clamp(0.5, 5.);
+                        let ratio = scale / this.image_scale;
+                        let pan = zoom_pan(
+                            (f32::from(this.image_pan.x), f32::from(this.image_pan.y)),
+                            (f32::from(anchor.x), f32::from(anchor.y)),
+                            (f32::from(bounds.size.width), f32::from(bounds.size.height)),
+                            ratio,
+                        );
+                        this.image_pan = point(px(pan.0), px(pan.1));
+                        this.image_scale = scale;
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
                     .on_mouse_up_out(
                         MouseButton::Left,
                         cx.listener(|this, _, _, _| this.image_drag = None),
@@ -215,11 +257,9 @@ impl Preview {
                         MouseButton::Left,
                         cx.listener(|this, _, _, _| this.image_drag = None),
                     )
-                    .children(
-                        state
-                            .picture
-                            .map(|picture| positioned_image(picture.image, &placement)),
-                    ),
+                    .children(state.picture.map(|picture| {
+                        positioned_image(picture.image, &placement, state.generation)
+                    })),
             )
             .into_any_element()
     }
@@ -230,9 +270,10 @@ impl Preview {
 fn positioned_image(
     image: std::sync::Arc<RenderImage>,
     placement: &ImagePlacement,
+    generation: u64,
 ) -> Stateful<Img> {
     img(image)
-        .id("resource-animation")
+        .id(("resource-animation", generation as usize))
         .absolute()
         .left(px(placement.origin.0))
         .top(px(placement.origin.1))
@@ -291,7 +332,7 @@ mod tests {
         let assert_image_style = |placement: &ImagePlacement| {
             // This is the exact element returned to the production viewport;
             // its concrete Img type has no text children/extra MIME height.
-            let mut element: Stateful<Img> = positioned_image(image.clone(), placement);
+            let mut element: Stateful<Img> = positioned_image(image.clone(), placement, 0);
             let style = element.style();
             assert_eq!(style.position, Some(Position::Absolute));
             assert_eq!(style.size.width, Some(Length::from(px(placement.size.0))));
@@ -319,5 +360,36 @@ mod tests {
         assert_eq!(clamp_pan(-500., 1200., 800.), -200.);
         assert_eq!(clamp_pan(200., 1200., 1400.), 0.);
         assert!(resources(None).is_empty());
+    }
+}
+
+fn focus_step(current: Option<usize>, count: usize, reverse: bool) -> usize {
+    match (current, reverse) {
+        (Some(i), true) => (i + count - 1) % count,
+        (Some(i), false) => (i + 1) % count,
+        (None, true) => count - 1,
+        (None, false) => 0,
+    }
+}
+fn zoom_pan(pan: (f32, f32), anchor: (f32, f32), viewport: (f32, f32), ratio: f32) -> (f32, f32) {
+    (
+        ratio * pan.0 + (1. - ratio) * (anchor.0 - viewport.0 / 2.),
+        ratio * pan.1 + (1. - ratio) * (anchor.1 - viewport.1 / 2.),
+    )
+}
+#[cfg(test)]
+mod interaction_tests {
+    use super::{focus_step, zoom_pan};
+    #[test]
+    fn tab_wraps_both_ways_and_zoom_keeps_cursor_pixel() {
+        assert_eq!(focus_step(None, 4, false), 0);
+        assert_eq!(focus_step(None, 4, true), 3);
+        assert_eq!(focus_step(Some(3), 4, false), 0);
+        assert_eq!(focus_step(Some(0), 4, true), 3);
+        assert_eq!(focus_step(Some(4), 5, false), 0);
+        let pan = zoom_pan((20., -10.), (350., 150.), (500., 500.), 2.);
+        assert_eq!(pan, (-60., 80.));
+        assert_eq!((350. - 250. - pan.0) / 2., 350. - 250. - 20.);
+        assert_eq!((150. - 250. - pan.1) / 2., 150. - 250. + 10.);
     }
 }

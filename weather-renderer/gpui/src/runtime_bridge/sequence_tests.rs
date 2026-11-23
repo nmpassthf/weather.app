@@ -104,7 +104,15 @@ async fn actor_sequence_child() {
     let weather_started = Arc::new(Notify::new());
     let weather_release = Arc::new(Notify::new());
     let weather_sent = Arc::new(Notify::new());
+    let resource_gate = Arc::new(Mutex::new(None::<String>));
+    let resource_started = Arc::new(Notify::new());
+    let resource_release = Arc::new(Notify::new());
+    let resource_sent = Arc::new(Notify::new());
     let server = tokio::spawn({
+        let resource_gate = resource_gate.clone();
+        let resource_started = resource_started.clone();
+        let resource_release = resource_release.clone();
+        let resource_sent = resource_sent.clone();
         let committed = committed.clone();
         let release = release.clone();
         let started = started.clone();
@@ -122,7 +130,9 @@ async fn actor_sequence_child() {
                         let request = RpcRequest::decode(frames.last().unwrap().as_ref()).unwrap();
                         let committed = committed.clone(); let release = release.clone(); let started = started.clone(); let reject = reject.clone();
                         let weather_gate = weather_gate.clone(); let weather_started = weather_started.clone(); let weather_release = weather_release.clone();
+                        let resource_gate = resource_gate.clone(); let resource_started = resource_started.clone(); let resource_release = resource_release.clone();
                         replies.spawn(async move {
+                            let mut delayed_resource = false;
                             let mut delayed = false;
                             let mut response = match RpcKind::try_from(request.kind).unwrap() {
                                 RpcKind::GetConfig => reply(GetConfigResponse { config: Some(committed.lock().await.clone()) }),
@@ -145,23 +155,27 @@ async fn actor_sequence_child() {
                                 }
                                 RpcKind::GetResource => {
                                     let query = GetResourceRequest::decode(request.payload.as_slice()).unwrap();
-                                    let mut bytes = std::io::Cursor::new(Vec::new());
-                                    image::DynamicImage::ImageRgba8(image::RgbaImage::new(2, 2)).write_to(&mut bytes, image::ImageFormat::Png).unwrap();
-                                    let data = bytes.into_inner();
-                                    reply(GetResourceResponse { resource_id: query.resource_id, content_type: "image/png".into(), total_size: data.len() as u64, next_offset: data.len() as u64, data, complete: true, transfer_state: ResourceTransferState::Ready as i32, ..Default::default() })
+                                    {
+                                        let mut gate = resource_gate.lock().await;
+                                        if gate.as_deref() == Some(&query.resource_id) { delayed_resource = true; gate.take(); }
+                                    }
+                                    if delayed_resource { resource_started.notify_one(); resource_release.notified().await; }
+                                    let data = crate::image_model::tests::animated_webp();
+                                    reply(GetResourceResponse { resource_id: query.resource_id, content_type: "image/webp".into(), total_size: data.len() as u64, next_offset: data.len() as u64, data, complete: true, transfer_state: ResourceTransferState::Ready as i32, ..Default::default() })
                                 }
                                 RpcKind::GetTemperatureHistory => reply(GetTemperatureHistoryResponse::default()),
                                 RpcKind::FuzzyMatchStations => reply(FuzzyMatchStationsResponse::default()),
                                 kind => panic!("unexpected {kind:?}"),
                             };
                             response.request_id = request.request_id;
-                            (ZmqMessage::try_from(vec![frames[0].clone(), response.encode_to_vec().into()]).unwrap(), delayed)
+                            (ZmqMessage::try_from(vec![frames[0].clone(), response.encode_to_vec().into()]).unwrap(), delayed, delayed_resource)
                         });
                     }
                     response = replies.join_next(), if !replies.is_empty() => {
-                        let (response, delayed) = response.unwrap().unwrap();
+                        let (response, delayed, delayed_resource) = response.unwrap().unwrap();
                         let sent = router.send(response).await;
-                        if delayed { sent.unwrap(); weather_sent.notify_one(); }
+                        if delayed { sent.as_ref().unwrap(); weather_sent.notify_one(); }
+                        if delayed_resource { sent.unwrap(); resource_sent.notify_one(); }
                     }
                 }
             }
@@ -187,6 +201,90 @@ async fn actor_sequence_child() {
             s.station.as_deref() == Some("A") && s.weather.is_some()
         })
         .await;
+        if !fail {
+            // Real actor/RPC: A download arrives only after B is displayed.
+            *resource_gate.lock().await = Some("radar-A".into());
+            tx.send(Command::Image("radar-A".into())).await.unwrap();
+            tokio::time::timeout(Duration::from_secs(5), resource_started.notified())
+                .await
+                .unwrap();
+            tx.send(Command::Select("C".into())).await.unwrap();
+            wait(&mut updates, |s| {
+                s.station.as_deref() == Some("C")
+                    && s.weather
+                        .as_ref()
+                        .and_then(|w| w.radar.as_ref())
+                        .and_then(|r| r.image_resource_id.as_deref())
+                        == Some("radar-C")
+            })
+            .await;
+            tx.send(Command::Image("radar-C".into())).await.unwrap();
+            wait(&mut updates, |s| {
+                s.image.id.as_deref() == Some("radar-C") && s.image.picture.is_some()
+            })
+            .await;
+            let b = updates
+                .borrow()
+                .image
+                .picture
+                .as_ref()
+                .unwrap()
+                .image
+                .clone();
+            resource_release.notify_one();
+            tokio::time::timeout(Duration::from_secs(5), resource_sent.notified())
+                .await
+                .unwrap();
+            tx.send(Command::Search("image-barrier".into()))
+                .await
+                .unwrap();
+            wait(&mut updates, |s| s.query == "image-barrier" && !s.searching).await;
+            assert!(Arc::ptr_eq(
+                &b,
+                &updates.borrow().image.picture.as_ref().unwrap().image
+            ));
+            // Decode completion after close is joined, discarded and not cached.
+            tx.send(Command::Select("A".into())).await.unwrap();
+            wait(&mut updates, |s| {
+                s.station.as_deref() == Some("A") && s.phase == Phase::Ready
+            })
+            .await;
+            *resource_gate.lock().await = Some("radar-A".into());
+            tx.send(Command::Image("radar-A".into())).await.unwrap();
+            tokio::time::timeout(Duration::from_secs(5), resource_started.notified())
+                .await
+                .unwrap();
+            tx.send(Command::CloseImage).await.unwrap();
+            wait(&mut updates, |s| s.image.id.is_none()).await;
+            resource_release.notify_one();
+            tokio::time::timeout(Duration::from_secs(5), resource_sent.notified())
+                .await
+                .unwrap();
+            tx.send(Command::Search("closed-download-barrier".into()))
+                .await
+                .unwrap();
+            wait(&mut updates, |s| {
+                s.query == "closed-download-barrier" && !s.searching
+            })
+            .await;
+            assert!(updates.borrow().image.picture.is_none());
+            let gate = crate::image_model::tests::arm_decode();
+            tx.send(Command::Image("radar-A".into())).await.unwrap();
+            tokio::time::timeout(Duration::from_secs(5), gate.started.notified())
+                .await
+                .unwrap();
+            tx.send(Command::CloseImage).await.unwrap();
+            gate.release();
+            wait(&mut updates, |s| s.image.id.is_none()).await;
+            tx.send(Command::Search("closed-image-barrier".into()))
+                .await
+                .unwrap();
+            wait(&mut updates, |s| {
+                s.query == "closed-image-barrier" && !s.searching
+            })
+            .await;
+            assert!(updates.borrow().image.picture.is_none());
+        }
         // P5 production wiring: real GuiService/RPC transfer, decode, close and cache reopen.
         tx.send(Command::Image("radar-A".into())).await.unwrap();
         wait(&mut updates, |s| s.image.picture.is_some()).await;
@@ -198,10 +296,16 @@ async fn actor_sequence_child() {
             .unwrap()
             .image
             .clone();
+        assert_eq!(held.frame_count(), 2);
+        let old_generation = updates.borrow().image.generation;
         tx.send(Command::CloseImage).await.unwrap();
         wait(&mut updates, |s| s.image.id.is_none()).await;
         tx.send(Command::Image("radar-A".into())).await.unwrap();
         wait(&mut updates, |s| s.image.picture.is_some()).await;
+        assert!(
+            updates.borrow().image.generation > old_generation,
+            "cached animation gets a fresh element identity"
+        );
         assert!(Arc::ptr_eq(
             &held,
             &updates.borrow().image.picture.as_ref().unwrap().image
@@ -376,6 +480,42 @@ async fn actor_sequence_child() {
             .unwrap();
         assert!(close.completed.load(Ordering::Acquire));
     }
+    // App close during a real blocking decoder: actualClosed waits for its owner.
+    *committed.lock().await = config(&["A"]);
+    let path = std::path::Path::new(&root).join("close-decode");
+    std::fs::create_dir_all(&path).unwrap();
+    let service = GuiService::new(
+        GuiConfigStore::open(path.join("gui.toml")),
+        GuiWeatherCache::new(path.join("gui.db")),
+    );
+    let (tx, rx) = mpsc::channel(16);
+    let (close, closing) = CloseSignal::channel();
+    let (states, mut updates) = watch::channel(DisplayState::default());
+    let done = close.completed.clone();
+    let actor = tokio::spawn(async move {
+        drive(service, rx, closing, &states, &done).await.unwrap();
+    });
+    wait(&mut updates, |s| {
+        s.phase == Phase::Ready && s.weather.is_some()
+    })
+    .await;
+    let gate = crate::image_model::tests::arm_decode();
+    tx.send(Command::Image("radar-A".into())).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), gate.started.notified())
+        .await
+        .unwrap();
+    close.request();
+    wait(&mut updates, |s| s.phase == Phase::Closing).await;
+    assert!(updates.borrow().image.picture.is_none());
+    assert!(!close.completed.load(Ordering::Acquire));
+    gate.release();
+    tokio::time::timeout(Duration::from_secs(5), actor)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(close.completed.load(Ordering::Acquire));
+    assert_eq!(updates.borrow().phase, Phase::Closed);
+    assert!(updates.borrow().image.picture.is_none());
     server.abort();
     let _ = server.await;
 }
