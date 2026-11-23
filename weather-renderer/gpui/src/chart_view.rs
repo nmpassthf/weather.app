@@ -14,6 +14,7 @@ use crate::{
 };
 
 pub(crate) struct LoadHistory;
+pub(crate) struct ScrollPage(pub f32);
 pub(crate) struct Charts {
     history: History,
     recent: Arc<Vec<Observation>>,
@@ -32,6 +33,7 @@ pub(crate) struct Charts {
     recent_source: Vec<PassedWeatherChart>,
 }
 impl EventEmitter<LoadHistory> for Charts {}
+impl EventEmitter<ScrollPage> for Charts {}
 fn reading(value: Option<f64>) -> String {
     value
         .map(|v| format!("{v:.1} °C"))
@@ -202,12 +204,15 @@ impl Charts {
             }
             TouchPhase::Moved => {
                 if let Some(touch) = self.touch.as_mut() {
+                    let dy = f32::from(event.position.y) - touch.last.1;
                     let dx = touch.moved(f32::from(event.position.x), f32::from(event.position.y));
                     if touch.active {
                         self.pointer(daily, event.position, cx);
                     } else if touch.cancelled {
                         self.hold = None;
-                        if daily {
+                        if dy.abs() > dx.abs() {
+                            cx.emit(ScrollPage(dy));
+                        } else if daily {
                             let width = f32::from(self.bounds[1].get().size.width);
                             let start = self.viewport.start(&self.history.points)
                                 - dx / (width - 60.).max(1.) * self.viewport.intervals;
@@ -273,9 +278,10 @@ impl Charts {
         }
         .unwrap_or_default();
         let min = extent.min;
-        let max = extent.max;
+        let span = (extent.max - min).max(1.);
+        let max = min + span;
+        let singleton = self.len(daily) == 1;
         let forecast_boundary = self.forecast_boundary;
-        let span = (max - min).max(1.);
         let view = cx.entity().downgrade();
         let drawing = canvas(
             move |bounds, _, _| {
@@ -283,6 +289,9 @@ impl Charts {
             },
             move |bounds, _, window, _| {
                 let x = |index: f32| {
+                    if singleton {
+                        return bounds.left() + bounds.size.width / 2.;
+                    }
                     bounds.left()
                         + px(30.
                             + (index - start) * (f32::from(bounds.size.width) - 60.).max(1.)
@@ -395,32 +404,27 @@ impl Charts {
         )
         .w_full()
         .h(px(170.));
-        let mut ticks = Vec::new();
+        let mut ticks: Vec<(f32, String)> = Vec::new();
         if daily {
-            for i in (start.ceil() as usize..self.len(true)).take(intervals.ceil() as usize + 1) {
-                ticks.push(multi_day_date_label(
-                    Some(&self.history.points[i].date),
-                    local_day(),
+            let step = (intervals / 7.).ceil().max(1.) as usize;
+            for i in (start.ceil() as usize..self.len(true))
+                .take(intervals.ceil() as usize + 1)
+                .step_by(step)
+            {
+                ticks.push((
+                    ((i as f32 - start) / intervals).clamp(0., 1.),
+                    multi_day_date_label(Some(&self.history.points[i].date), local_day()),
                 ));
             }
         } else {
             for i in temperature_history_tick_indices(self.recent.len() as f64) {
-                ticks.push(
-                    self.recent[i as usize]
-                        .0
-                        .time
-                        .as_deref()
-                        .map(|s| {
-                            s.chars()
-                                .rev()
-                                .take(5)
-                                .collect::<String>()
-                                .chars()
-                                .rev()
-                                .collect()
-                        })
-                        .unwrap_or_else(|| "未知时间".into()),
-                );
+                let time = self.recent[i as usize]
+                    .0
+                    .time
+                    .as_deref()
+                    .unwrap_or("未知时间");
+                let time = time.split(['T', ' ']).next_back().unwrap_or(time);
+                ticks.push((i as f32 / intervals, time.chars().take(5).collect()));
             }
         }
         div()
@@ -511,10 +515,16 @@ impl Charts {
                 div()
                     .ml(px(66.))
                     .mr(px(30.))
-                    .flex()
-                    .justify_between()
+                    .relative()
+                    .h(px(28.))
                     .text_xs()
-                    .children(ticks.into_iter().map(|t| div().child(t))),
+                    .children(ticks.into_iter().map(|(ratio, t)| {
+                        div()
+                            .absolute()
+                            .left(relative(if singleton { 0.5 } else { ratio }))
+                            .ml(px(-18.))
+                            .child(t)
+                    })),
             )
     }
 }

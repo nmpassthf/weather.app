@@ -43,6 +43,7 @@ impl AssetSource for Assets {
 struct Preview {
     display: DisplayState,
     charts: Entity<chart_view::Charts>,
+    page_scroll: ScrollHandle,
     bridge: Bridge,
     search_input: Entity<InputState>,
     config_document: Entity<TextViewState>,
@@ -71,6 +72,13 @@ impl Preview {
             .subscribe(&charts, |this, _, _: &chart_view::LoadHistory, cx| {
                 this.send(Command::History, cx)
             });
+        let page_subscription =
+            cx.subscribe(&charts, |this, _, event: &chart_view::ScrollPage, cx| {
+                let offset = this.page_scroll.offset();
+                this.page_scroll
+                    .set_offset(point(offset.x, offset.y + px(event.0)));
+                cx.notify();
+            });
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
             if this.display.theme == ThemePreference::System {
                 Theme::sync_system_appearance(Some(window), cx);
@@ -79,8 +87,9 @@ impl Preview {
         let task = cx.spawn(async move |weak, cx| {
             while let Some(display) = updates.next().await {
                 let closed = display.phase == Phase::Closed;
-                if weak
-                    .update(cx, |this, cx| {
+                // Async entity updates do not flush GPUI effects on their own.
+                let applied = cx.update(|app| {
+                    weak.update(app, |this, cx| {
                         let changed_theme = this.display.theme != display.theme;
                         // A successful save replaces the draft with authoritative config.
                         if this.display.config != display.config
@@ -107,8 +116,8 @@ impl Preview {
                         cx.notify();
                         cx.refresh_windows();
                     })
-                    .is_err()
-                {
+                });
+                if applied.is_err() {
                     break;
                 }
                 if closed {
@@ -126,13 +135,19 @@ impl Preview {
         Self {
             display: DisplayState::default(),
             charts,
+            page_scroll: ScrollHandle::new(),
             bridge,
             search_input,
             config_document,
             hidden: HashSet::new(),
             draft: None,
             preview_station: None,
-            _subscriptions: vec![input_subscription, appearance, chart_subscription],
+            _subscriptions: vec![
+                input_subscription,
+                appearance,
+                chart_subscription,
+                page_subscription,
+            ],
             _updates: task,
         }
     }
@@ -236,6 +251,7 @@ impl Render for Preview {
                     .child(
                         div()
                             .id("weather-scroll")
+                            .track_scroll(&self.page_scroll)
                             .overflow_y_scroll()
                             .flex_1()
                             .min_w_0()

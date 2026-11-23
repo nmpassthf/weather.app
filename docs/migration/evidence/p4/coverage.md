@@ -22,9 +22,34 @@ engine/database or TUI code changed. Runtime bridge owns and joins history jobs.
 - Drawing: raw history retained with Arc; extent cached outside render, bounded
   visible slice drawn (max 60 intervals + edge points); no render/paint I/O.
 
-Validation checkpoint: 28 GPUI library tests pass (13 new chart model tests,
-15 existing). Minimal daemon + gui-gpui build passes. Strict GPUI clippy passes
-before request logging; final rerun and native evidence follow in this directory.
+Validation: 28 GPUI library tests pass (13 new chart model tests, 15 existing).
+Minimal daemon + gui-gpui build, strict GPUI all-target clippy, strict minimal root
+clippy, fmt check and git diff whitespace check all pass; logs are adjacent.
+Final follow-up fixes actual-coordinate tick placement, constant/singleton scales,
+vertical page pan forwarding, independent history after weather failure and flushes
+async GPUI update effects inside App::update.
 
 Pure model tests are NOT native UI interaction tests. VoiceOver deferred by user.
 No 239 TS golden suite rerun is claimed; unchanged audited core functions are reused.
+
+## Native evidence and concrete remaining gate
+
+Isolated config/cache/DB/lock and two unique local endpoints; live Beijing weather
+observed=true and history RPC returns 7 real history/forecast records, page_size=7,
+has_more=false. native.log records NATIVE_EXIT=0 and actual core cleanup, and the
+exact run's owned daemon exits. No user daemon or user config touched. Screenshot
+contains only this app window (window.log pins PID/window number).
+
+**FOLLOW_UP / P4 gate NOT PASSED:** captured macOS surface still shows initial
+Loading rather than the Ready state/curves, despite successful real RPC responses.
+Diagnostic builds confirmed UI reducer received Ready with 7 points but a subsequent
+root render was not observed. The P3 evidence screenshot also has an initial-loading
+surface; this is not proof that this issue predates P4. Do not claim a real chart
+screenshot or successful native chart interaction. Need distinguish frame delivery
+from captured-surface behavior in an interactive session, then fix/retest as needed.
+
+AXIsProcessTrusted=false and CGPreflightPostEventAccess=false; no permission prompt
+or system setting changed. Pointer/keyboard/resize/touch/pinch native matrix is
+NOT_RUN, VoiceOver DEFERRED by user. Live multi-page prepend is NOT_RUN because the
+isolated DB has only today's snapshot; multiple pages/races/retries are model tests,
+not a native UI or live DB acceptance claim. No performance/FPS claim.

@@ -391,7 +391,7 @@ async fn drive(
                         if let Some(name) = selected { generation += 1; read = Some(weather(service.clone(), name, generation, false)); }
                     }
                     Ok(Ok(Reply::Weather { station, generation: reply_generation, snapshot })) => { publish(states, |s| { if current_reply(s.station.as_deref(), generation, &station, reply_generation) { s.phase = Phase::Ready; s.source = if snapshot.stale { "引擎查询 · 过期缓存" } else { "引擎查询" }; s.summaries.insert(station, *snapshot.clone()); s.weather = Some(*snapshot); s.error = None; } }); if history.is_none() && !states.borrow().history.initialized && states.borrow().history.error.is_none() { history = start_history(service.clone(), states); } }
-                    result => publish(states, |s| fail_weather(s, reply_error(result))),
+                    result => {publish(states, |s| fail_weather(s, reply_error(result))); if history.is_none() && states.borrow().history.station.is_some() && !states.borrow().history.initialized && states.borrow().history.error.is_none() { history=start_history(service.clone(),states); }}
                 }
             }
             result = async { history.as_mut().expect("guarded").await }, if history.is_some() => {

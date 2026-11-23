@@ -1,31 +1,35 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
    Compiling weather-gpui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.93s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.37s
      Running unittests src/lib.rs (target/debug/deps/weather_gpui-35f401c1ceb24f5d)
 
 running 28 tests
 test chart_model::tests::logical_pixel_hit_same_at_one_and_two_device_scale ... ok
 test chart_model::tests::keyboard_original_point_selection_bounds_and_reveal ... ok
-test chart_model::tests::scale_extent_does_not_forge_zero_and_rejects_nonfinite ... ok
-test chart_model::tests::merge_matches_legacy_incoming_field_precedence_and_sticky_forecast ... ok
-test chart_model::tests::single_flight_older_station_and_out_of_order_request_ignored ... ok
-test chart_model::tests::recent_same_time_stable_and_legacy_newest_first_default_eighteen ... ok
 test chart_model::tests::old_generation_for_same_station_cannot_replace_newer_page ... ok
+test chart_model::tests::scale_extent_does_not_forge_zero_and_rejects_nonfinite ... ok
 test chart_model::tests::recent_sorted_filtered_real_values_and_virtual_samples_stay_separate ... ok
-test chart_model::tests::touch_legacy_long_press_and_move_cancellation_do_not_turn_pan_into_observation ... ok
+test chart_model::tests::recent_same_time_stable_and_legacy_newest_first_default_eighteen ... ok
 test chart_model::tests::error_retry_keeps_cursor_values_and_gets_new_request_identity ... ok
+test chart_model::tests::merge_matches_legacy_incoming_field_precedence_and_sticky_forecast ... ok
+test chart_model::tests::touch_legacy_long_press_and_move_cancellation_do_not_turn_pan_into_observation ... ok
+test chart_model::tests::single_flight_older_station_and_out_of_order_request_ignored ... ok
 test chart_model::tests::duplicate_cursor_empty_page_invalid_cursor_and_no_progress_stop ... ok
 test chart_model::tests::viewport_prepend_resize_zoom_preserves_date_and_fraction_not_index ... ok
 test runtime_bridge::operation_tests::failed_mutation_preserves_authoritative_configuration_and_theme ... ok
 test runtime_bridge::operation_tests::stale_search_cannot_replace_new_input_or_new_generation ... ok
-test runtime_bridge::operation_tests::station_and_generation_both_gate_results ... ok
 test runtime_bridge::operation_tests::successful_station_commit_keeps_full_core_config ... ok
+test runtime_bridge::operation_tests::station_and_generation_both_gate_results ... ok
 test runtime_bridge::operation_tests::weather_failure_retains_real_cache_or_explicit_empty_error ... ok
 test runtime_bridge::tests::events_only_update_the_selected_station ... ok
-test weather_view::dto_tests::alert_origin_day_night_and_climate_units_survive_projection ... ok
-test native_quit::tests::native_termination_defers_then_replies_once_and_active_close_quits ... ok
 test runtime_bridge::tests::closing_is_idempotent_and_not_completion ... ok
-test weather_view::tests::missing_dto_has_six_explicit_empty_pollutants_not_zero ... ok
+test native_quit::tests::native_termination_defers_then_replies_once_and_active_close_quits ... ok
 test weather_view::tests::real_dto_keeps_zero_and_never_derives_pollutants_from_aqi ... ok
+test weather_view::dto_tests::alert_origin_day_night_and_climate_units_survive_projection ... ok
+test weather_view::tests::missing_dto_has_six_explicit_empty_pollutants_not_zero ... ok
 test runtime_bridge::tests::actual_cleanup_success_publishes_closed_and_lost_watch_does_not ... ok
 test runtime_bridge::operation_tests::cancelling_read_joins_task_and_full_queue_reports_failure ... ok
 test runtime_bridge::operation_tests::diagnostics_redact_secrets_and_activity_is_bounded ... ok
