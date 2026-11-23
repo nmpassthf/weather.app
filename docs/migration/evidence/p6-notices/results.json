@@ -194,5 +194,22 @@
         "error": "HTTP Error 404: Not Found"
       }
     ]
+  },
+  "modern_objc2_documents": {
+    "index": "docs/migration/evidence/p6-notices/objc2-documents/index.json",
+    "targeted_packages": 19,
+    "immutable_source_commits": 5,
+    "exact_declarations": 5,
+    "official_external_responses_saved": 4,
+    "official_external_responses_failed": 1,
+    "resolved_original_text_gaps": 0,
+    "remaining_targeted_gaps": 19,
+    "current_packages": 530,
+    "current_documents": 899,
+    "current_total_gaps": 29,
+    "external_failure": "https://opensource.org/license/MIT: HTTP 403 Forbidden; no fallback substituted.",
+    "classification": "Exact-commit declarations and directly referenced current official response evidence only; not historical original grant/attribution recovery. Not in generator overlay or payload.",
+    "strict": "Actual exit 1; unchanged 29-gap manifest equals audit; strict rules unchanged.",
+    "decision": "PM authorizes collection but not closing gaps from links alone; all 19 stay OPEN. No legal completeness conclusion."
   }
 }

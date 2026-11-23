@@ -106,3 +106,18 @@ or generic SPDX texts were used; modern objc2/protoc groups untouched.
 are identical; strict actually exits 1 with equal 29-gap manifest. Path scan passes.
 No generator code change was needed; previous canonical/source identity protections
 remain intact. No retained app/ZIP/DMG changed. P6 remains OPEN, not legal clearance.
+
+## Modern objc2-family evidence follow-up (no gap change)
+
+All 19 selected package identities were tied to their lock-checksummed archives
+and five exact upstream commits. Original LICENSE.md responses and four directly
+referenced current official responses are retained separately at
+`objc2-documents/index.json`. MIT's linked official endpoint returned 403; no
+substitute was used. The declarations name four selected crates as MIT and offer
+the remaining 15 under Zlib OR Apache-2.0 OR MIT. Apple SDK redistribution caveat
+and all original text/placeholders are preserved, not interpreted as legal advice.
+Current external terms are not historical package-version originals. Per PM,
+these documents do not close missing-original gaps and are not generator-overlay
+inputs. All 19 targeted gaps remain OPEN; total stays **530/899/29**. Nine existing
+generator tests pass, real offline audit/repeat agree, strict actually exits 1.
+No generator rule, old candidate, other package group or runtime action changed.
