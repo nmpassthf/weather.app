@@ -10,7 +10,7 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [features]
 default = ["daemon"]
-daemon = ["dep:weather-daemon"]
+daemon = ["dep:weather-daemon", "weather-gui-core?/daemon"]
 tui = ["dep:weather-tui"]
 gui = [
   "dep:prost",

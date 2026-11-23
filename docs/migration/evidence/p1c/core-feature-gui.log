@@ -1,0 +1,6 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+└── weather-gui-core feature "default"
+    └── weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+        └── weather-app feature "gui" (command-line)

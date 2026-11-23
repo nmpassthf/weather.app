@@ -1,0 +1,57 @@
+   Compiling syn v3.0.10
+   Compiling tempfile v3.27.0
+   Compiling parking_lot_core v0.9.12
+   Compiling libsqlite3-sys v0.30.1
+   Compiling rusqlite v0.32.1
+   Compiling parking_lot v0.12.5
+   Compiling tokio v1.45.1
+   Compiling prettyplease v0.3.0
+   Compiling serde_derive v1.0.229
+   Compiling futures-macro v0.3.34
+   Compiling async-trait v0.1.92
+   Compiling prost-build v0.14.6
+   Compiling weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
+   Compiling futures-util v0.3.34
+   Compiling tokio-util v0.7.18
+   Compiling serde v1.0.229
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.3
+   Compiling toml_edit v0.20.2
+   Compiling futures-executor v0.3.34
+   Compiling asynchronous-codec v0.7.0
+   Compiling futures v0.3.34
+   Compiling zeromq v0.6.0
+   Compiling toml v0.8.2
+   Compiling weather-renderer-common v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/common)
+   Compiling weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.24s
+     Running unittests src/lib.rs (target/debug/deps/weather_gui_core-f5f248866010f34a)
+
+running 19 tests
+test cache::tests::default_cache_path_is_next_to_gui_config ... ok
+test cache::tests::explicit_cache_path_is_resolved_relative_to_current_directory ... ok
+test cache::tests::stale_engine_fallback_is_not_prepared_for_storage ... ok
+test config::tests::defaults_next_to_engine_config ... ok
+test config::tests::explicit_gui_path_takes_precedence ... ok
+test cache::tests::cached_alerts_drop_process_local_resources ... ok
+test config::tests::missing_config_is_created_with_debug_disabled ... ok
+test config::tests::debug_update_is_persisted_and_reloaded ... ok
+test resource::tests::resource_assembler_combines_contiguous_chunks ... ok
+test resource::tests::resource_assembler_rejects_nonadvancing_and_oversized_responses ... ok
+test resource::tests::resource_assembler_rejects_unspecified_transfer_state ... ok
+test resource::tests::resource_assembler_waits_for_pending_responses_without_advancing ... ok
+test config::tests::failed_write_preserves_in_memory_debug_value ... ok
+test config::tests::malformed_or_unknown_fields_are_not_overwritten ... ok
+test cache::tests::cache_keeps_only_allowed_current_day_snapshots ... ok
+test cache::tests::next_day_access_prunes_previous_day ... ok
+test cache::tests::corrupt_snapshot_is_pruned_without_hiding_valid_rows ... ok
+test config::tests::unsupported_config_is_not_overwritten ... ok
+test cache::tests::unsupported_schema_is_preserved ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+   Doc-tests weather_gui_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

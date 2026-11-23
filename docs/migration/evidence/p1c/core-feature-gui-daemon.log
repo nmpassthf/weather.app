@@ -1,0 +1,9 @@
+weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+├── weather-gui-core feature "daemon"
+│   └── weather-app feature "daemon"
+│       └── weather-app feature "default" (command-line)
+└── weather-gui-core feature "default"
+    └── weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+        ├── weather-app feature "daemon" (*)
+        ├── weather-app feature "default" (command-line)
+        └── weather-app feature "gui" (command-line)

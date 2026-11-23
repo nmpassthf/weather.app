@@ -1,0 +1,24 @@
+PASS: all external Cargo.lock package records unchanged versus expected starting HEAD
+PASS: gui-core normal/build dependency tree contains no Tauri/GPUI packages
+PASS: gui-core source has no Tauri/GPUI symbols or placeholder macros
+PASS: gui-only leaves core daemon disabled; launcher default daemon+gui forwards core daemon
+Branch: feat/gpui
+OS: Darwin arm64
+rustc: rustc 1.99.1 (58cf8f9c3 2026-10-13)
+PLAN.md sha256: 33b432a82fa1b6377d90653f40c3de29b7e061aa3db7e57c2cbefdc54859b171
+Preserved pre-existing user .gitignore diff:
+diff --git a/.gitignore b/.gitignore
+index 011e491..8dd543a 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -6,7 +6,10 @@
+ /target
+
+ /todo
++/PLAN.md
++
+ superpowers/
++.pi/
+ *.prd.*
+
+ .DS_Store

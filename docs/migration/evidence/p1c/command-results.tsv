@@ -1,0 +1,16 @@
+name	exit_code	command
+core-clippy	0	cargo clippy --locked -p weather-gui-core --all-targets --all-features -- -D warnings
+core-daemon-check	0	cargo check --locked -p weather-gui-core --features daemon
+core-tests	0	cargo test --locked -p weather-gui-core
+core-tree	0	cargo tree --locked -p weather-gui-core --edges normal,build --prefix none
+fmt	0	cargo fmt --all -- --check
+gui-check	0	cargo check --locked -p weather-app --no-default-features --features gui
+gui-daemon-check	0	cargo check --locked -p weather-app --features gui
+tauri-daemon-tests	0	cargo test --locked -p weather-app --features gui --lib
+tauri-gui-tests	0	cargo test --locked -p weather-app --no-default-features --features gui --lib
+core-feature-gui	0	cargo tree --locked -p weather-app --no-default-features --features gui -e features -i weather-gui-core
+core-feature-gui-daemon	0	cargo tree --locked -p weather-app --features gui -e features -i weather-gui-core
+invariants	0	Python stdlib assertions: all external lock records unchanged; no core UI dependencies/placeholders; exact daemon feature forwarding
+core-daemon-tests	0	cargo test --locked -p weather-gui-core --features daemon
+daemon-only-check	0	cargo check --locked -p weather-app --no-default-features --features daemon
+tauri-clippy	0	cargo clippy --locked -p weather-app --features gui --lib -- -D warnings

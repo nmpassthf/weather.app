@@ -1,0 +1,9 @@
+core-tests: 0
+tauri-gui-tests: 0
+tauri-daemon-tests: 0
+gui-check: 0
+gui-daemon-check: 0
+core-daemon-check: 0
+fmt: 0
+core-clippy: 0
+core-tree: 0

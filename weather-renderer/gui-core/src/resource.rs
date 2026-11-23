@@ -282,3 +282,73 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod validation_tests {
+    use super::*;
+
+    fn response() -> GetResourceResponse {
+        GetResourceResponse {
+            resource_id: "id".into(),
+            content_type: "image/png".into(),
+            data: b"abc".to_vec(),
+            total_size: 6,
+            next_offset: 3,
+            transfer_state: ResourceTransferState::Ready as i32,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn rejects_id_mime_length_offset_and_completion_changes() {
+        let mut wrong_id = response();
+        wrong_id.resource_id = "other".into();
+        assert!(
+            ResourceAssembler::new("id".into())
+                .push(wrong_id)
+                .unwrap_err()
+                .contains("ID")
+        );
+        for corrupt in 0..4 {
+            let mut assembler = ResourceAssembler::new("id".into());
+            assembler.push(response()).unwrap();
+            let mut next = response();
+            next.next_offset = 6;
+            next.complete = true;
+            match corrupt {
+                0 => next.content_type = "image/jpeg".into(),
+                1 => next.total_size = 7,
+                2 => next.next_offset = 5,
+                _ => next.complete = false,
+            }
+            assert!(assembler.push(next).is_err());
+        }
+        assert!(ResourceAssembler::new("id".into()).finish().is_err());
+    }
+
+    #[test]
+    fn pending_backoff_is_bounded_and_cannot_carry_or_skip_data() {
+        for (requested, expected) in [(0, 75), (1, 10), (9999, 1000)] {
+            let mut pending = response();
+            pending.data.clear();
+            pending.next_offset = 0;
+            pending.transfer_state = ResourceTransferState::Pending as i32;
+            pending.retry_after_ms = requested;
+            assert_eq!(
+                ResourceAssembler::new("id".into())
+                    .push(pending.clone())
+                    .unwrap(),
+                ResourceProgress::Pending(Duration::from_millis(expected))
+            );
+            pending.next_offset = 1;
+            assert!(
+                ResourceAssembler::new("id".into())
+                    .push(pending.clone())
+                    .is_err()
+            );
+            pending.next_offset = 0;
+            pending.data.push(1);
+            assert!(ResourceAssembler::new("id".into()).push(pending).is_err());
+        }
+    }
+}

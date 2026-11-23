@@ -5898,11 +5898,13 @@ dependencies = [
  "prost",
  "rusqlite",
  "serde",
+ "serde_json",
  "tempfile",
  "tokio",
  "toml 0.8.2",
  "weather-renderer-common",
  "weather-schema",
+ "zeromq",
 ]
 
 [[package]]
