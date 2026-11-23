@@ -163,7 +163,7 @@ pub(crate) fn decode(resource: ResourceBytes) -> Result<Picture, String> {
         );
         let mut data = pixmap.take();
         // tiny-skia is premultiplied RGBA; convert to straight before shared BGRA conversion.
-        for pixel in data.chunks_exact_mut(4) {
+        for pixel in data.as_chunks_mut::<4>().0 {
             if pixel[3] != 0 {
                 for c in 0..3 {
                     pixel[c] = (u32::from(pixel[c]) * 255 / u32::from(pixel[3])).min(255) as u8;
@@ -190,6 +190,10 @@ pub(crate) fn decode(resource: ResourceBytes) -> Result<Picture, String> {
         let decoder = reader.into_decoder().map_err(|e| e.to_string())?;
         let (width, height) = decoder.dimensions();
         let frame_bytes = budget(width, height)?;
+        // High bit-depth sources may need both their native buffer and RGBA output.
+        if decoder.total_bytes().saturating_add(frame_bytes as u64) > MAX_DECODED as u64 {
+            return Err("原生像素与转换缓冲超过解码预算".into());
+        }
         drop(decoder);
         match format {
             ImageFormat::Gif => {
@@ -213,8 +217,8 @@ pub(crate) fn decode(resource: ResourceBytes) -> Result<Picture, String> {
                 }
             }
             ImageFormat::Png => {
-                let mut decoder =
-                    image::codecs::png::PngDecoder::new(cursor()).map_err(|e| e.to_string())?;
+                let mut decoder = image::codecs::png::PngDecoder::with_limits(cursor(), limits())
+                    .map_err(|e| e.to_string())?;
                 decoder.set_limits(limits()).map_err(|e| e.to_string())?;
                 if decoder.is_apng().map_err(|e| e.to_string())? {
                     collect_frames(

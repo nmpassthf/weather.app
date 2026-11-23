@@ -141,7 +141,14 @@ async fn actor_sequence_child() {
                                         if gate.as_deref() == Some(name) { delayed = true; gate.take(); }
                                     }
                                     if delayed { weather_started.notify_one(); weather_release.notified().await; }
-                                    reply(WeatherSnapshot { station: Some(StationRef { name: name.into(), unified_uuid: query.unified_uuid, ..Default::default() }), real: Some(ObservedWeather { info: Some(if delayed { "late" } else { "fresh" }.into()), ..Default::default() }), ..Default::default() })
+                                    reply(WeatherSnapshot { radar: Some(RadarInfo { image_resource_id: Some(format!("radar-{name}")), ..Default::default() }), station: Some(StationRef { name: name.into(), unified_uuid: query.unified_uuid, ..Default::default() }), real: Some(ObservedWeather { info: Some(if delayed { "late" } else { "fresh" }.into()), ..Default::default() }), ..Default::default() })
+                                }
+                                RpcKind::GetResource => {
+                                    let query = GetResourceRequest::decode(request.payload.as_slice()).unwrap();
+                                    let mut bytes = std::io::Cursor::new(Vec::new());
+                                    image::DynamicImage::ImageRgba8(image::RgbaImage::new(2, 2)).write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+                                    let data = bytes.into_inner();
+                                    reply(GetResourceResponse { resource_id: query.resource_id, content_type: "image/png".into(), total_size: data.len() as u64, next_offset: data.len() as u64, data, complete: true, transfer_state: ResourceTransferState::Ready as i32, ..Default::default() })
                                 }
                                 RpcKind::GetTemperatureHistory => reply(GetTemperatureHistoryResponse::default()),
                                 RpcKind::FuzzyMatchStations => reply(FuzzyMatchStationsResponse::default()),
@@ -180,6 +187,25 @@ async fn actor_sequence_child() {
             s.station.as_deref() == Some("A") && s.weather.is_some()
         })
         .await;
+        // P5 production wiring: real GuiService/RPC transfer, decode, close and cache reopen.
+        tx.send(Command::Image("radar-A".into())).await.unwrap();
+        wait(&mut updates, |s| s.image.picture.is_some()).await;
+        let held = updates
+            .borrow()
+            .image
+            .picture
+            .as_ref()
+            .unwrap()
+            .image
+            .clone();
+        tx.send(Command::CloseImage).await.unwrap();
+        wait(&mut updates, |s| s.image.id.is_none()).await;
+        tx.send(Command::Image("radar-A".into())).await.unwrap();
+        wait(&mut updates, |s| s.image.picture.is_some()).await;
+        assert!(Arc::ptr_eq(
+            &held,
+            &updates.borrow().image.picture.as_ref().unwrap().image
+        ));
         // All hidden -> open/close search -> reload still empty, never resurrect A.
         tx.send(Command::Hidden(HashSet::from(["A".into(), "C".into()])))
             .await
@@ -188,6 +214,10 @@ async fn actor_sequence_child() {
             s.station.is_none() && s.phase == Phase::Ready
         })
         .await;
+        assert!(
+            updates.borrow().image.id.is_none(),
+            "selection must invalidate image"
+        );
         tx.send(Command::Search("A".into())).await.unwrap();
         tx.send(Command::Search(String::new())).await.unwrap();
         tx.send(Command::RestoreSelection(None)).await.unwrap();

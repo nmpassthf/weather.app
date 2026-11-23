@@ -51,10 +51,16 @@ impl Preview {
                 root.child("当前站点暂无图片资源")
             })
             .children(entries.into_iter().enumerate().map(|(i, (title, id))| {
+                let focus = self
+                    .image_buttons
+                    .entry(id.clone())
+                    .or_insert_with(|| cx.focus_handle())
+                    .clone();
                 Button::new(("resource", i))
+                    .track_focus(&focus)
                     .label(title)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.image_trigger = window.focused(cx);
+                        this.image_trigger = Some(focus.clone());
                         this.image_scale = 1.;
                         this.image_pan = point(px(0.), px(0.));
                         this.image_drag = None;
@@ -73,6 +79,35 @@ impl Preview {
     }
     pub(super) fn image_viewer(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let state = self.display.image.clone();
+        let viewport = self.image_bounds.get().size;
+        let (width, height) = state
+            .picture
+            .as_ref()
+            .map(|p| {
+                let size = p.image.size(0);
+                let fit = (f32::from(viewport.width) / size.width.0 as f32)
+                    .min(f32::from(viewport.height) / size.height.0 as f32)
+                    .clamp(0.01, 1.);
+                (
+                    size.width.0 as f32 * fit * self.image_scale,
+                    size.height.0 as f32 * fit * self.image_scale,
+                )
+            })
+            .unwrap_or((0., 0.));
+        self.image_pan = point(
+            px(clamp_pan(
+                f32::from(self.image_pan.x),
+                width,
+                f32::from(viewport.width),
+            )),
+            px(clamp_pan(
+                f32::from(self.image_pan.y),
+                height,
+                f32::from(viewport.height),
+            )),
+        );
+        let bounds_cell = self.image_bounds.clone();
+        let view = cx.entity().downgrade();
         div()
             .id("image-viewer")
             .absolute()
@@ -148,6 +183,22 @@ impl Preview {
                     .relative()
                     .flex_1()
                     .overflow_hidden()
+                    .child(
+                        canvas(
+                            move |bounds, _, _| bounds,
+                            move |bounds, _, _, cx| {
+                                if bounds_cell.replace(bounds) != bounds {
+                                    let _ = view.update(cx, |_, cx| cx.notify());
+                                }
+                            },
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
+                    .on_mouse_up_out(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, _| this.image_drag = None),
+                    )
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, event: &MouseDownEvent, _, cx| {
@@ -174,20 +225,36 @@ impl Preview {
                         cx.listener(|this, _, _, _| this.image_drag = None),
                     )
                     .children(state.picture.map(|picture| {
-                        let size = picture.image.size(0);
                         div()
                             .absolute()
-                            .left(self.image_pan.x)
-                            .top(self.image_pan.y)
+                            .left(px((f32::from(viewport.width) - width) / 2.) + self.image_pan.x)
+                            .top(px((f32::from(viewport.height) - height) / 2.) + self.image_pan.y)
                             .child(div().child(picture.mime))
                             .child(
                                 img(picture.image)
                                     .id("resource-animation")
-                                    .w(px(size.width.0 as f32 * self.image_scale))
-                                    .h(px(size.height.0 as f32 * self.image_scale)),
+                                    .w(px(width))
+                                    .h(px(height)),
                             )
                     })),
             )
             .into_any_element()
+    }
+}
+
+fn clamp_pan(pan: f32, image: f32, viewport: f32) -> f32 {
+    let maximum = ((image - viewport) / 2.).max(0.);
+    pan.clamp(-maximum, maximum)
+}
+#[cfg(test)]
+mod tests {
+    use super::{clamp_pan, resources};
+    #[test]
+    fn pan_limits_follow_zoom_and_resize() {
+        assert_eq!(clamp_pan(100., 400., 800.), 0.);
+        assert_eq!(clamp_pan(500., 1200., 800.), 200.);
+        assert_eq!(clamp_pan(-500., 1200., 800.), -200.);
+        assert_eq!(clamp_pan(200., 1200., 1400.), 0.);
+        assert!(resources(None).is_empty());
     }
 }
