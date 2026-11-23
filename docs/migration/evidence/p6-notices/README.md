@@ -28,7 +28,7 @@ Linux AppImage additionally refuses copying native libraries without their origi
 license sources. Windows NSIS stays OPEN. Other target source caches may be missing;
 No cross-platform compatibility or full license coverage is claimed.
 
-Validation: 5 generator tests, 5 controlled macOS layout/signing-order tests, shell
+Validation: 7 generator tests, 5 controlled macOS layout/signing-order tests, shell
 syntax; two real offline generations byte-identical, strict missing-source failure,
 no Tauri/Wry closure, generated payload checkout/HOME literal scan. Injected notices
 into a **copy** of the existing P6b app and real ZIP; binary hash unchanged (results).
@@ -46,3 +46,12 @@ can identify a nonconventional name; paths resolving outside the cached crate fa
 Document-name positive cases, explicit names, traversal/symlink rejection and the
 copying.rs-only regression pass. Two fresh offline generations match; strict exits
 1 and produces the same 50-gap manifest. No new app/ZIP/DMG or release rebuild.
+
+Path-fix review: resolved source files now export normalized crate-relative paths.
+The final resolved destination is checked against its package payload before and
+after parent creation, rejecting redirecting directory/file symlinks. Production
+`generate()` tests cover returning `../../../a/b/c/terms.data`, normalized manifest
+paths, unchanged external sentinels, both destination symlink forms, source escape
+and conventional/explicit document collection. Two fresh offline inventories match;
+counts remain 530/863/50. Strict generation correctly exits 1 (not a successful
+complete delivery) with the same manifest. No app/ZIP/DMG was regenerated.

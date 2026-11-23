@@ -43,10 +43,10 @@ def license_files(directory, declared=None):
     # Cargo's explicit declaration is evidence for a nonconventional filename.
     if declared and (directory / declared).is_file():
         files.add(directory / declared)
-    for file in files:
-        if not file.resolve().is_relative_to(directory.resolve()):
-            raise ValueError('license source escapes cached crate directory')
-    return sorted(files)
+    normalized = {file.resolve() for file in files}
+    if any(not file.is_relative_to(directory.resolve()) for file in normalized):
+        raise ValueError('license source escapes cached crate directory')
+    return sorted(normalized)
 
 
 def generate(packages, output, target, features):
@@ -55,7 +55,7 @@ def generate(packages, output, target, features):
     entries = []
     resource_entries = []
     for p in sorted(packages, key=lambda p: (p['name'], p['version'])):
-        source = Path(p['manifest_path']).parent
+        source = Path(p['manifest_path']).parent.resolve()
         # Workspace code is covered by the repository LICENSE, not a third party.
         if p['source'] is None:
             continue
@@ -63,15 +63,20 @@ def generate(packages, output, target, features):
         texts = []
         for file in license_files(source, p.get('license_file')):
             relative = file.relative_to(source).as_posix()
-            destination = output / 'texts' / key / relative
+            package_payload = output.resolve() / 'texts' / key
+            destination = package_payload / relative
+            if not destination.resolve().is_relative_to(package_payload):
+                raise ValueError('license destination escapes package payload directory')
             destination.parent.mkdir(parents=True, exist_ok=True)
+            if not destination.resolve().is_relative_to(package_payload):
+                raise ValueError('license destination escapes package payload directory')
             data = file.read_bytes()
             # A notice payload must never leak a cached developer checkout path.
             for private in (str(ROOT), str(Path.home())):
                 if private.encode() in data:
                     raise ValueError(f'private path in {key}/{relative}')
             destination.write_bytes(data)
-            texts.append({'path': destination.relative_to(output).as_posix(),
+            texts.append({'path': destination.relative_to(output.resolve()).as_posix(),
                           'source_path': relative, 'sha256': hashlib.sha256(data).hexdigest()})
         issues = []
         if not texts:

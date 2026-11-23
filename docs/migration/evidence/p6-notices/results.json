@@ -79,11 +79,12 @@
   "repeat_equal": true,
   "path_scan": "PASS: checkout/HOME literals absent from generated payload",
   "strict_generation": "expected exit 1 with 50 cached-source gaps; strict manifest equals audit manifest",
-  "boundary": "R1 generator audit only. Original P6b candidate hash rechecked unchanged. App/ZIP audit copies were not regenerated; prior copy validation predates R1 and contains superseded inventory. No signed delivery or new release-integrity acceptance.",
-  "generator_tests": 5,
+  "boundary": "Path-fix generator audit only. App/ZIP audit copies were not regenerated; prior copy validation predates R1 and contains superseded inventory. Original P6b candidate not modified. No signed delivery or new release-integrity acceptance.",
+  "generator_tests": 7,
   "r1_regression": "objc2-foundation 0.2.2 and 0.3.2: no original text; copying.rs implementation files excluded",
   "prior_copy_validation": {
     "candidate_copy_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
     "zip_notice_entry": true
-  }
+  },
+  "path_fix_regression": "Production generate(): returning ../ source paths normalize to crate-relative paths; destination parent/file symlinks cannot escape package payload; external sentinels unchanged."
 }

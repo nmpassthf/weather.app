@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('notices', Path(__file__).with_name('generate_notices.py'))
 notices = importlib.util.module_from_spec(spec)
@@ -48,14 +49,22 @@ class NoticesTests(unittest.TestCase):
     def test_conventional_documents_and_explicit_nonconventional_file(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            source = root / 'crate'
+            source.mkdir()
             documents = ('LICENSE', 'COPYING', 'LICENSE-APACHE', 'COPYING.txt',
                          'LICENSE.MIT', 'NOTICE.md')
             for name in (*documents, 'terms.data', 'copying.rs'):
-                (root / name).write_text('Original fixture permission text\n')
-            self.assertEqual({f.name for f in notices.license_files(root)}, set(documents))
+                (source / name).write_text('Original fixture permission text\n')
+            self.assertEqual({f.name for f in notices.license_files(source)}, set(documents))
             for declared in ('terms.data', 'copying.rs'):
                 with self.subTest(declared=declared):
-                    self.assertEqual({f.name for f in notices.license_files(root, declared)},
+                    package = dict(name='fixture', version='1', source='registry+example',
+                                   license='MIT', license_file=declared,
+                                   manifest_path=str(source / 'Cargo.toml'))
+                    result = notices.generate([package], root / ('out-' + declared),
+                                              'aarch64-apple-darwin', 'gui-gpui')
+                    self.assertEqual(result['gaps'], [])
+                    self.assertEqual({t['source_path'] for t in result['packages'][0]['texts']},
                                      set(documents) | {declared})
 
     def test_declared_file_cannot_escape_source_directory(self):
@@ -65,13 +74,76 @@ class NoticesTests(unittest.TestCase):
             source.mkdir()
             outside = root / 'terms.data'
             outside.write_text('Original fixture permission text\n')
-            for declared in ('../terms.data', str(outside)):
+            package = dict(name='fixture', version='1', source='registry+example',
+                           license='MIT', manifest_path=str(source / 'Cargo.toml'))
+            for index, declared in enumerate(('../terms.data', str(outside))):
                 with self.subTest(declared=declared):
                     with self.assertRaisesRegex(ValueError, 'escapes cached crate'):
-                        notices.license_files(source, declared)
+                        notices.generate([{**package, 'license_file': declared}], root / f'out-{index}',
+                                         'aarch64-apple-darwin', 'gui-gpui')
             (source / 'LICENSE').symlink_to(outside)
             with self.assertRaisesRegex(ValueError, 'escapes cached crate'):
-                notices.license_files(source)
+                notices.generate([package], root / 'out-symlink', 'aarch64-apple-darwin', 'gui-gpui')
+
+    def test_returning_parent_path_is_exported_canonically(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / 'a/b/c'
+            source.mkdir(parents=True)
+            body = b'Original fixture permission text\n'
+            (source / 'terms.data').write_bytes(body)
+            sentinel = root / 'a/b/c/sentinel'
+            sentinel.write_bytes(b'keep')
+            package = dict(name='fixture', version='1', source='registry+example', license='MIT',
+                           license_file='../../../a/b/c/terms.data',
+                           manifest_path=str(source / 'Cargo.toml'))
+            before = {f.relative_to(root): f.read_bytes() for f in root.rglob('*') if f.is_file()}
+            for name in ('out-a', 'out-b'):
+                output = root / name
+                result = notices.generate([package], output, 'aarch64-apple-darwin', 'gui-gpui')
+                text = result['packages'][0]['texts'][0]
+                self.assertEqual(text['source_path'], 'terms.data')
+                self.assertEqual(text['path'], 'texts/fixture-1/terms.data')
+                self.assertEqual((output / text['path']).read_bytes(), body)
+                self.assertEqual(result['gaps'], [])
+            self.assertEqual((root / 'out-a/manifest.json').read_bytes(),
+                             (root / 'out-b/manifest.json').read_bytes())
+            after = {f.relative_to(root): f.read_bytes() for f in root.rglob('*')
+                     if f.is_file() and f.relative_to(root).parts[0] not in ('out-a', 'out-b')}
+            self.assertEqual(after, before)
+
+    def test_destination_symlinks_cannot_redirect_production_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / 'crate'
+            source.mkdir()
+            (source / 'LICENSE').write_text('Original fixture permission text\n')
+            outside = root / 'outside'
+            outside.mkdir()
+            sentinel = outside / 'LICENSE'
+            sentinel.write_bytes(b'keep')
+            package = dict(name='fixture', version='1', source='registry+example', license='MIT',
+                           manifest_path=str(source / 'Cargo.toml'))
+            mkdir = Path.mkdir
+            for kind in ('parent', 'file'):
+                output = root / ('out-' + kind)
+
+                def inject_destination(path, *args, **kwargs):
+                    mkdir(path, *args, **kwargs)
+                    if path == output:
+                        payload = output / 'texts/fixture-1'
+                        if kind == 'parent':
+                            mkdir(payload.parent, parents=True)
+                            payload.symlink_to(outside, target_is_directory=True)
+                        else:
+                            mkdir(payload, parents=True)
+                            (payload / 'LICENSE').symlink_to(sentinel)
+
+                with self.subTest(kind=kind), patch.object(Path, 'mkdir', inject_destination):
+                    with self.assertRaisesRegex(ValueError, 'destination escapes package payload'):
+                        notices.generate([package], output, 'aarch64-apple-darwin', 'gui-gpui')
+                self.assertEqual(sentinel.read_bytes(), b'keep')
+                self.assertEqual(list(outside.iterdir()), [sentinel])
 
     def test_private_paths_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
