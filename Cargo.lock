@@ -5901,6 +5901,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "toml 0.8.2",
+ "weather-renderer-common",
  "weather-schema",
 ]
 
