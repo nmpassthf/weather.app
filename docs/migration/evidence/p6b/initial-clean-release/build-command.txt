@@ -1,0 +1,1 @@
+CARGO_NET_OFFLINE=true CARGO_TARGET_DIR=/private/tmp/weather-p6b-20261123-140618/cargo-target MACOSX_DEPLOYMENT_TARGET=15.0 bash scripts/package-macos.sh --target aarch64-apple-darwin --profile release --output /private/tmp/weather-p6b-20261123-140618/candidate

@@ -1,0 +1,23 @@
+Executable=/private/tmp/weather-p6b-final-20261123-141119/candidate/Weather.app/Contents/MacOS/weather.app
+Identifier=dev.weather.desktop
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=87052 flags=0x2(adhoc) hashes=2714+3 location=embedded
+VersionPlatform=1
+VersionMin=983040
+VersionSDK=1705216
+Hash type=sha256 size=32
+CandidateCDHash sha256=1b172fe47e807aed5997caa7f114f3ddc8de7114
+CandidateCDHashFull sha256=1b172fe47e807aed5997caa7f114f3ddc8de711454af71baae8f49f1ef5bed3f
+Hash choices=sha256
+CMSDigest=1b172fe47e807aed5997caa7f114f3ddc8de711454af71baae8f49f1ef5bed3f
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=30638080
+Executable Segment flags=0x1
+Page size=16384
+CDHash=1b172fe47e807aed5997caa7f114f3ddc8de7114
+Signature=adhoc
+Info.plist entries=13
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=3
+Internal requirements count=0 size=12

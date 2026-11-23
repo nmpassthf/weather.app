@@ -1,0 +1,57 @@
+[
+  {
+    "path": "SHA256SUMS",
+    "bytes": 187,
+    "sha256": "8495ce6f8c2def061a9e6c73133694c40060ca27f49a9a6118707c8a2ef1fded"
+  },
+  {
+    "path": "Weather.app/Contents/Info.plist",
+    "bytes": 966,
+    "sha256": "db2c176d46c0da454ad2b13d9aaa56369b92aece0544f77e37fd4b61d1946f61"
+  },
+  {
+    "path": "Weather.app/Contents/MacOS/weather.app",
+    "bytes": 44555312,
+    "sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0"
+  },
+  {
+    "path": "Weather.app/Contents/Resources/CANDIDATE.txt",
+    "bytes": 442,
+    "sha256": "92ab837026afb7a7b93ff4367acf5cb07be3cc83d4b7afba8bd50d8b5f3d2695"
+  },
+  {
+    "path": "Weather.app/Contents/Resources/LICENSE",
+    "bytes": 483,
+    "sha256": "96f17857f3eb28a7d93dad930bc099a3cb65a9a2afb37069bfd1ba5ec5964389"
+  },
+  {
+    "path": "Weather.app/Contents/Resources/icon.icns",
+    "bytes": 138262,
+    "sha256": "6f15784fd6e82912620ed5de0a3dcef3d573a11c6ce9923561189660588a184a"
+  },
+  {
+    "path": "Weather.app/Contents/_CodeSignature/CodeResources",
+    "bytes": 2892,
+    "sha256": "84615ae0862307ef17c22c5d558602135e5b33b89d02c7e10f456d52db79a542"
+  },
+  {
+    "path": "Weather.app.zip",
+    "bytes": 15335242,
+    "sha256": "20ea73a1aa5732d7393a733623d5168e65f362b3f6ffb61f825a07d28da6b346"
+  },
+  {
+    "path": "Weather_0.1.4_aarch64-apple-darwin.dmg",
+    "bytes": 16874934,
+    "sha256": "ba84fd1f12f0425cb817fc2860ff31174bd0d7a0a4f90611c5117a89c2c86ae8"
+  },
+  {
+    "path": "dependencies.txt",
+    "bytes": 2669,
+    "sha256": "69c0d2efb3159bba59f1b016f0d41d3a06201607be9508605cf02fb159eb4952"
+  },
+  {
+    "path": "load-commands.txt",
+    "bytes": 12549,
+    "sha256": "bd3d19e9caa9c0cbccbe0cf53ee0b39bfa6248e35294a2e9f20f63fcdb8d3537"
+  }
+]

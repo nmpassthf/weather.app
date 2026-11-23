@@ -1,0 +1,1 @@
+weather.app: ipc.hmac_key must be at most 32 bytes

@@ -1,0 +1,648 @@
+{
+  "scope": "distinct source revision old/new/old CLI/schema/cache compatibility only",
+  "revisions": [
+    "3e9ba8cda3f75b67742f592d5698e4f9efabf8dc",
+    "d57cf7932e2a588208a026cb6cc59d9be40e924b"
+  ],
+  "binary_sha256": [
+    "72ec13bd2357230003abcfe318f9a1f262484b7f6113215355eab487cd824020",
+    "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0"
+  ],
+  "commands": [
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"starting\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 31,\n  \"startup_timeout_ms\": 5000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 39025,\n    \"instance_id\": \"engine-instance-c02ce308-a392-47e5-8536-6e9022bc0ad9-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795414477883,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": false,\n  \"pub_endpoint_reachable\": false,\n  \"engine_status\": null,\n  \"message\": \"engine lock is held and startup is still within 5000 ms\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"running\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 231,\n  \"startup_timeout_ms\": 5000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 39025,\n    \"instance_id\": \"engine-instance-c02ce308-a392-47e5-8536-6e9022bc0ad9-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795414477883,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": true,\n  \"pub_endpoint_reachable\": true,\n  \"engine_status\": {\n    \"ready\": true,\n    \"mode\": \"foreground\",\n    \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n    \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n    \"last_config_error\": null,\n    \"message\": null,\n    \"engine_version\": \"0.1.4\",\n    \"schema_version\": \"weather.schema.v1\",\n    \"build_version\": \"3e9ba8cd\",\n    \"instance_id\": \"engine-instance-c02ce308-a392-47e5-8536-6e9022bc0ad9-0000000000000000\"\n  },\n  \"message\": null\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "tui",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--rpc-endpoint",
+        "tcp://127.0.0.1:54504",
+        "--pub-endpoint",
+        "tcp://127.0.0.1:54505",
+        "--hmac",
+        "hmac_key",
+        "--hmac-key",
+        "<private-hmac>",
+        "config",
+        "show"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "config_version = 2\n\n[engine]\nrequest_timeout_ms = 500\nstartup_timeout_ms = 5000\nlock_path = \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\"\nlog_level = \"error\"\n\n[ipc]\nrpc_endpoint = \"tcp://127.0.0.1:54504\"\npub_endpoint = \"tcp://127.0.0.1:54505\"\nhmac = \"hmac_key\"\nhmac_key = \"<private-hmac>\"\nhmac_env_key_name = \"\"\n\n[db]\npath = \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/cache/weather.db\"\ntimezone = \"UTC\"\n\n[updater]\nweather_ttl_seconds = 600\nprovince_ttl_seconds = 86400\ndefault_provider = \"nmc\"\n\n[[updater.provider]]\nname = \"nmc\"\nbase_url = \"http://127.0.0.1:9\"\nrequest_timeout_seconds = 1\n\n[updater.provider.network]\n\n[updater.network]\nallow_insecure = false\n\n[[stations]]\nname = \"P6bProvince-P6bCity\"\nenabled = false\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "stop",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "weather daemon stopped\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"starting\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 38,\n  \"startup_timeout_ms\": 5000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 39030,\n    \"instance_id\": \"engine-instance-f092b1a9-a151-4c5e-aca2-ee3a5acc2f20-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795414478325,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": false,\n  \"pub_endpoint_reachable\": false,\n  \"engine_status\": null,\n  \"message\": \"engine lock is held and startup is still within 5000 ms\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"running\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 270,\n  \"startup_timeout_ms\": 5000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 39030,\n    \"instance_id\": \"engine-instance-f092b1a9-a151-4c5e-aca2-ee3a5acc2f20-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795414478325,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": true,\n  \"pub_endpoint_reachable\": true,\n  \"engine_status\": {\n    \"ready\": true,\n    \"mode\": \"foreground\",\n    \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n    \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n    \"last_config_error\": null,\n    \"message\": null,\n    \"engine_version\": \"0.1.4\",\n    \"schema_version\": \"weather.schema.v1\",\n    \"build_version\": \"3e9ba8cd\",\n    \"instance_id\": \"engine-instance-f092b1a9-a151-4c5e-aca2-ee3a5acc2f20-0000000000000000\"\n  },\n  \"message\": null\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "tui",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--rpc-endpoint",
+        "tcp://127.0.0.1:54504",
+        "--pub-endpoint",
+        "tcp://127.0.0.1:54505",
+        "--hmac",
+        "hmac_key",
+        "--hmac-key",
+        "<private-hmac>",
+        "config",
+        "show"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "config_version = 2\n\n[engine]\nrequest_timeout_ms = 500\nstartup_timeout_ms = 5000\nlock_path = \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\"\nlog_level = \"error\"\n\n[ipc]\nrpc_endpoint = \"tcp://127.0.0.1:54504\"\npub_endpoint = \"tcp://127.0.0.1:54505\"\nhmac = \"hmac_key\"\nhmac_key = \"<private-hmac>\"\nhmac_env_key_name = \"\"\n\n[db]\npath = \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/cache/weather.db\"\ntimezone = \"UTC\"\n\n[updater]\nweather_ttl_seconds = 600\nprovince_ttl_seconds = 86400\ndefault_provider = \"nmc\"\n\n[[updater.provider]]\nname = \"nmc\"\nbase_url = \"http://127.0.0.1:9\"\nrequest_timeout_seconds = 1\n\n[updater.provider.network]\n\n[updater.network]\nallow_insecure = false\n\n[[stations]]\nname = \"P6bProvince-P6bCity\"\nenabled = false\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "tui",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--rpc-endpoint",
+        "tcp://127.0.0.1:54504",
+        "--pub-endpoint",
+        "tcp://127.0.0.1:54505",
+        "--hmac",
+        "hmac_key",
+        "--hmac-key",
+        "<private-hmac>",
+        "--format",
+        "json",
+        "stations",
+        "search",
+        "P6b",
+        "--province",
+        "P6bProvince",
+        "--limit",
+        "10"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"stations\": [\n    {\n      \"province\": \"P6bProvince\",\n      \"city\": \"P6bCity\",\n      \"name\": \"P6bProvince-P6bProvince-P6bCity\",\n      \"unified_uuid\": \"a43a4f71-4b9c-52c5-86be-b2dcc57de4b9\"\n    }\n  ],\n  \"cities\": [],\n  \"provinces\": [\n    {\n      \"name\": \"P6bProvince\"\n    }\n  ],\n  \"has_more\": false,\n  \"next_offset\": 3\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "stop",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "weather daemon stopped\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/usr/bin/ditto",
+        "-x",
+        "-k",
+        "/private/tmp/weather-p6b-final-20261123-141119/candidate/Weather.app.zip",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/usr/bin/codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/Weather.app"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"starting\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 32,\n  \"startup_timeout_ms\": 5000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 39038,\n    \"instance_id\": \"engine-instance-0fd739c6-f42d-4632-ad1a-588007f48b17-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795414479109,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": false,\n  \"pub_endpoint_reachable\": false,\n  \"engine_status\": null,\n  \"message\": \"engine lock is held and startup is still within 5000 ms\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"running\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 230,\n  \"startup_timeout_ms\": 5000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 39038,\n    \"instance_id\": \"engine-instance-0fd739c6-f42d-4632-ad1a-588007f48b17-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795414479109,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": true,\n  \"pub_endpoint_reachable\": true,\n  \"engine_status\": {\n    \"ready\": true,\n    \"mode\": \"foreground\",\n    \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n    \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n    \"last_config_error\": null,\n    \"message\": null,\n    \"engine_version\": \"0.1.4\",\n    \"schema_version\": \"weather.schema.v1\",\n    \"build_version\": \"d57cf793\",\n    \"instance_id\": \"engine-instance-0fd739c6-f42d-4632-ad1a-588007f48b17-0000000000000000\"\n  },\n  \"message\": null\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/Weather.app/Contents/MacOS/weather.app",
+        "tui",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--rpc-endpoint",
+        "tcp://127.0.0.1:54504",
+        "--pub-endpoint",
+        "tcp://127.0.0.1:54505",
+        "--hmac",
+        "hmac_key",
+        "--hmac-key",
+        "<private-hmac>",
+        "config",
+        "show"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "config_version = 2\n\n[engine]\nrequest_timeout_ms = 500\nstartup_timeout_ms = 5000\nlock_path = \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\"\nlog_level = \"error\"\n\n[ipc]\nrpc_endpoint = \"tcp://127.0.0.1:54504\"\npub_endpoint = \"tcp://127.0.0.1:54505\"\nhmac = \"hmac_key\"\nhmac_key = \"<private-hmac>\"\nhmac_env_key_name = \"\"\n\n[db]\npath = \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/cache/weather.db\"\ntimezone = \"UTC\"\n\n[updater]\nweather_ttl_seconds = 600\nprovince_ttl_seconds = 86400\ndefault_provider = \"nmc\"\n\n[[updater.provider]]\nname = \"nmc\"\nbase_url = \"http://127.0.0.1:9\"\nrequest_timeout_seconds = 1\n\n[updater.provider.network]\n\n[updater.network]\nallow_insecure = false\n\n[[stations]]\nname = \"P6bProvince-P6bCity\"\nenabled = false\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/Weather.app/Contents/MacOS/weather.app",
+        "tui",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--rpc-endpoint",
+        "tcp://127.0.0.1:54504",
+        "--pub-endpoint",
+        "tcp://127.0.0.1:54505",
+        "--hmac",
+        "hmac_key",
+        "--hmac-key",
+        "<private-hmac>",
+        "--format",
+        "json",
+        "stations",
+        "search",
+        "P6b",
+        "--province",
+        "P6bProvince",
+        "--limit",
+        "10"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"stations\": [\n    {\n      \"province\": \"P6bProvince\",\n      \"city\": \"P6bCity\",\n      \"name\": \"P6bProvince-P6bProvince-P6bCity\",\n      \"unified_uuid\": \"a43a4f71-4b9c-52c5-86be-b2dcc57de4b9\"\n    }\n  ],\n  \"cities\": [],\n  \"provinces\": [\n    {\n      \"name\": \"P6bProvince\"\n    }\n  ],\n  \"has_more\": false,\n  \"next_offset\": 3\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "stop",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "weather daemon stopped\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"starting\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 37,\n  \"startup_timeout_ms\": 5000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 39044,\n    \"instance_id\": \"engine-instance-789fd930-37c0-4a5e-be98-95a70db56934-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795414479640,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": false,\n  \"pub_endpoint_reachable\": false,\n  \"engine_status\": null,\n  \"message\": \"engine lock is held and startup is still within 5000 ms\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"running\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 240,\n  \"startup_timeout_ms\": 5000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 39044,\n    \"instance_id\": \"engine-instance-789fd930-37c0-4a5e-be98-95a70db56934-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795414479640,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": true,\n  \"pub_endpoint_reachable\": true,\n  \"engine_status\": {\n    \"ready\": true,\n    \"mode\": \"foreground\",\n    \"rpc_endpoint\": \"tcp://127.0.0.1:54504\",\n    \"pub_endpoint\": \"tcp://127.0.0.1:54505\",\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml\",\n    \"last_config_error\": null,\n    \"message\": null,\n    \"engine_version\": \"0.1.4\",\n    \"schema_version\": \"weather.schema.v1\",\n    \"build_version\": \"3e9ba8cd\",\n    \"instance_id\": \"engine-instance-789fd930-37c0-4a5e-be98-95a70db56934-0000000000000000\"\n  },\n  \"message\": null\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "tui",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--rpc-endpoint",
+        "tcp://127.0.0.1:54504",
+        "--pub-endpoint",
+        "tcp://127.0.0.1:54505",
+        "--hmac",
+        "hmac_key",
+        "--hmac-key",
+        "<private-hmac>",
+        "config",
+        "show"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "config_version = 2\n\n[engine]\nrequest_timeout_ms = 500\nstartup_timeout_ms = 5000\nlock_path = \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock\"\nlog_level = \"error\"\n\n[ipc]\nrpc_endpoint = \"tcp://127.0.0.1:54504\"\npub_endpoint = \"tcp://127.0.0.1:54505\"\nhmac = \"hmac_key\"\nhmac_key = \"<private-hmac>\"\nhmac_env_key_name = \"\"\n\n[db]\npath = \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/cache/weather.db\"\ntimezone = \"UTC\"\n\n[updater]\nweather_ttl_seconds = 600\nprovince_ttl_seconds = 86400\ndefault_provider = \"nmc\"\n\n[[updater.provider]]\nname = \"nmc\"\nbase_url = \"http://127.0.0.1:9\"\nrequest_timeout_seconds = 1\n\n[updater.provider.network]\n\n[updater.network]\nallow_insecure = false\n\n[[stations]]\nname = \"P6bProvince-P6bCity\"\nenabled = false\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "tui",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "--rpc-endpoint",
+        "tcp://127.0.0.1:54504",
+        "--pub-endpoint",
+        "tcp://127.0.0.1:54505",
+        "--hmac",
+        "hmac_key",
+        "--hmac-key",
+        "<private-hmac>",
+        "--format",
+        "json",
+        "stations",
+        "search",
+        "P6b",
+        "--province",
+        "P6bProvince",
+        "--limit",
+        "10"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "{\n  \"stations\": [\n    {\n      \"province\": \"P6bProvince\",\n      \"city\": \"P6bCity\",\n      \"name\": \"P6bProvince-P6bProvince-P6bCity\",\n      \"unified_uuid\": \"a43a4f71-4b9c-52c5-86be-b2dcc57de4b9\"\n    }\n  ],\n  \"cities\": [],\n  \"provinces\": [\n    {\n      \"name\": \"P6bProvince\"\n    }\n  ],\n  \"has_more\": false,\n  \"next_offset\": 3\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/Applications/weather.app",
+        "daemon",
+        "stop",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml"
+      ],
+      "expected_exit": 0,
+      "exit": 0,
+      "stdout": "weather daemon stopped\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/private/tmp/weather-p6b-20261123-140618-old/cargo-target/debug/weather-app",
+        "daemon",
+        "run",
+        "--foreground",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/unknown-field.toml"
+      ],
+      "expected_exit": 1,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "weather.app: config /var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/unknown-field.toml is incompatible: failed to deserialize current config shape: unknown field `future_p6b`, expected one of `config_version`, `engine`, `ipc`, `db`, `updater`, `stations`\n\n"
+    },
+    {
+      "command": [
+        "/private/tmp/weather-p6b-final-20261123-141119/candidate/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "run",
+        "--foreground",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/unknown-field.toml"
+      ],
+      "expected_exit": 1,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "weather.app: config /var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/unknown-field.toml is incompatible: failed to deserialize current config shape: unknown field `future_p6b`, expected one of `config_version`, `engine`, `ipc`, `db`, `updater`, `stations`\n\n"
+    }
+  ],
+  "phases": [
+    {
+      "label": "old-initialize",
+      "pid": 39025,
+      "binary_sha256": "72ec13bd2357230003abcfe318f9a1f262484b7f6113215355eab487cd824020",
+      "probe": {
+        "state": "running",
+        "rpc_endpoint": "tcp://127.0.0.1:54504",
+        "pub_endpoint": "tcp://127.0.0.1:54505",
+        "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "lock_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock",
+        "lock_held": true,
+        "lock_age_ms": 231,
+        "startup_timeout_ms": 5000,
+        "lock_metadata": {
+          "version": 1,
+          "pid": 39025,
+          "instance_id": "engine-instance-c02ce308-a392-47e5-8536-6e9022bc0ad9-0000000000000000",
+          "owner_token": null,
+          "started_at_unix_ms": 1795414477883,
+          "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml"
+        },
+        "rpc_endpoint_reachable": true,
+        "pub_endpoint_reachable": true,
+        "engine_status": {
+          "ready": true,
+          "mode": "foreground",
+          "rpc_endpoint": "tcp://127.0.0.1:54504",
+          "pub_endpoint": "tcp://127.0.0.1:54505",
+          "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+          "last_config_error": null,
+          "message": null,
+          "engine_version": "0.1.4",
+          "schema_version": "weather.schema.v1",
+          "build_version": "3e9ba8cd",
+          "instance_id": "engine-instance-c02ce308-a392-47e5-8536-6e9022bc0ad9-0000000000000000"
+        },
+        "message": null
+      },
+      "known_config_read": true,
+      "graceful_exit": 0,
+      "final_exit": 0
+    },
+    {
+      "label": "old-baseline",
+      "pid": 39030,
+      "binary_sha256": "72ec13bd2357230003abcfe318f9a1f262484b7f6113215355eab487cd824020",
+      "probe": {
+        "state": "running",
+        "rpc_endpoint": "tcp://127.0.0.1:54504",
+        "pub_endpoint": "tcp://127.0.0.1:54505",
+        "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "lock_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock",
+        "lock_held": true,
+        "lock_age_ms": 270,
+        "startup_timeout_ms": 5000,
+        "lock_metadata": {
+          "version": 1,
+          "pid": 39030,
+          "instance_id": "engine-instance-f092b1a9-a151-4c5e-aca2-ee3a5acc2f20-0000000000000000",
+          "owner_token": null,
+          "started_at_unix_ms": 1795414478325,
+          "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml"
+        },
+        "rpc_endpoint_reachable": true,
+        "pub_endpoint_reachable": true,
+        "engine_status": {
+          "ready": true,
+          "mode": "foreground",
+          "rpc_endpoint": "tcp://127.0.0.1:54504",
+          "pub_endpoint": "tcp://127.0.0.1:54505",
+          "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+          "last_config_error": null,
+          "message": null,
+          "engine_version": "0.1.4",
+          "schema_version": "weather.schema.v1",
+          "build_version": "3e9ba8cd",
+          "instance_id": "engine-instance-f092b1a9-a151-4c5e-aca2-ee3a5acc2f20-0000000000000000"
+        },
+        "message": null
+      },
+      "known_config_read": true,
+      "cached_catalog_read_via_real_engine_rpc": true,
+      "graceful_exit": 0,
+      "final_exit": 0
+    },
+    {
+      "label": "new-upgrade",
+      "pid": 39038,
+      "binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
+      "probe": {
+        "state": "running",
+        "rpc_endpoint": "tcp://127.0.0.1:54504",
+        "pub_endpoint": "tcp://127.0.0.1:54505",
+        "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "lock_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock",
+        "lock_held": true,
+        "lock_age_ms": 230,
+        "startup_timeout_ms": 5000,
+        "lock_metadata": {
+          "version": 1,
+          "pid": 39038,
+          "instance_id": "engine-instance-0fd739c6-f42d-4632-ad1a-588007f48b17-0000000000000000",
+          "owner_token": null,
+          "started_at_unix_ms": 1795414479109,
+          "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml"
+        },
+        "rpc_endpoint_reachable": true,
+        "pub_endpoint_reachable": true,
+        "engine_status": {
+          "ready": true,
+          "mode": "foreground",
+          "rpc_endpoint": "tcp://127.0.0.1:54504",
+          "pub_endpoint": "tcp://127.0.0.1:54505",
+          "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+          "last_config_error": null,
+          "message": null,
+          "engine_version": "0.1.4",
+          "schema_version": "weather.schema.v1",
+          "build_version": "d57cf793",
+          "instance_id": "engine-instance-0fd739c6-f42d-4632-ad1a-588007f48b17-0000000000000000"
+        },
+        "message": null
+      },
+      "known_config_read": true,
+      "cached_catalog_read_via_real_engine_rpc": true,
+      "graceful_exit": 0,
+      "final_exit": 0
+    },
+    {
+      "label": "old-rollback",
+      "pid": 39044,
+      "binary_sha256": "72ec13bd2357230003abcfe318f9a1f262484b7f6113215355eab487cd824020",
+      "probe": {
+        "state": "running",
+        "rpc_endpoint": "tcp://127.0.0.1:54504",
+        "pub_endpoint": "tcp://127.0.0.1:54505",
+        "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+        "lock_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/engine.lock",
+        "lock_held": true,
+        "lock_age_ms": 240,
+        "startup_timeout_ms": 5000,
+        "lock_metadata": {
+          "version": 1,
+          "pid": 39044,
+          "instance_id": "engine-instance-789fd930-37c0-4a5e-be98-95a70db56934-0000000000000000",
+          "owner_token": null,
+          "started_at_unix_ms": 1795414479640,
+          "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml"
+        },
+        "rpc_endpoint_reachable": true,
+        "pub_endpoint_reachable": true,
+        "engine_status": {
+          "ready": true,
+          "mode": "foreground",
+          "rpc_endpoint": "tcp://127.0.0.1:54504",
+          "pub_endpoint": "tcp://127.0.0.1:54505",
+          "config_path": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-8yoh08s8/home/.weather/config/weather.toml",
+          "last_config_error": null,
+          "message": null,
+          "engine_version": "0.1.4",
+          "schema_version": "weather.schema.v1",
+          "build_version": "3e9ba8cd",
+          "instance_id": "engine-instance-789fd930-37c0-4a5e-be98-95a70db56934-0000000000000000"
+        },
+        "message": null
+      },
+      "known_config_read": true,
+      "cached_catalog_read_via_real_engine_rpc": true,
+      "graceful_exit": 0,
+      "final_exit": 0
+    }
+  ],
+  "gui_finder_ime": "NOT_RUN: locked session; no GUI launch attempted",
+  "gui_cache_read": "NOT_RUN: GUI not launched",
+  "system_service_migration": "NOT_RUN: prohibited by isolated scope",
+  "semver_note": "Both packages are 0.1.4; revisions and binary hashes differ.",
+  "seeded_database_rows": {
+    "schema_migrations": [
+      [
+        1,
+        "0001_initial_schema",
+        1795414477995
+      ]
+    ],
+    "provider_provinces": [
+      [
+        "nmc",
+        "P6B",
+        "P6bProvince",
+        "/p6b-province",
+        1795414478287
+      ]
+    ],
+    "provider_cities": [
+      [
+        "nmc",
+        "P6BC",
+        "P6B",
+        "P6bProvince",
+        "P6bCity",
+        "/p6b-city",
+        1795414478287
+      ]
+    ],
+    "catalog_cache_state": [
+      [
+        "nmc",
+        "cities",
+        "P6B",
+        1795414478287,
+        1
+      ],
+      [
+        "nmc",
+        "provinces",
+        "",
+        1795414478287,
+        1
+      ]
+    ]
+  },
+  "unknown_field_rejection": [
+    {
+      "version": "old",
+      "rejected_without_rewrite": true
+    },
+    {
+      "version": "new",
+      "rejected_without_rewrite": true
+    }
+  ],
+  "result": "PASS within stated CLI/schema/catalog-cache scope",
+  "config_sha256": "c241796d34340cb6a4fb323afe08e7d77621e423195e850ebc06c98e44bd58eb",
+  "sidecar_sha256": "cefbccc8c57fab62765d28339ddc6a72304fd9fd8f9670612d2aceb48f6a0d64",
+  "invalid_config_sha256": "798b54ba04e5ce3c0e5b6739c8f1393ad847c3ef956ccb180ae8aaa1728bcb71",
+  "logical_cache_preserved": true,
+  "unknown_sidecar_preserved": true,
+  "known_config_preserved": true,
+  "upstream_fetches": 0,
+  "temp_install_removed": true,
+  "remaining_owned_pids": []
+}

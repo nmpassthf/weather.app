@@ -1,0 +1,11 @@
+{
+  "CARGO_NET_OFFLINE": "true",
+  "CARGO_TARGET_DIR": "/private/tmp/weather-p6b-final-20261123-141119/cargo-target",
+  "CARGO_BUILD_JOBS": "8",
+  "CARGO_HOME": null,
+  "CARGO_ENCODED_RUSTFLAGS": "--remap-path-prefix=/private/tmp/weather-p6b-final-20261123-141119/cargo-target=/build-target",
+  "RUSTFLAGS": null,
+  "MACOSX_DEPLOYMENT_TARGET": "15.0",
+  "WEATHER_BUILD_VERSION": null,
+  "SDKROOT": "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
+}

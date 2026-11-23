@@ -1,0 +1,26 @@
+{
+  "head_before_commit": "d57cf7932e2a588208a026cb6cc59d9be40e924b",
+  "branch": "feat/gpui",
+  "protected_sha256": {
+    ".gitignore": "19be0293c200b9e1e6430a71b779ea96bf438dc0f9d1f9521cd427f412ce6851",
+    "PLAN.md": "33b432a82fa1b6377d90653f40c3de29b7e061aa3db7e57c2cbefdc54859b171"
+  },
+  "staged_files": [],
+  "p6a_original_artifacts": [
+    {
+      "path": "target/p6a-macos-arm64-remapped/Weather.app/Contents/MacOS/weather.app",
+      "sha256": "f2ecfedc2d6a60e2fb3ff05ef84a17fe02cdfcd9eb0b3d0b9e4d7c74ed7a383a"
+    },
+    {
+      "path": "target/p6a-macos-arm64-remapped/Weather.app.zip",
+      "sha256": "ead4358982fbed37fc074189ea20cc4cb42a2233507e60120adaacce7de7aa9c"
+    },
+    {
+      "path": "target/p6a-macos-arm64-remapped/Weather_0.1.4_aarch64-apple-darwin.dmg",
+      "sha256": "dd8e837b17616c48d19f42853c8ac7ed9ebb3592bb304e97db10e4a02734c6a6"
+    }
+  ],
+  "owned_pids_remaining": [],
+  "gitignore_diff_numstat": "3\t0\t.gitignore",
+  "p6a_unchanged": true
+}

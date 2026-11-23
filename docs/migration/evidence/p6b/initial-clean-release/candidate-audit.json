@@ -1,0 +1,127 @@
+{
+  "path_audit": [
+    {
+      "file": "Contents/Info.plist",
+      "path_matches": {
+        "/private/tmp/weather-p6b-20261123-140618/source": 0,
+        "/private/tmp/weather-p6b-20261123-140618/cargo-target": 0,
+        "/Users/rei": 0,
+        "/Users/rei/workspace/rei/weather-app": 0
+      }
+    },
+    {
+      "file": "Contents/_CodeSignature/CodeResources",
+      "path_matches": {
+        "/private/tmp/weather-p6b-20261123-140618/source": 0,
+        "/private/tmp/weather-p6b-20261123-140618/cargo-target": 0,
+        "/Users/rei": 0,
+        "/Users/rei/workspace/rei/weather-app": 0
+      }
+    },
+    {
+      "file": "Contents/MacOS/weather.app",
+      "path_matches": {
+        "/private/tmp/weather-p6b-20261123-140618/source": 0,
+        "/private/tmp/weather-p6b-20261123-140618/cargo-target": 2,
+        "/Users/rei": 0,
+        "/Users/rei/workspace/rei/weather-app": 0
+      }
+    },
+    {
+      "file": "Contents/Resources/icon.icns",
+      "path_matches": {
+        "/private/tmp/weather-p6b-20261123-140618/source": 0,
+        "/private/tmp/weather-p6b-20261123-140618/cargo-target": 0,
+        "/Users/rei": 0,
+        "/Users/rei/workspace/rei/weather-app": 0
+      }
+    },
+    {
+      "file": "Contents/Resources/LICENSE",
+      "path_matches": {
+        "/private/tmp/weather-p6b-20261123-140618/source": 0,
+        "/private/tmp/weather-p6b-20261123-140618/cargo-target": 0,
+        "/Users/rei": 0,
+        "/Users/rei/workspace/rei/weather-app": 0
+      }
+    },
+    {
+      "file": "Contents/Resources/CANDIDATE.txt",
+      "path_matches": {
+        "/private/tmp/weather-p6b-20261123-140618/source": 0,
+        "/private/tmp/weather-p6b-20261123-140618/cargo-target": 0,
+        "/Users/rei": 0,
+        "/Users/rei/workspace/rei/weather-app": 0
+      }
+    }
+  ],
+  "plist": {
+    "CFBundleDisplayName": "Weather",
+    "CFBundleExecutable": "weather.app",
+    "CFBundleIconFile": "icon.icns",
+    "CFBundleIdentifier": "dev.weather.desktop",
+    "CFBundleInfoDictionaryVersion": "6.0",
+    "CFBundleName": "Weather",
+    "CFBundlePackageType": "APPL",
+    "CFBundleShortVersionString": "0.1.4",
+    "CFBundleVersion": "0.1.4",
+    "LSApplicationCategoryType": "public.app-category.weather",
+    "LSMinimumSystemVersion": "15.0",
+    "NSHighResolutionCapable": true,
+    "NSPrincipalClass": "NSApplication"
+  },
+  "commands": [
+    {
+      "command": [
+        "file",
+        "/private/tmp/weather-p6b-20261123-140618/candidate/Weather.app/Contents/MacOS/weather.app"
+      ],
+      "exit": 0,
+      "stdout": "/private/tmp/weather-p6b-20261123-140618/candidate/Weather.app/Contents/MacOS/weather.app: Mach-O 64-bit executable arm64\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "lipo",
+        "-archs",
+        "/private/tmp/weather-p6b-20261123-140618/candidate/Weather.app/Contents/MacOS/weather.app"
+      ],
+      "exit": 0,
+      "stdout": "arm64\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        "/private/tmp/weather-p6b-20261123-140618/candidate/Weather.app"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "codesign",
+        "-dv",
+        "--verbose=4",
+        "/private/tmp/weather-p6b-20261123-140618/candidate/Weather.app"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "Executable=/private/tmp/weather-p6b-20261123-140618/candidate/Weather.app/Contents/MacOS/weather.app\nIdentifier=dev.weather.desktop\nFormat=app bundle with Mach-O thin (arm64)\nCodeDirectory v=20400 size=87052 flags=0x2(adhoc) hashes=2714+3 location=embedded\nVersionPlatform=1\nVersionMin=983040\nVersionSDK=1705216\nHash type=sha256 size=32\nCandidateCDHash sha256=5b5d528a329c297f8738622f8dca42193aa87893\nCandidateCDHashFull sha256=5b5d528a329c297f8738622f8dca42193aa8789343a0179f04d2cbbb8d294aa4\nHash choices=sha256\nCMSDigest=5b5d528a329c297f8738622f8dca42193aa8789343a0179f04d2cbbb8d294aa4\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=30638080\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=5b5d528a329c297f8738622f8dca42193aa87893\nSignature=adhoc\nInfo.plist entries=13\nTeamIdentifier=not set\nSealed Resources version=2 rules=13 files=3\nInternal requirements count=0 size=12\n"
+    },
+    {
+      "command": [
+        "hdiutil",
+        "verify",
+        "/private/tmp/weather-p6b-20261123-140618/candidate/Weather_0.1.4_aarch64-apple-darwin.dmg"
+      ],
+      "exit": 0,
+      "stdout": "\u6b63\u5728\u68c0\u67e5\u201cProtective Master Boot Record\uff08MBR\uff1a0\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\nProtective Master Boot Record\uff08MBR\uff1a0\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $659AC4D3\n\u6b63\u5728\u68c0\u67e5\u201cGPT Header\uff08Primary GPT Header\uff1a1\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n    GPT Header\uff08Primary GPT Header\uff1a1\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $C4866A71\n\u6b63\u5728\u68c0\u67e5\u201cGPT Partition Data\uff08Primary GPT Table\uff1a2\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\nGPT Partition Data\uff08Primary GPT Table\uff1a\u5df2\u9a8c\u8bc1CRC32 $1FFAC91E\n\u6b63\u5728\u68c0\u67e5\u201c\uff08Apple_Free\uff1a3\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n                      \uff08Apple_Free\uff1a3\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $00000000\n\u6b63\u5728\u68c0\u67e5\u201cdisk image\uff08Apple_APFS\uff1a4\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n            disk image\uff08Apple_APFS\uff1a4\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $2FB3C083\n\u6b63\u5728\u68c0\u67e5\u201c\uff08Apple_Free\uff1a5\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n                      \uff08Apple_Free\uff1a5\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $00000000\n\u6b63\u5728\u68c0\u67e5\u201cGPT Partition Data\uff08Backup GPT Table\uff1a6\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\nGPT Partition Data\uff08Backup GPT Table\uff1a\uff1a\u5df2\u9a8c\u8bc1CRC32 $1FFAC91E\n\u6b63\u5728\u68c0\u67e5\u201cGPT Header\uff08Backup GPT Header\uff1a7\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n     GPT Header\uff08Backup GPT Header\uff1a7\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $7E9EE3CF\n\u5df2\u9a8c\u8bc1CRC32 $D6F58773\n",
+      "stderr": "hdiutil: verify: checksum of \"/private/tmp/weather-p6b-20261123-140618/candidate/Weather_0.1.4_aarch64-apple-darwin.dmg\" is VALID\n"
+    }
+  ]
+}

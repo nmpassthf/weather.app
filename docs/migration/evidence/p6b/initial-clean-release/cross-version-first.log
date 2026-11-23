@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/Users/rei/workspace/rei/weather-app/scripts/packaging/verify-cross-version-macos.py", line 266, in <module>
+    verify(parser.parse_args())
+  File "/Users/rei/workspace/rei/weather-app/scripts/packaging/verify-cross-version-macos.py", line 194, in verify
+    cycle('old-initialize')
+  File "/Users/rei/workspace/rei/weather-app/scripts/packaging/verify-cross-version-macos.py", line 147, in cycle
+    status = json.loads(run([installed, 'daemon', 'probe', '--config', config, '--verbose']))
+  File "/Users/rei/workspace/rei/weather-app/scripts/packaging/verify-cross-version-macos.py", line 126, in run
+    assert result.returncode == expected, entry
+AssertionError: {'command': ['/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-c02mb_y3/Applications/weather.app', 'daemon', 'probe', '--config', '/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-c02mb_y3/home/.weather/config/weather.toml', '--verbose'], 'expected_exit': 0, 'exit': 1, 'stdout': '', 'stderr': 'weather.app: ipc.hmac_key must be at most 32 bytes\n'}

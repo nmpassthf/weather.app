@@ -1,0 +1,7 @@
+source=/Users/rei/workspace/rei/weather-app
+revision=d57cf7932e2a588208a026cb6cc59d9be40e924b
+run=/private/tmp/weather-p6b-20261123-140531
+来自 /Users/rei/workspace/rei/weather-app
+ * branch            d57cf7932e2a588208a026cb6cc59d9be40e924b -> FETCH_HEAD
+HEAD 目前位于 d57cf79 docs(packaging): preserve bounded candidate build and isolation evidence
+independent Git object inodes; no alternates

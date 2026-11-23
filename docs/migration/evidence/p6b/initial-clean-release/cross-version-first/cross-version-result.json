@@ -1,0 +1,41 @@
+{
+  "scope": "distinct source revision old/new/old CLI/schema/cache compatibility only",
+  "revisions": [
+    "3e9ba8cda3f75b67742f592d5698e4f9efabf8dc",
+    "d57cf7932e2a588208a026cb6cc59d9be40e924b"
+  ],
+  "binary_sha256": [
+    "72ec13bd2357230003abcfe318f9a1f262484b7f6113215355eab487cd824020",
+    "3f9c6ad85529460c56014bc8df3d29534bf8925f92eab414b6570ed1ca0b7b80"
+  ],
+  "commands": [
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-c02mb_y3/Applications/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-c02mb_y3/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "expected_exit": 0,
+      "exit": 1,
+      "stdout": "",
+      "stderr": "weather.app: ipc.hmac_key must be at most 32 bytes\n"
+    }
+  ],
+  "phases": [
+    {
+      "label": "old-initialize",
+      "pid": 34251,
+      "binary_sha256": "72ec13bd2357230003abcfe318f9a1f262484b7f6113215355eab487cd824020",
+      "final_exit": 1
+    }
+  ],
+  "gui_finder_ime": "NOT_RUN: locked session; no GUI launch attempted",
+  "gui_cache_read": "NOT_RUN: GUI not launched",
+  "system_service_migration": "NOT_RUN: prohibited by isolated scope",
+  "semver_note": "Both packages are 0.1.4; revisions and binary hashes differ.",
+  "result": "FAIL",
+  "failure": "AssertionError({'command': ['/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-c02mb_y3/Applications/weather.app', 'daemon', 'probe', '--config', '/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6b-isolated-c02mb_y3/home/.weather/config/weather.toml', '--verbose'], 'expected_exit': 0, 'exit': 1, 'stdout': '', 'stderr': 'weather.app: ipc.hmac_key must be at most 32 bytes\\n'})"
+}
