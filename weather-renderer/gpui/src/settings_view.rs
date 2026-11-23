@@ -24,6 +24,12 @@ impl Preview {
     fn settings_content(&self, cx: &mut Context<Self>) -> AnyElement {
         let busy = self.display.busy;
         div().id("diagnostics-scroll").max_h(px(500.)).overflow_y_scroll().flex().flex_col().gap_3()
+            .child(format!("应用版本：{}", crate::diagnostics::APP_VERSION))
+            .child(if self.display.fixture { "FIXTURE · 合成数据，无生产连接/任务" } else { "生产会话 · 状态来自任务桥" })
+            .child(format!("会话生命周期：{:?}", self.display.phase))
+            .child("任务：本地桥接任务的最近结果；取消不代表远端工作停止")
+            .children(self.display.tasks.lines().into_iter().map(|line| div().child(line)))
+            .child(Button::new("copy-diagnostics").label("复制脱敏诊断").on_click(cx.listener(|this, _, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(crate::diagnostics::copy_payload(&this.display))))))
             .child("主题")
             .child(div().flex().gap_2().children([(ThemePreference::System, "跟随系统"), (ThemePreference::Light, "浅色"), (ThemePreference::Dark, "深色")].into_iter().enumerate().map(|(index, (theme, label))| Button::new(("theme", index)).label(format!("{}{label}", if self.display.theme == theme { "● " } else { "" })).disabled(busy).on_click(cx.listener(move |this, _, _, cx| this.send(Command::Theme(theme), cx))))))
             .child("旧 WebView localStorage 不会自动导入；从旧版本直接升级请手动选择主题。")

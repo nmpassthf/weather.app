@@ -1,6 +1,7 @@
 //! Minimal production preview. No provider, RPC, database or process ownership here.
 mod chart_model;
 mod chart_view;
+mod diagnostics;
 #[cfg(feature = "gui-fixtures")]
 mod fixtures;
 mod image_model;
@@ -213,9 +214,13 @@ impl Preview {
             }
         });
         Theme::sync_system_appearance(Some(window), cx);
+        let display = DisplayState {
+            fixture: !matches!(mode, RunMode::Production),
+            ..Default::default()
+        };
         Self {
             mode,
-            display: DisplayState::default(),
+            display,
             charts,
             page_scroll: ScrollHandle::new(),
             image_buttons: std::collections::HashMap::new(),

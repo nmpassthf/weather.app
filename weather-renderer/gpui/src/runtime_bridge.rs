@@ -1,5 +1,6 @@
 //! One runtime owner, service, event subscription; independently cancellable reads.
 use crate::chart_model::{History, Request};
+use crate::diagnostics::{TaskKind, TaskState, Tasks};
 use crate::image_model::{ImageCache, ImageState, Picture};
 use std::collections::{HashMap, HashSet};
 use std::sync::{
@@ -29,6 +30,8 @@ pub(crate) enum Phase {
 #[derive(Clone, Debug)]
 pub(crate) struct DisplayState {
     pub phase: Phase,
+    pub tasks: Tasks,
+    pub fixture: bool,
     pub connection: String,
     pub station: Option<String>,
     pub weather: Option<WeatherSnapshot>,
@@ -56,6 +59,8 @@ impl Default for DisplayState {
     fn default() -> Self {
         Self {
             phase: Phase::Loading,
+            tasks: Tasks::default(),
+            fixture: false,
             connection: "连接中".into(),
             station: None,
             weather: None,
@@ -151,8 +156,8 @@ impl Bridge {
         let owner = runtime.spawn(async move {
             loop {
                 match open() {
-                    Ok(service) => { if let Err(error) = drive(service, receiver, closing, &states, &completion).await { publish(&states, |s| { s.phase = Phase::Closing; s.error = Some(format!("等待实际会话清理失败：{error}")); }); } return; }
-                    Err(error) => { publish(&states, |s| { s.phase = Phase::Failed; s.error = Some(error); }); tokio::select! { _ = closing.changed() => break, command = receiver.recv() => if command.is_none() { break; } } }
+                    Ok(service) => { if let Err(error) = drive(service, receiver, closing, &states, &completion).await { publish(&states, |s| { s.phase = Phase::Closing; s.tasks.set(TaskKind::Cleanup, TaskState::Failed); s.error = Some(format!("等待实际会话清理失败：{error}")); }); } return; }
+                    Err(error) => { publish(&states, |s| { s.phase = Phase::Failed; s.tasks.set(TaskKind::Read, TaskState::Failed); s.error = Some(error); }); tokio::select! { _ = closing.changed() => break, command = receiver.recv() => if command.is_none() { break; } } }
                 }
             }
             mark_closed(&states, &completion);
@@ -198,14 +203,26 @@ fn log(state: &mut DisplayState, message: String) {
     }
 }
 // Do not expose credentials, proxy URLs, raw provider payloads or arbitrary log text.
-fn redacted_config(config: &str) -> String {
+pub(crate) fn redacted_config(config: &str) -> String {
     fn scrub(value: &mut toml::Value) {
         match value {
             toml::Value::Table(table) => {
                 for (key, value) in table {
-                    if ["key", "proxy", "endpoint", "url"]
-                        .iter()
-                        .any(|word| key.to_ascii_lowercase().contains(word))
+                    if [
+                        "key",
+                        "proxy",
+                        "endpoint",
+                        "url",
+                        "token",
+                        "secret",
+                        "password",
+                        "credential",
+                        "path",
+                        "directory",
+                        "file",
+                    ]
+                    .iter()
+                    .any(|word| key.to_ascii_lowercase().contains(word))
                     {
                         *value = toml::Value::String("[已脱敏]".into());
                     } else {
@@ -214,6 +231,9 @@ fn redacted_config(config: &str) -> String {
                 }
             }
             toml::Value::Array(values) => values.iter_mut().for_each(scrub),
+            toml::Value::String(text) if text.contains(['/', '\\', '@']) => {
+                *text = "[已脱敏]".into();
+            }
             _ => {}
         }
     }
@@ -246,7 +266,7 @@ enum Reply {
         generation: u64,
         stations: Vec<StationRef>,
     },
-    Summaries(Vec<WeatherSnapshot>),
+    Summaries(Vec<WeatherSnapshot>, bool),
     Config(Box<AppConfig>),
     Diagnostics(Box<EngineStatus>, String),
     Debug(bool),
@@ -309,19 +329,24 @@ fn station_summaries(
             .map(|s| s.name)
             .collect();
         let mut snapshots = Vec::new();
+        let mut failed = false;
         for pair in names.chunks(2) {
             if let Some(second) = pair.get(1) {
                 let (a, b) = tokio::join!(
                     service.weather(pair[0].clone(), None, false),
                     service.weather(second.clone(), None, false)
                 );
+                failed |= a.is_err() || b.is_err();
                 snapshots.extend(a.ok());
                 snapshots.extend(b.ok());
-            } else if let Ok(snapshot) = service.weather(pair[0].clone(), None, false).await {
-                snapshots.push(snapshot);
+            } else {
+                match service.weather(pair[0].clone(), None, false).await {
+                    Ok(snapshot) => snapshots.push(snapshot),
+                    Err(_) => failed = true,
+                }
             }
         }
-        Ok(Reply::Summaries(snapshots))
+        Ok(Reply::Summaries(snapshots, failed))
     })
 }
 fn visible_selection(
@@ -357,10 +382,23 @@ async fn drive(
     tokio::pin!(termination);
     let mut events = service.subscribe();
     let service_closed = service.subscribe_closed();
+    publish(states, |s| {
+        s.tasks.set(TaskKind::Preferences, TaskState::Running)
+    });
     let preferences = tokio::task::spawn_blocking(|| {
         resolve_ui_preferences_path().and_then(UiPreferencesStore::open)
     })
     .await;
+    publish(states, |s| {
+        s.tasks.set(
+            TaskKind::Preferences,
+            if matches!(&preferences, Ok(Ok(_))) {
+                TaskState::Completed
+            } else {
+                TaskState::Failed
+            },
+        )
+    });
     match preferences {
         Ok(Ok(store)) => publish(states, |s| s.theme = store.preferences().theme),
         Ok(Err(error)) => publish(states, |s| {
@@ -382,6 +420,17 @@ async fn drive(
     let mut hidden = HashSet::new();
     let mut pending_selection = None;
     loop {
+        publish(states, |s| {
+            s.tasks.sync_active([
+                read.is_some(),
+                image.is_some(),
+                history.is_some(),
+                search.is_some(),
+                mutation.is_some(),
+                diagnostics.is_some(),
+                summaries.is_some(),
+            ])
+        });
         if *closing.borrow_and_update() {
             break;
         }
@@ -483,6 +532,7 @@ async fn drive(
                 }
             }
             result = async { read.as_mut().expect("guarded").await }, if read.is_some() => {
+                record_result(states, TaskKind::Read, &result);
                 read.take();
                 match result {
                     Ok(Ok(Reply::Boot(data, debug))) => {
@@ -500,6 +550,7 @@ async fn drive(
                 }
             }
             result = async { (&mut image.as_mut().expect("guarded").owner).await }, if image.is_some() => {
+                record_result(states, TaskKind::Image, &result);
                 image.take();
                 match result {
                     Ok(Ok(Reply::Image { id, station, generation: request_generation, result })) if request_generation == image_generation && station == states.borrow().station && states.borrow().image.id.as_ref() == Some(&id) => {
@@ -511,6 +562,7 @@ async fn drive(
                 }
             }
             result = async { history.as_mut().expect("guarded").await }, if history.is_some() => {
+                record_result(states, TaskKind::History, &result);
                 history.take();
                 publish(states, |s| match result {
                     Ok(Ok(Reply::History(request, result))) => s.history.complete(&request, *result),
@@ -518,21 +570,25 @@ async fn drive(
                 });
             }
             result = async { search.as_mut().expect("guarded").await }, if search.is_some() => {
+                record_result(states, TaskKind::Search, &result);
                 search.take(); publish(states, |s| apply_search(s, search_generation, result));
             }
             result = async { mutation.as_mut().expect("guarded").await }, if mutation.is_some() => {
+                record_result(states, TaskKind::Mutation, &result);
                 mutation.take(); let mut reload = false;
                 publish(states, |s| reload = apply_mutation(s, result));
                 if reload && pending_selection.is_none() { read = Some(bootstrap(service.clone())); }
             }
             result = async { diagnostics.as_mut().expect("guarded").await }, if diagnostics.is_some() => {
+                record_result(states, TaskKind::Diagnostics, &result);
                 diagnostics.take(); publish(states, |s| match result {
                     Ok(Ok(Reply::Diagnostics(status, text))) => { s.ready = status.ready; s.status = Some(*status); s.config_text = text; }
                     result => s.error = Some(reply_error(result)),
                 });
             }
             result = async { summaries.as_mut().expect("guarded").await }, if summaries.is_some() => {
-                summaries.take(); if let Ok(Ok(Reply::Summaries(snapshots))) = result { publish(states, |s| { for snapshot in snapshots { if let Some(station) = &snapshot.station { s.summaries.insert(station.name.clone(), snapshot); } } }); }
+                record_result(states, TaskKind::Summaries, &result);
+                summaries.take(); if let Ok(Ok(Reply::Summaries(snapshots, _))) = result { publish(states, |s| { for snapshot in snapshots { if let Some(station) = &snapshot.station { s.summaries.insert(station.name.clone(), snapshot); } } }); }
             }
             event = events.recv() => match event {
                 Ok(ServiceEvent::Connection(connection)) => publish(states, |s| s.connection = connection.into()),
@@ -554,6 +610,7 @@ async fn drive(
     }
     publish(states, |s| {
         s.phase = Phase::Closing;
+        s.tasks.closing();
         s.image = ImageState::default();
         s.connection = "正在清理本窗口拥有的会话…".into();
     });
@@ -566,8 +623,13 @@ async fn drive(
     cancel(&mut diagnostics).await;
     // Never abort a remote-successful mutation before core has reconciled it.
     if let Some(mutation) = mutation {
-        let _ = mutation.await;
+        let result = mutation.await;
+        record_result(states, TaskKind::Mutation, &result);
     }
+    publish(states, |s| {
+        s.tasks.cancelled();
+        s.tasks.set(TaskKind::Cleanup, TaskState::Running);
+    });
     drop(events);
     service.shutdown_owned().await;
     if service.shutdown_timed_out() {
@@ -613,6 +675,30 @@ fn start_history(service: GuiService, states: &watch::Sender<DisplayState>) -> O
         }
         Ok(Reply::History(request, Box::new(result)))
     }))
+}
+// Observe resolved task results, including nested history/image failures; no scheduling changes.
+fn record_result(
+    states: &watch::Sender<DisplayState>,
+    kind: TaskKind,
+    result: &Result<Result<Reply, String>, tokio::task::JoinError>,
+) {
+    let success = match result {
+        Ok(Ok(Reply::Image { result, .. })) => result.is_ok(),
+        Ok(Ok(Reply::History(_, result))) => result.is_ok(),
+        Ok(Ok(Reply::Summaries(_, failed))) => !failed,
+        Ok(Ok(_)) => true,
+        _ => false,
+    };
+    publish(states, |s| {
+        s.tasks.set(
+            kind,
+            if success {
+                TaskState::Completed
+            } else {
+                TaskState::Failed
+            },
+        )
+    });
 }
 fn reply_error(result: Result<Result<Reply, String>, tokio::task::JoinError>) -> String {
     match result {
@@ -712,7 +798,12 @@ async fn finish_close(
 
 fn mark_closed(states: &watch::Sender<DisplayState>, completion: &AtomicBool) {
     completion.store(true, Ordering::Release);
-    publish(states, |state| state.phase = Phase::Closed);
+    publish(states, |state| {
+        state.phase = Phase::Closed;
+        if state.tasks.get(TaskKind::Cleanup) == TaskState::Running {
+            state.tasks.set(TaskKind::Cleanup, TaskState::Completed);
+        }
+    });
     eprintln!("weather-gpui: Closed; actual core cleanup completed");
 }
 
@@ -738,6 +829,120 @@ async fn termination_signal() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn diagnostic_tasks_observe_real_success_failure_cancellation_and_close() {
+        let (states, updates) = watch::channel(DisplayState::default());
+        let mut read = Some(tokio::spawn(async { Ok(Reply::Debug(true)) }));
+        publish(&states, |s| {
+            s.tasks
+                .sync_active([read.is_some(), false, false, false, false, false, false])
+        });
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Read),
+            TaskState::Running
+        );
+        let result = read.take().unwrap().await;
+        record_result(&states, TaskKind::Read, &result);
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Read),
+            TaskState::Completed
+        );
+        let result = tokio::spawn(async { Err("token=secret /Users/private".into()) }).await;
+        record_result(&states, TaskKind::Diagnostics, &result);
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Diagnostics),
+            TaskState::Failed
+        );
+        let result = tokio::spawn(async { Ok(Reply::Summaries(vec![], true)) }).await;
+        record_result(&states, TaskKind::Summaries, &result);
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Summaries),
+            TaskState::Failed
+        );
+        let result = tokio::spawn(async {
+            Ok(Reply::Image {
+                id: "private".into(),
+                station: None,
+                generation: 0,
+                result: Err("secret".into()),
+            })
+        })
+        .await;
+        record_result(&states, TaskKind::Image, &result);
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Image),
+            TaskState::Failed
+        );
+        let result = tokio::spawn(async {
+            Ok(Reply::History(
+                Request {
+                    station: "private".into(),
+                    generation: 0,
+                    id: 1,
+                    before: None,
+                },
+                Box::new(Err("secret".into())),
+            ))
+        })
+        .await;
+        record_result(&states, TaskKind::History, &result);
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::History),
+            TaskState::Failed
+        );
+        let mut read = Some(tokio::spawn(std::future::pending::<Result<Reply, String>>()));
+        publish(&states, |s| {
+            s.tasks
+                .sync_active([read.is_some(), false, false, false, true, false, false]);
+            s.phase = Phase::Closing;
+            s.tasks.closing();
+        });
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Read),
+            TaskState::Cancelling
+        );
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Mutation),
+            TaskState::Running
+        );
+        cancel(&mut read).await;
+        record_result(
+            &states,
+            TaskKind::Mutation,
+            &Ok(Err("mutation failed".into())),
+        );
+        publish(&states, |s| {
+            s.tasks.cancelled();
+            s.tasks.set(TaskKind::Cleanup, TaskState::Running);
+        });
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Read),
+            TaskState::Cancelled
+        );
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Mutation),
+            TaskState::Failed
+        );
+        let (actual, closed) = watch::channel(false);
+        let completion = Arc::new(AtomicBool::new(false));
+        let done = completion.clone();
+        let owner = tokio::spawn(async move { finish_close(closed, &states, &done).await });
+        tokio::task::yield_now().await;
+        assert_eq!(updates.borrow().phase, Phase::Closing);
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Cleanup),
+            TaskState::Running
+        );
+        assert!(!completion.load(Ordering::Acquire));
+        actual.send_replace(true);
+        owner.await.unwrap().unwrap();
+        assert_eq!(updates.borrow().phase, Phase::Closed);
+        assert_eq!(
+            updates.borrow().tasks.get(TaskKind::Cleanup),
+            TaskState::Completed
+        );
+    }
+
     // Integration seam: core's GUI wait can finish before its Closed watch.
     #[tokio::test]
     async fn gui_wait_timeout_does_not_publish_closed_until_actual_cleanup() {
@@ -968,7 +1173,10 @@ impl Bridge {
     fn start_fixture(runtime: Handle, scenario: crate::fixtures::Scenario) -> (Self, Updates) {
         let (commands, mut receiver) = mpsc::channel(16);
         let (close, mut closing) = CloseSignal::channel();
-        let (states, updates) = watch::channel(DisplayState::default());
+        let (states, updates) = watch::channel(DisplayState {
+            fixture: true,
+            ..Default::default()
+        });
         let completion = close.completed.clone();
         let owner = runtime.spawn(async move {
             match scenario.state() {
@@ -1026,6 +1234,25 @@ mod fixture_entry_tests {
             .unwrap()
             .unwrap()
     }
+    #[tokio::test]
+    async fn diagnostic_fixture_export_never_initializes_production() {
+        let (bridge, mut updates) = Bridge::start_with_backend(
+            Handle::current(),
+            RunMode::fixture("normal").unwrap(),
+            || panic!("diagnostics initialized production"),
+        );
+        let state = next(&mut updates).await;
+        assert!(state.fixture);
+        bridge.send(Command::Diagnostics).unwrap();
+        let state = next(&mut updates).await;
+        let payload = crate::diagnostics::copy_payload(&state);
+        assert!(payload.contains("FIXTURE"));
+        assert!(payload.contains("engine_ready = false"));
+        assert!(!payload.contains("[tasks]"));
+        bridge.close.request();
+        while next(&mut updates).await.phase != Phase::Closed {}
+    }
+
     #[tokio::test]
     async fn all_p0_entries_bypass_production_and_close() {
         for name in [

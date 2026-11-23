@@ -31,6 +31,7 @@ impl Scenario {
     pub(crate) fn state(&self) -> anyhow::Result<DisplayState> {
         let mut state = DisplayState {
             phase: Phase::Ready,
+            fixture: true,
             connection: format!("FIXTURE · {} · 无生产连接", self.name),
             source: "本地合成夹具 · 非真实天气",
             ready: true,
