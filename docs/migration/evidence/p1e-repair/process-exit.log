@@ -1,0 +1,11 @@
+   Compiling weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.45s
+     Running unittests src/lib.rs (target/debug/deps/weather_gui_core-3fd67e73a693799b)
+
+running 1 test
+isolated process exit mode=probe: actual Closed then process::exit, child gone; elapsed=106.066666ms
+isolated process exit mode=readiness: actual Closed then process::exit, child gone; elapsed=118.892458ms
+isolated process exit mode=owned: actual Closed then process::exit, child gone; elapsed=6.142227292s
+test service::tests::process_exit_waits_for_owned_reap_and_cancels_probe_or_readiness ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 6.38s

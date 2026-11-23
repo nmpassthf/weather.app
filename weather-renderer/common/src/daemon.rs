@@ -171,42 +171,93 @@ impl DaemonSupervisor {
         serde_json::from_slice(&output.stdout).context("failed to parse daemon probe status")
     }
 
+    /// GUI connection setup has an absolute budget and a Closing signal, including probe.
+    /// Any owned child stays outside cancelled futures and is reaped off the Tokio worker.
+    pub async fn ready_until(
+        &self,
+        deadline: Instant,
+        mut closing: tokio::sync::watch::Receiver<bool>,
+    ) -> Result<ReadyDaemon> {
+        if *closing.borrow_and_update() {
+            bail!("renderer is closing");
+        }
+        let initial = tokio::select! {
+            result = self.probe_before(deadline) => result?,
+            _ = closing.changed() => bail!("renderer is closing"),
+        };
+        self.ensure_ready_controlled(initial, deadline, closing)
+            .await
+    }
+
     pub async fn ensure_ready(&self, initial: DaemonProbe) -> Result<ReadyDaemon> {
-        match initial.state {
-            DaemonProbeState::Running => Ok(ReadyDaemon {
+        let wait = if initial.state == DaemonProbeState::Starting {
+            startup_wait_duration(&initial)
+        } else {
+            Duration::from_millis(initial.startup_timeout_ms.max(1))
+        };
+        let deadline = readiness_deadline(wait)?;
+        let (_sender, closing) = tokio::sync::watch::channel(false);
+        self.ensure_ready_controlled(initial, deadline, closing)
+            .await
+    }
+
+    async fn ensure_ready_controlled(
+        &self,
+        initial: DaemonProbe,
+        deadline: Instant,
+        mut closing: tokio::sync::watch::Receiver<bool>,
+    ) -> Result<ReadyDaemon> {
+        if *closing.borrow_and_update() {
+            bail!("renderer is closing");
+        }
+        if Instant::now() >= deadline {
+            bail!("renderer connection deadline exceeded");
+        }
+        if initial.state == DaemonProbeState::Running {
+            return Ok(ReadyDaemon {
                 probe: initial,
                 ownership: EngineOwnership::Adopted,
-            }),
-            DaemonProbeState::NotRunning => {
-                let owner_token = correlation_id("tui-owner");
-                let foreground = self.start_foreground(&owner_token)?;
-                let wait = Duration::from_millis(initial.startup_timeout_ms.max(1));
-                let deadline = readiness_deadline(wait)?;
-                self.wait_for_readiness(
-                    deadline,
-                    initial.startup_timeout_ms,
-                    Some(SpawnedForeground {
-                        owner_token,
-                        foreground,
-                    }),
-                )
-                .await
-            }
-            DaemonProbeState::Starting => {
-                let wait = startup_wait_duration(&initial);
-                let deadline = readiness_deadline(wait)?;
-                self.wait_for_readiness(deadline, initial.startup_timeout_ms, None)
-                    .await
-            }
-            state => bail!(probe_state_error(state, initial.message.as_deref())),
+            });
         }
+        let wait = match initial.state {
+            DaemonProbeState::NotRunning => {
+                Duration::from_millis(initial.startup_timeout_ms.max(1))
+            }
+            DaemonProbeState::Starting => startup_wait_duration(&initial),
+            state => bail!(probe_state_error(state, initial.message.as_deref())),
+        };
+        let deadline = deadline.min(readiness_deadline(wait)?);
+        let mut spawned = if initial.state == DaemonProbeState::NotRunning {
+            // No await between the Closing recheck and acquiring child ownership.
+            if *closing.borrow_and_update() {
+                bail!("renderer is closing");
+            }
+            let owner_token = correlation_id("tui-owner");
+            Some(SpawnedForeground {
+                foreground: self.start_foreground(&owner_token)?,
+                owner_token,
+            })
+        } else {
+            None
+        };
+        let result = tokio::select! {
+            result = self.wait_for_readiness(deadline, initial.startup_timeout_ms, &mut spawned) => result,
+            _ = closing.changed() => Err(anyhow::anyhow!("renderer is closing")),
+        };
+        // Neither timeout nor a competing winner drops an Owned guard synchronously.
+        if let Some(spawned) = spawned {
+            tokio::task::spawn_blocking(move || drop(spawned))
+                .await
+                .context("foreground reap task failed")?;
+        }
+        result
     }
 
     async fn wait_for_readiness(
         &self,
         deadline: Instant,
         startup_timeout_ms: u64,
-        mut spawned: Option<SpawnedForeground>,
+        spawned: &mut Option<SpawnedForeground>,
     ) -> Result<ReadyDaemon> {
         loop {
             if Instant::now() >= deadline {
@@ -229,7 +280,6 @@ impl DaemonSupervisor {
                     });
                 }
                 ReadinessDecision::Adopted => {
-                    drop(spawned.take());
                     return Ok(ReadyDaemon {
                         probe,
                         ownership: EngineOwnership::Adopted,

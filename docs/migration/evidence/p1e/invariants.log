@@ -5,4 +5,3 @@ PASS: 14 command handler names/order unchanged; no block_on in Tauri adapter; in
  M weather-renderer/gui-core/src/service/tests.rs
  M weather-renderer/gui/src-tauri/src/lib.rs
 ?? docs/migration/evidence/p1e/
-

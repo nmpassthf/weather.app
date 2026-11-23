@@ -1,0 +1,2158 @@
+{
+  "schemaVersion": 1,
+  "runtime": "v26.11.1",
+  "TZ": "Asia/Shanghai",
+  "resolvedTimezone": "Asia/Shanghai",
+  "defaultNow": "2025-12-31T16:30:00.000Z",
+  "localNow": "Thu Jan 01 2026 00:30:00 GMT+0800 (中国标准时间)",
+  "specialValueEncoding": "Objects with $type preserve undefined, nonfinite numbers and Date inputs; missing object keys stay missing. Function-array cases apply the same arguments to each listed function.",
+  "sampleCount": 94,
+  "samples": [
+    {
+      "id": "history-existing-window",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 0
+          },
+          {
+            "time": "2026-07-20 09:00",
+            "temperature": 1
+          },
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 2
+          },
+          {
+            "time": "2026-07-20 07:00",
+            "temperature": 3
+          },
+          {
+            "time": "2026-07-20 06:00",
+            "temperature": 4
+          },
+          {
+            "time": "2026-07-20 05:00",
+            "temperature": 5
+          },
+          {
+            "time": "2026-07-20 04:00",
+            "temperature": 6
+          },
+          {
+            "time": "2026-07-20 03:00",
+            "temperature": 7
+          },
+          {
+            "time": "2026-07-20 02:00",
+            "temperature": 8
+          },
+          {
+            "time": "2026-07-20 01:00",
+            "temperature": 9
+          },
+          {
+            "time": "2026-07-20 00:00",
+            "temperature": 10
+          },
+          {
+            "time": "2026-07-19 23:00",
+            "temperature": 11
+          },
+          {
+            "time": "2026-07-19 22:00",
+            "temperature": 12
+          },
+          {
+            "time": "2026-07-19 21:00",
+            "temperature": 13
+          },
+          {
+            "time": "2026-07-19 20:00",
+            "temperature": 14
+          },
+          {
+            "time": "2026-07-19 19:00",
+            "temperature": 15
+          },
+          {
+            "time": "2026-07-19 18:00",
+            "temperature": 16
+          },
+          {
+            "time": "2026-07-19 17:00",
+            "temperature": 17
+          },
+          {
+            "time": "2026-07-19 16:00",
+            "temperature": 18
+          },
+          {
+            "time": "2026-07-19 15:00",
+            "temperature": 19
+          },
+          {
+            "time": "2026-07-19 14:00",
+            "temperature": 20
+          },
+          {
+            "time": "2026-07-19 13:00",
+            "temperature": 21
+          },
+          {
+            "time": "2026-07-19 12:00",
+            "temperature": 22
+          },
+          {
+            "time": "2026-07-19 11:00",
+            "temperature": 23
+          }
+        ],
+        18
+      ],
+      "output": [
+        {
+          "time": "2026-07-19 17:00",
+          "temperature": 17
+        },
+        {
+          "time": "2026-07-19 18:00",
+          "temperature": 16
+        },
+        {
+          "time": "2026-07-19 19:00",
+          "temperature": 15
+        },
+        {
+          "time": "2026-07-19 20:00",
+          "temperature": 14
+        },
+        {
+          "time": "2026-07-19 21:00",
+          "temperature": 13
+        },
+        {
+          "time": "2026-07-19 22:00",
+          "temperature": 12
+        },
+        {
+          "time": "2026-07-19 23:00",
+          "temperature": 11
+        },
+        {
+          "time": "2026-07-20 00:00",
+          "temperature": 10
+        },
+        {
+          "time": "2026-07-20 01:00",
+          "temperature": 9
+        },
+        {
+          "time": "2026-07-20 02:00",
+          "temperature": 8
+        },
+        {
+          "time": "2026-07-20 03:00",
+          "temperature": 7
+        },
+        {
+          "time": "2026-07-20 04:00",
+          "temperature": 6
+        },
+        {
+          "time": "2026-07-20 05:00",
+          "temperature": 5
+        },
+        {
+          "time": "2026-07-20 06:00",
+          "temperature": 4
+        },
+        {
+          "time": "2026-07-20 07:00",
+          "temperature": 3
+        },
+        {
+          "time": "2026-07-20 08:00",
+          "temperature": 2
+        },
+        {
+          "time": "2026-07-20 09:00",
+          "temperature": 1
+        },
+        {
+          "time": "2026-07-20 10:00",
+          "temperature": 0
+        }
+      ]
+    },
+    {
+      "id": "history-existing-ascending",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 07:00",
+            "temperature": 3
+          },
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 2
+          },
+          {
+            "time": "2026-07-20 09:00",
+            "temperature": 1
+          },
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 0
+          }
+        ],
+        3
+      ],
+      "output": [
+        {
+          "time": "2026-07-20 08:00",
+          "temperature": 2
+        },
+        {
+          "time": "2026-07-20 09:00",
+          "temperature": 1
+        },
+        {
+          "time": "2026-07-20 10:00",
+          "temperature": 0
+        }
+      ]
+    },
+    {
+      "id": "history-existing-legacy",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "10:00",
+            "temperature": 10
+          },
+          {
+            "time": "09:00",
+            "temperature": 9
+          },
+          {
+            "time": "08:00",
+            "temperature": 8
+          },
+          {
+            "time": "07:00",
+            "temperature": 7
+          }
+        ],
+        3
+      ],
+      "output": [
+        {
+          "time": "08:00",
+          "temperature": 8
+        },
+        {
+          "time": "09:00",
+          "temperature": 9
+        },
+        {
+          "time": "10:00",
+          "temperature": 10
+        }
+      ]
+    },
+    {
+      "id": "history-existing-nonfinite",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": {
+              "$type": "number",
+              "value": "NaN"
+            }
+          },
+          {
+            "time": "2026-07-20 09:00"
+          },
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 28
+          }
+        ]
+      ],
+      "output": [
+        {
+          "time": "2026-07-20 08:00",
+          "temperature": 28
+        }
+      ]
+    },
+    {
+      "id": "history-stable",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 21,
+            "humidity": 50
+          },
+          {
+            "time": "2026-07-20 09:00",
+            "temperature": 20,
+            "pressure": 1000
+          },
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 22,
+            "rain_1h": null
+          }
+        ],
+        3
+      ],
+      "output": [
+        {
+          "time": "2026-07-20 09:00",
+          "temperature": 20,
+          "pressure": 1000
+        },
+        {
+          "time": "2026-07-20 10:00",
+          "temperature": 21,
+          "humidity": 50
+        },
+        {
+          "time": "2026-07-20 10:00",
+          "temperature": 22,
+          "rain_1h": null
+        }
+      ]
+    },
+    {
+      "id": "history-one-invalid-whole-fallback",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 8
+          },
+          {
+            "time": "2026-02-30 09:00",
+            "temperature": 9
+          },
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 10
+          }
+        ],
+        2
+      ],
+      "output": [
+        {
+          "time": "2026-02-30 09:00",
+          "temperature": 9
+        },
+        {
+          "time": "2026-07-20 08:00",
+          "temperature": 8
+        }
+      ]
+    },
+    {
+      "id": "history-filter-before-date-validation",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "bad",
+            "temperature": {
+              "$type": "number",
+              "value": "Infinity"
+            }
+          },
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 10
+          },
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 8
+          }
+        ]
+      ],
+      "output": [
+        {
+          "time": "2026-07-20 08:00",
+          "temperature": 8
+        },
+        {
+          "time": "2026-07-20 10:00",
+          "temperature": 10
+        }
+      ]
+    },
+    {
+      "id": "history-limit-0",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 0
+          },
+          {
+            "time": "2026-07-20 09:00",
+            "temperature": 1
+          },
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 2
+          }
+        ],
+        0
+      ],
+      "output": []
+    },
+    {
+      "id": "history-limit--1",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 0
+          },
+          {
+            "time": "2026-07-20 09:00",
+            "temperature": 1
+          },
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 2
+          }
+        ],
+        -1
+      ],
+      "output": []
+    },
+    {
+      "id": "history-limit-1",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 0
+          },
+          {
+            "time": "2026-07-20 09:00",
+            "temperature": 1
+          },
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 2
+          }
+        ],
+        1
+      ],
+      "output": [
+        {
+          "time": "2026-07-20 10:00",
+          "temperature": 0
+        }
+      ]
+    },
+    {
+      "id": "history-limit-1.9",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-07-20 10:00",
+            "temperature": 0
+          },
+          {
+            "time": "2026-07-20 09:00",
+            "temperature": 1
+          },
+          {
+            "time": "2026-07-20 08:00",
+            "temperature": 2
+          }
+        ],
+        1.9
+      ],
+      "output": [
+        {
+          "time": "2026-07-20 10:00",
+          "temperature": 0
+        }
+      ]
+    },
+    {
+      "id": "history-null-and-inf",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": null,
+            "temperature": 10
+          },
+          {
+            "time": "x",
+            "temperature": null
+          },
+          {
+            "time": "y",
+            "temperature": {
+              "$type": "number",
+              "value": "-Infinity"
+            }
+          },
+          {
+            "time": "z",
+            "temperature": -3
+          }
+        ]
+      ],
+      "output": [
+        {
+          "time": "z",
+          "temperature": -3
+        },
+        {
+          "time": null,
+          "temperature": 10
+        }
+      ]
+    },
+    {
+      "id": "history-timestamp-suffix",
+      "function": "recentTemperatureHistoryRows",
+      "input": [
+        [
+          {
+            "time": "2026-7-20T9:00:05+08:00",
+            "temperature": 1
+          },
+          {
+            "time": "2026-7-20 9:00:04Z",
+            "temperature": 2
+          }
+        ]
+      ],
+      "output": [
+        {
+          "time": "2026-7-20 9:00:04Z",
+          "temperature": 2
+        },
+        {
+          "time": "2026-7-20T9:00:05+08:00",
+          "temperature": 1
+        }
+      ]
+    },
+    {
+      "id": "ticks-18",
+      "function": "temperatureHistoryTickIndices",
+      "input": [
+        18
+      ],
+      "output": [
+        0,
+        3,
+        6,
+        9,
+        12,
+        15
+      ]
+    },
+    {
+      "id": "ticks-8",
+      "function": "temperatureHistoryTickIndices",
+      "input": [
+        8
+      ],
+      "output": [
+        0,
+        4,
+        7
+      ]
+    },
+    {
+      "id": "ticks-2",
+      "function": "temperatureHistoryTickIndices",
+      "input": [
+        2
+      ],
+      "output": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "ticks-0",
+      "function": "temperatureHistoryTickIndices",
+      "input": [
+        0
+      ],
+      "output": []
+    },
+    {
+      "id": "ticks-1",
+      "function": "temperatureHistoryTickIndices",
+      "input": [
+        1
+      ],
+      "output": [
+        0
+      ]
+    },
+    {
+      "id": "ticks-9",
+      "function": "temperatureHistoryTickIndices",
+      "input": [
+        9
+      ],
+      "output": [
+        0,
+        2,
+        4,
+        6,
+        8
+      ]
+    },
+    {
+      "id": "sg-existing-real-preservation",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          20,
+          21,
+          24,
+          29,
+          36
+        ],
+        2
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": 20,
+          "virtual": false
+        },
+        {
+          "position": 0.3333333333333333,
+          "temperature": 20.229629629629628,
+          "virtual": true
+        },
+        {
+          "position": 0.6666666666666666,
+          "temperature": 20.48148148148148,
+          "virtual": true
+        },
+        {
+          "position": 1,
+          "temperature": 21,
+          "virtual": false
+        },
+        {
+          "position": 1.3333333333333333,
+          "temperature": 21.807407407407403,
+          "virtual": true
+        },
+        {
+          "position": 1.6666666666666665,
+          "temperature": 22.792592592592595,
+          "virtual": true
+        },
+        {
+          "position": 2,
+          "temperature": 24,
+          "virtual": false
+        },
+        {
+          "position": 2.3333333333333335,
+          "temperature": 25.57777777777778,
+          "virtual": true
+        },
+        {
+          "position": 2.6666666666666665,
+          "temperature": 27.377777777777776,
+          "virtual": true
+        },
+        {
+          "position": 3,
+          "temperature": 29,
+          "virtual": false
+        },
+        {
+          "position": 3.3333333333333335,
+          "temperature": 31.207407407407405,
+          "virtual": true
+        },
+        {
+          "position": 3.6666666666666665,
+          "temperature": 34.03703703703703,
+          "virtual": true
+        },
+        {
+          "position": 4,
+          "temperature": 36,
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "sg-existing-curved-midpoint",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          0,
+          1,
+          4,
+          9,
+          16
+        ],
+        1
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": 0,
+          "virtual": false
+        },
+        {
+          "position": 0.5,
+          "temperature": 0.3375,
+          "virtual": true
+        },
+        {
+          "position": 1,
+          "temperature": 1,
+          "virtual": false
+        },
+        {
+          "position": 1.5,
+          "temperature": 2.275,
+          "virtual": true
+        },
+        {
+          "position": 2,
+          "temperature": 4,
+          "virtual": false
+        },
+        {
+          "position": 2.5,
+          "temperature": 6.475,
+          "virtual": true
+        },
+        {
+          "position": 3,
+          "temperature": 9,
+          "virtual": false
+        },
+        {
+          "position": 3.5,
+          "temperature": 12.637500000000001,
+          "virtual": true
+        },
+        {
+          "position": 4,
+          "temperature": 16,
+          "virtual": false
+        }
+      ],
+      "existingAssertion": {
+        "position": 1.5,
+        "temperature": 2.275,
+        "matcher": "toBeCloseTo",
+        "digits": 6
+      }
+    },
+    {
+      "id": "sg-existing-global-clamp",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          10,
+          30,
+          11,
+          29,
+          12
+        ]
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": 10,
+          "virtual": false
+        },
+        {
+          "position": 0.2,
+          "temperature": 12.2368,
+          "virtual": true
+        },
+        {
+          "position": 0.4,
+          "temperature": 16.9824,
+          "virtual": true
+        },
+        {
+          "position": 0.6,
+          "temperature": 22.609600000000004,
+          "virtual": true
+        },
+        {
+          "position": 0.8,
+          "temperature": 27.491200000000003,
+          "virtual": true
+        },
+        {
+          "position": 1,
+          "temperature": 30,
+          "virtual": false
+        },
+        {
+          "position": 1.2,
+          "temperature": 28.5136,
+          "virtual": true
+        },
+        {
+          "position": 1.4,
+          "temperature": 23.844799999999996,
+          "virtual": true
+        },
+        {
+          "position": 1.6,
+          "temperature": 18.019199999999998,
+          "virtual": true
+        },
+        {
+          "position": 1.8,
+          "temperature": 13.062399999999998,
+          "virtual": true
+        },
+        {
+          "position": 2,
+          "temperature": 11,
+          "virtual": false
+        },
+        {
+          "position": 2.2,
+          "temperature": 13.0224,
+          "virtual": true
+        },
+        {
+          "position": 2.4,
+          "temperature": 17.7152,
+          "virtual": true
+        },
+        {
+          "position": 2.6,
+          "temperature": 23.196800000000007,
+          "virtual": true
+        },
+        {
+          "position": 2.8,
+          "temperature": 27.585600000000003,
+          "virtual": true
+        },
+        {
+          "position": 3,
+          "temperature": 29,
+          "virtual": false
+        },
+        {
+          "position": 3.2,
+          "temperature": 26.832,
+          "virtual": true
+        },
+        {
+          "position": 3.4,
+          "temperature": 22.655999999999995,
+          "virtual": true
+        },
+        {
+          "position": 3.6,
+          "temperature": 17.863999999999997,
+          "virtual": true
+        },
+        {
+          "position": 3.8,
+          "temperature": 13.847999999999999,
+          "virtual": true
+        },
+        {
+          "position": 4,
+          "temperature": 12,
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "sg-empty",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        []
+      ],
+      "output": []
+    },
+    {
+      "id": "sg-single",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          -3
+        ]
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": -3,
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "sg-two",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          0,
+          10
+        ],
+        1
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": 0,
+          "virtual": false
+        },
+        {
+          "position": 0.5,
+          "temperature": 5,
+          "virtual": true
+        },
+        {
+          "position": 1,
+          "temperature": 10,
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "sg-four",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          -2,
+          0,
+          4,
+          1
+        ],
+        1
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": -2,
+          "virtual": false
+        },
+        {
+          "position": 0.5,
+          "temperature": -1.125,
+          "virtual": true
+        },
+        {
+          "position": 1,
+          "temperature": 0,
+          "virtual": false
+        },
+        {
+          "position": 1.5,
+          "temperature": 2.3125,
+          "virtual": true
+        },
+        {
+          "position": 2,
+          "temperature": 4,
+          "virtual": false
+        },
+        {
+          "position": 2.5,
+          "temperature": 2.9375,
+          "virtual": true
+        },
+        {
+          "position": 3,
+          "temperature": 1,
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "sg-clamped-plateau",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          0,
+          0,
+          10,
+          10,
+          10
+        ],
+        2
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": 0,
+          "virtual": false
+        },
+        {
+          "position": 0.3333333333333333,
+          "temperature": 0.07407407407407407,
+          "virtual": true
+        },
+        {
+          "position": 0.6666666666666666,
+          "temperature": 0,
+          "virtual": true
+        },
+        {
+          "position": 1,
+          "temperature": 0,
+          "virtual": false
+        },
+        {
+          "position": 1.3333333333333333,
+          "temperature": 2.814814814814815,
+          "virtual": true
+        },
+        {
+          "position": 1.6666666666666665,
+          "temperature": 7.185185185185184,
+          "virtual": true
+        },
+        {
+          "position": 2,
+          "temperature": 10,
+          "virtual": false
+        },
+        {
+          "position": 2.3333333333333335,
+          "temperature": 10,
+          "virtual": true
+        },
+        {
+          "position": 2.6666666666666665,
+          "temperature": 9.925925925925926,
+          "virtual": true
+        },
+        {
+          "position": 3,
+          "temperature": 10,
+          "virtual": false
+        },
+        {
+          "position": 3.3333333333333335,
+          "temperature": 10,
+          "virtual": true
+        },
+        {
+          "position": 3.6666666666666665,
+          "temperature": 10,
+          "virtual": true
+        },
+        {
+          "position": 4,
+          "temperature": 10,
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "sg-floor",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          0,
+          1
+        ],
+        1.9
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": 0,
+          "virtual": false
+        },
+        {
+          "position": 0.5,
+          "temperature": 0.5,
+          "virtual": true
+        },
+        {
+          "position": 1,
+          "temperature": 1,
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "sg-negative-count",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          0,
+          1
+        ],
+        -1
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": 0,
+          "virtual": false
+        },
+        {
+          "position": 1,
+          "temperature": 1,
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "sg-nan",
+      "function": "savitzkyGolayTemperaturePlotSamples",
+      "input": [
+        [
+          0,
+          {
+            "$type": "number",
+            "value": "NaN"
+          }
+        ],
+        1
+      ],
+      "output": [
+        {
+          "position": 0,
+          "temperature": 0,
+          "virtual": false
+        },
+        {
+          "position": 0.5,
+          "temperature": {
+            "$type": "number",
+            "value": "NaN"
+          },
+          "virtual": true
+        },
+        {
+          "position": 1,
+          "temperature": {
+            "$type": "number",
+            "value": "NaN"
+          },
+          "virtual": false
+        }
+      ]
+    },
+    {
+      "id": "date-empty",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        null,
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "—",
+        "multiDayDateTimeLabel": "—",
+        "calendarDateIso": null
+      }
+    },
+    {
+      "id": "date-undefined",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        {
+          "$type": "undefined"
+        },
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "—",
+        "multiDayDateTimeLabel": "—",
+        "calendarDateIso": null
+      }
+    },
+    {
+      "id": "date-blank",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "  ",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "—",
+        "multiDayDateTimeLabel": "—",
+        "calendarDateIso": null
+      }
+    },
+    {
+      "id": "date-invalid",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "  nonsense  ",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "nonsense",
+        "multiDayDateTimeLabel": "nonsense",
+        "calendarDateIso": null
+      }
+    },
+    {
+      "id": "date-invalid-day",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-02-29",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "2026-02-29",
+        "multiDayDateTimeLabel": "2026-02-29",
+        "calendarDateIso": null
+      }
+    },
+    {
+      "id": "date-leap",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2024年2月29日",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "2024-02-29",
+        "multiDayDateTimeLabel": "2024-02-29",
+        "calendarDateIso": "2024-02-29"
+      }
+    },
+    {
+      "id": "date-local-today",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-01-01",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "今天",
+        "multiDayDateTimeLabel": "今天",
+        "calendarDateIso": "2026-01-01"
+      }
+    },
+    {
+      "id": "date-yesterday",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2025-12-31",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "昨天",
+        "multiDayDateTimeLabel": "昨天",
+        "calendarDateIso": "2025-12-31"
+      }
+    },
+    {
+      "id": "date-tomorrow",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-01-02",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "明天",
+        "multiDayDateTimeLabel": "明天",
+        "calendarDateIso": "2026-01-02"
+      }
+    },
+    {
+      "id": "date-weekday-start",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-01-03",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "星期六",
+        "multiDayDateTimeLabel": "星期六",
+        "calendarDateIso": "2026-01-03"
+      }
+    },
+    {
+      "id": "date-weekday-end",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-01-08",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "星期四",
+        "multiDayDateTimeLabel": "星期四",
+        "calendarDateIso": "2026-01-08"
+      }
+    },
+    {
+      "id": "date-specific-plus-eight",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-01-09",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "2026-01-09",
+        "multiDayDateTimeLabel": "2026-01-09",
+        "calendarDateIso": "2026-01-09"
+      }
+    },
+    {
+      "id": "date-nearest-previous",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "12-31",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "昨天",
+        "multiDayDateTimeLabel": "昨天",
+        "calendarDateIso": "2025-12-31"
+      }
+    },
+    {
+      "id": "date-nearest-next",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "01/02",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "明天",
+        "multiDayDateTimeLabel": "明天",
+        "calendarDateIso": "2026-01-02"
+      }
+    },
+    {
+      "id": "date-partial-leap",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "02-29",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "02-29",
+        "multiDayDateTimeLabel": "02-29",
+        "calendarDateIso": null
+      }
+    },
+    {
+      "id": "date-year-0099",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "0099-01-01",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "0099-01-01",
+        "multiDayDateTimeLabel": "0099-01-01",
+        "calendarDateIso": null
+      }
+    },
+    {
+      "id": "date-trailing-zone",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-01-01T1:02:03+08:00",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "今天",
+        "multiDayDateTimeLabel": "今天 1:02:03",
+        "calendarDateIso": "2026-01-01"
+      }
+    },
+    {
+      "id": "date-invalid-time-not-validated",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-01-01 99:99:99",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "今天",
+        "multiDayDateTimeLabel": "今天 99:99:99",
+        "calendarDateIso": "2026-01-01"
+      }
+    },
+    {
+      "id": "date-mixed-separator",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026/1.1",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "今天",
+        "multiDayDateTimeLabel": "今天",
+        "calendarDateIso": "2026-01-01"
+      }
+    },
+    {
+      "id": "date-invalid-boundary",
+      "function": [
+        "multiDayDateLabel",
+        "multiDayDateTimeLabel",
+        "calendarDateIso"
+      ],
+      "input": [
+        "2026-01-01garbage",
+        {
+          "$type": "Date",
+          "iso": "2025-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": {
+        "multiDayDateLabel": "2026-01-01garbage",
+        "multiDayDateTimeLabel": "2026-01-01garbage",
+        "calendarDateIso": null
+      }
+    },
+    {
+      "id": "date-nearest-year-tie-multiDayDateLabel",
+      "function": "multiDayDateLabel",
+      "input": [
+        "07-02",
+        {
+          "$type": "Date",
+          "iso": "2023-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": "2023-07-02"
+    },
+    {
+      "id": "date-nearest-year-tie-multiDayDateTimeLabel",
+      "function": "multiDayDateTimeLabel",
+      "input": [
+        "07-02",
+        {
+          "$type": "Date",
+          "iso": "2023-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": "2023-07-02"
+    },
+    {
+      "id": "date-nearest-year-tie-calendarDateIso",
+      "function": "calendarDateIso",
+      "input": [
+        "07-02",
+        {
+          "$type": "Date",
+          "iso": "2023-12-31T16:30:00.000Z"
+        }
+      ],
+      "output": "2023-07-02"
+    },
+    {
+      "id": "date-invalid-now",
+      "function": "calendarDateIso",
+      "input": [
+        "01-01",
+        {
+          "$type": "Date",
+          "value": "Invalid Date"
+        }
+      ],
+      "output": "1970-01-01"
+    },
+    {
+      "id": "air-existing-slots",
+      "function": "pollutantReadings",
+      "input": [
+        {
+          "aqi": 46,
+          "pm2_5": 18,
+          "co": 0.7,
+          "no2": null
+        }
+      ],
+      "output": [
+        {
+          "label": "PM2.5",
+          "reading": 18,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "PM10",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "NO₂",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "SO₂",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "CO",
+          "reading": 0.7,
+          "unit": "mg/m³"
+        },
+        {
+          "label": "O₃",
+          "reading": null,
+          "unit": "µg/m³"
+        }
+      ]
+    },
+    {
+      "id": "air-existing-no-invention",
+      "function": "pollutantReadings",
+      "input": [
+        {
+          "aqi": 46,
+          "category": "优"
+        }
+      ],
+      "output": [
+        {
+          "label": "PM2.5",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "PM10",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "NO₂",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "SO₂",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "CO",
+          "reading": null,
+          "unit": "mg/m³"
+        },
+        {
+          "label": "O₃",
+          "reading": null,
+          "unit": "µg/m³"
+        }
+      ]
+    },
+    {
+      "id": "air-existing-nonfinite",
+      "function": "pollutantReadings",
+      "input": [
+        {
+          "pm10": {
+            "$type": "number",
+            "value": "NaN"
+          },
+          "o3": {
+            "$type": "number",
+            "value": "Infinity"
+          }
+        }
+      ],
+      "output": [
+        {
+          "label": "PM2.5",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "PM10",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "NO₂",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "SO₂",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "CO",
+          "reading": null,
+          "unit": "mg/m³"
+        },
+        {
+          "label": "O₃",
+          "reading": null,
+          "unit": "µg/m³"
+        }
+      ]
+    },
+    {
+      "id": "air-null",
+      "function": "pollutantReadings",
+      "input": [
+        null
+      ],
+      "output": [
+        {
+          "label": "PM2.5",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "PM10",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "NO₂",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "SO₂",
+          "reading": null,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "CO",
+          "reading": null,
+          "unit": "mg/m³"
+        },
+        {
+          "label": "O₃",
+          "reading": null,
+          "unit": "µg/m³"
+        }
+      ]
+    },
+    {
+      "id": "air-preserve-negative-zero",
+      "function": "pollutantReadings",
+      "input": [
+        {
+          "pm2_5": -1,
+          "pm10": 0,
+          "no2": 1,
+          "so2": 2,
+          "co": 0.7,
+          "o3": 3
+        }
+      ],
+      "output": [
+        {
+          "label": "PM2.5",
+          "reading": -1,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "PM10",
+          "reading": 0,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "NO₂",
+          "reading": 1,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "SO₂",
+          "reading": 2,
+          "unit": "µg/m³"
+        },
+        {
+          "label": "CO",
+          "reading": 0.7,
+          "unit": "mg/m³"
+        },
+        {
+          "label": "O₃",
+          "reading": 3,
+          "unit": "µg/m³"
+        }
+      ]
+    },
+    {
+      "id": "aqi-undefined",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        {
+          "$type": "undefined"
+        }
+      ],
+      "output": "none"
+    },
+    {
+      "id": "aqi-null",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        null
+      ],
+      "output": "none"
+    },
+    {
+      "id": "aqi--Infinity",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        {
+          "$type": "number",
+          "value": "-Infinity"
+        }
+      ],
+      "output": "good"
+    },
+    {
+      "id": "aqi--1",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        -1
+      ],
+      "output": "good"
+    },
+    {
+      "id": "aqi-0",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        0
+      ],
+      "output": "good"
+    },
+    {
+      "id": "aqi-50",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        50
+      ],
+      "output": "good"
+    },
+    {
+      "id": "aqi-50.1",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        50.1
+      ],
+      "output": "moderate"
+    },
+    {
+      "id": "aqi-100",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        100
+      ],
+      "output": "moderate"
+    },
+    {
+      "id": "aqi-100.1",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        100.1
+      ],
+      "output": "poor"
+    },
+    {
+      "id": "aqi-Infinity",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        {
+          "$type": "number",
+          "value": "Infinity"
+        }
+      ],
+      "output": "poor"
+    },
+    {
+      "id": "aqi-NaN",
+      "function": "aqiLevel (private source extraction)",
+      "input": [
+        {
+          "$type": "number",
+          "value": "NaN"
+        }
+      ],
+      "output": "poor"
+    },
+    {
+      "id": "atmosphere-晴",
+      "function": "weatherAtmosphere",
+      "input": [
+        "晴"
+      ],
+      "output": "clear"
+    },
+    {
+      "id": "atmosphere-Partly cloudy",
+      "function": "weatherAtmosphere",
+      "input": [
+        "Partly cloudy"
+      ],
+      "output": "cloudy"
+    },
+    {
+      "id": "atmosphere-小雨",
+      "function": "weatherAtmosphere",
+      "input": [
+        "小雨"
+      ],
+      "output": "rain"
+    },
+    {
+      "id": "atmosphere-Thunderstorm",
+      "function": "weatherAtmosphere",
+      "input": [
+        "Thunderstorm"
+      ],
+      "output": "storm"
+    },
+    {
+      "id": "atmosphere-雨夹雪",
+      "function": "weatherAtmosphere",
+      "input": [
+        "雨夹雪"
+      ],
+      "output": "snow"
+    },
+    {
+      "id": "atmosphere-轻雾",
+      "function": "weatherAtmosphere",
+      "input": [
+        "轻雾"
+      ],
+      "output": "fog"
+    },
+    {
+      "id": "atmosphere-雷阵雨",
+      "function": "weatherAtmosphere",
+      "input": [
+        "雷阵雨"
+      ],
+      "output": "storm"
+    },
+    {
+      "id": "atmosphere-null",
+      "function": "weatherAtmosphere",
+      "input": [
+        null
+      ],
+      "output": "unknown"
+    },
+    {
+      "id": "atmosphere-—",
+      "function": "weatherAtmosphere",
+      "input": [
+        "—"
+      ],
+      "output": "unknown"
+    },
+    {
+      "id": "atmosphere-雷雪雨雾云晴",
+      "function": "weatherAtmosphere",
+      "input": [
+        "雷雪雨雾云晴"
+      ],
+      "output": "storm"
+    },
+    {
+      "id": "atmosphere-冰雹 rain",
+      "function": "weatherAtmosphere",
+      "input": [
+        "冰雹 rain"
+      ],
+      "output": "snow"
+    },
+    {
+      "id": "atmosphere-沙尘晴",
+      "function": "weatherAtmosphere",
+      "input": [
+        "沙尘晴"
+      ],
+      "output": "fog"
+    },
+    {
+      "id": "atmosphere-DRIZZLE",
+      "function": "weatherAtmosphere",
+      "input": [
+        "DRIZZLE"
+      ],
+      "output": "rain"
+    },
+    {
+      "id": "atmosphere-clearly",
+      "function": "weatherAtmosphere",
+      "input": [
+        "clearly"
+      ],
+      "output": "clear"
+    },
+    {
+      "id": "description-first-usable",
+      "function": "usableWeatherDescription",
+      "input": [
+        {
+          "$type": "undefined"
+        },
+        null,
+        " ",
+        "-",
+        "--",
+        "—",
+        "  雨夹雪  ",
+        "晴"
+      ],
+      "output": "雨夹雪"
+    },
+    {
+      "id": "description-none",
+      "function": "usableWeatherDescription",
+      "input": [
+        null,
+        "-",
+        "--",
+        "—",
+        ""
+      ],
+      "output": null
+    },
+    {
+      "id": "description-not-special",
+      "function": "usableWeatherDescription",
+      "input": [
+        "---",
+        "晴"
+      ],
+      "output": "---"
+    },
+    {
+      "id": "asset-晴",
+      "function": "weatherAsset",
+      "input": [
+        "晴"
+      ],
+      "output": "assets/weather/clear.svg",
+      "comparison": "Only checkout-specific file URL prefix removed; relative SVG key compared exactly."
+    },
+    {
+      "id": "asset-云",
+      "function": "weatherAsset",
+      "input": [
+        "云"
+      ],
+      "output": "assets/weather/cloudy.svg",
+      "comparison": "Only checkout-specific file URL prefix removed; relative SVG key compared exactly."
+    },
+    {
+      "id": "asset-雨",
+      "function": "weatherAsset",
+      "input": [
+        "雨"
+      ],
+      "output": "assets/weather/rain.svg",
+      "comparison": "Only checkout-specific file URL prefix removed; relative SVG key compared exactly."
+    },
+    {
+      "id": "asset-雷",
+      "function": "weatherAsset",
+      "input": [
+        "雷"
+      ],
+      "output": "assets/weather/storm.svg",
+      "comparison": "Only checkout-specific file URL prefix removed; relative SVG key compared exactly."
+    },
+    {
+      "id": "asset-雪",
+      "function": "weatherAsset",
+      "input": [
+        "雪"
+      ],
+      "output": "assets/weather/snow.svg",
+      "comparison": "Only checkout-specific file URL prefix removed; relative SVG key compared exactly."
+    },
+    {
+      "id": "asset-雾",
+      "function": "weatherAsset",
+      "input": [
+        "雾"
+      ],
+      "output": "assets/weather/fog.svg",
+      "comparison": "Only checkout-specific file URL prefix removed; relative SVG key compared exactly."
+    },
+    {
+      "id": "asset-null",
+      "function": "weatherAsset",
+      "input": [
+        null
+      ],
+      "output": "assets/weather/unknown.svg",
+      "comparison": "Only checkout-specific file URL prefix removed; relative SVG key compared exactly."
+    }
+  ],
+  "provenance": {
+    "sourceReportSha256": "8694ab9ea393f3a2fdb14804d2775a0f5d3ca4e450d98f001e29a673bffd9fa5",
+    "baseline": "3f55c237ae99764d7e074a2ae0233b4066d4f940",
+    "normalization": "Only weatherAsset output prefixes are normalized to assets/weather/*.svg; all other observed outputs unchanged."
+  }
+}

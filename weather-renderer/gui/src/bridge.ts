@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import { assets } from "./assets";
 import type {
@@ -255,4 +255,30 @@ export async function invokeBinaryCommand(command: string, args: Record<string, 
 export async function listenEvent<T>(event: string, handler: (event: { payload: T }) => void): Promise<UnlistenFn> {
   if (!demoMode) return listen<T>(event, handler);
   return () => undefined;
+}
+
+/** Separate compatibility handshake: sidebar RPCs never infer user selection. */
+let selectionRequestId = 0;
+export async function syncSelectedStation(name: string): Promise<void> {
+  if (demoMode) return;
+  const requestId = ++selectionRequestId;
+  let unlisten: UnlistenFn | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      // Local bridge acknowledgement guard, not an engine RPC/production shutdown budget.
+      timer = setTimeout(() => reject(new Error("选站同步未应答")), 5_000);
+      void listen<[number, string | null]>("gui-selection-synchronized", (event) => {
+        if (event.payload[0] !== requestId) return;
+        if (event.payload[1]) reject(new Error(event.payload[1]));
+        else resolve();
+      }).then((stop) => {
+        unlisten = stop;
+        return emit("gui-selection-changed", { stationName: name, requestId });
+      }).catch(reject);
+    });
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    unlisten?.();
+  }
 }

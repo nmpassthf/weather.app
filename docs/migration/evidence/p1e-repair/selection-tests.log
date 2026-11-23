@@ -1,0 +1,11 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/recovery.test.ts:
+(pass) authoritative recovery selection > preserves second station rather than bootstrap's first [1.52ms]
+(pass) authoritative recovery selection > removed or disabled selection falls back [0.06ms]
+(pass) authoritative recovery selection > empty enabled/visible set clears obsolete display [0.25ms]
+
+ 3 pass
+ 0 fail
+ 5 expect() calls
+Ran 3 tests across 1 file. [124.00ms]

@@ -32,11 +32,13 @@ const SEARCH_PAGE_SIZE: u32 = 24;
 pub enum ServiceEvent {
     Engine(Box<GuiEngineEvent>),
     Connection(&'static str),
+    Resynchronized(Box<AppConfig>),
 }
 
 struct RequestIdentity {
     epoch: u64,
     revision: u64,
+    selection_revision: u64,
     id: u64,
     key: String,
     inner: Weak<ServiceInner>,
@@ -78,6 +80,9 @@ struct ServiceInner {
     gui_cache_update: Mutex<()>,
     session_epoch: AtomicU64,
     revision: AtomicU64,
+    selection_revision: AtomicU64,
+    recovery: Mutex<()>,
+    config_dirty: AtomicBool,
     next_request: AtomicU64,
     requests: StdMutex<HashMap<String, u64>>,
     selected_station: StdMutex<Option<String>>,
@@ -125,6 +130,9 @@ impl GuiService {
                 gui_cache_update: Mutex::new(()),
                 session_epoch: AtomicU64::new(1),
                 revision: AtomicU64::new(1),
+                selection_revision: AtomicU64::new(1),
+                recovery: Mutex::new(()),
+                config_dirty: AtomicBool::new(false),
                 next_request: AtomicU64::new(1),
                 requests: StdMutex::new(HashMap::new()),
                 selected_station: StdMutex::new(None),
@@ -185,6 +193,7 @@ impl GuiService {
         RequestIdentity {
             epoch: self.inner.session_epoch.load(Ordering::Acquire),
             revision: self.inner.revision.load(Ordering::Acquire),
+            selection_revision: self.inner.selection_revision.load(Ordering::Acquire),
             id,
             key,
             inner: Arc::downgrade(&self.inner),
@@ -194,6 +203,7 @@ impl GuiService {
         self.ensure_running()?;
         if self.inner.session_epoch.load(Ordering::Acquire) != identity.epoch
             || self.inner.revision.load(Ordering::Acquire) != identity.revision
+            || self.inner.selection_revision.load(Ordering::Acquire) != identity.selection_revision
             || self.inner.requests.lock().unwrap().get(&identity.key) != Some(&identity.id)
         {
             return Err("GUI 请求已过期".into());
@@ -238,15 +248,15 @@ impl GuiService {
             return Ok(active.client.clone());
         }
         let epoch = self.inner.session_epoch.load(Ordering::Acquire);
+        let connection_deadline = tokio::time::Instant::now() + self.inner.shutdown_timeout;
         let hmac_key = resolve_hmac_key()?;
         self.emit(ServiceEvent::Connection("connecting"));
         let (rpc_endpoint, pub_endpoint, ownership) = match resolve_direct_endpoints()? {
             Some((rpc, publisher)) => (rpc, publisher, EngineOwnership::Direct),
             None => {
                 let daemon = resolve_daemon_supervisor().map_err(display_error)?;
-                let probe = daemon.probe().await.map_err(display_daemon_error)?;
                 let ready = daemon
-                    .ensure_ready(probe)
+                    .ready_until(connection_deadline, self.subscribe_closing())
                     .await
                     .map_err(display_daemon_error)?;
                 (
@@ -260,8 +270,9 @@ impl GuiService {
         let connection = async {
             if *closing.borrow_and_update() { return Err("GUI 服务正在关闭".to_string()); }
             tokio::select! {
-                result = EngineClient::connect(rpc_endpoint, pub_endpoint, hmac_key) => result.map_err(display_error),
-                _ = closing.changed() => Err("GUI 服务正在关闭".to_string()),
+                result = tokio::time::timeout_at(connection_deadline, EngineClient::connect(rpc_endpoint, pub_endpoint, hmac_key)) =>
+                    result.map_err(|_| "引擎连接等待超时".to_string())?.map_err(display_error),
+                _ = wait_for_closing(closing) => Err("GUI 服务正在关闭".to_string()),
             }
         }.await;
         let client = match connection {
@@ -304,6 +315,8 @@ impl GuiService {
             tokio::spawn(async move {
                 let cleanup_service = service.clone();
                 let mut cleanup = tokio::spawn(async move {
+                    // A successful remote config mutation must finish local reconciliation first.
+                    let _update = cleanup_service.inner.config_update.lock().await;
                     let mut session = cleanup_service.inner.session.lock().await;
                     // Drain detached cache commits, including their spawn_blocking SQLite work.
                     let gate = cleanup_service.inner.gui_cache_update.lock().await;
@@ -351,6 +364,17 @@ impl GuiService {
         }
     }
 
+    /// GUI timeout is diagnostic only. Never permit process exit before actual cleanup.
+    pub async fn shutdown_and_wait_closed(&self) {
+        self.shutdown_owned().await;
+        let mut closed = self.subscribe_closed();
+        while !*closed.borrow_and_update() {
+            if closed.changed().await.is_err() {
+                break;
+            }
+        }
+    }
+
     #[cfg(test)]
     async fn publish_engine_event(&self, payload: GuiEngineEvent) {
         let epoch = self.inner.session_epoch.load(Ordering::Acquire);
@@ -385,6 +409,9 @@ impl GuiService {
         names
     }
     async fn store_weather(&self, snapshot: &WeatherSnapshot) {
+        if self.inner.config_dirty.load(Ordering::Acquire) {
+            return;
+        }
         let Some(name) = snapshot.station.as_ref().map(|s| s.name.as_str()) else {
             return;
         };
@@ -414,12 +441,16 @@ impl GuiService {
         let client = self.client().await.inspect_err(|_error| {
             self.emit(ServiceEvent::Connection("failed"));
         })?;
-        let (config_response, status) =
-            tokio::try_join!(client.get_config(false), client.status()).map_err(display_error)?;
+        let closing = self.subscribe_closing();
+        let (config_response, status) = tokio::select! {
+            result = async { tokio::try_join!(client.get_config(false), client.status()) } => result.map_err(display_error)?,
+            _ = wait_for_closing(closing) => return Err("GUI 服务正在关闭".into()),
+        };
         let config = require_config(config_response.config, "get-config").map_err(display_error)?;
         let _cache_update = self.inner.gui_cache_update.lock().await;
         self.check(&identity)?;
         let cached_station_names = self.configure_cached_stations(&config).await;
+        self.inner.config_dirty.store(false, Ordering::Release);
         let cached_weather = match self
             .inner
             .gui_weather_cache
@@ -576,20 +607,50 @@ impl GuiService {
         let _update = self.inner.config_update.lock().await;
         let identity = self.identity("update_config".into()).await;
         let client = self.client().await?;
-        let response = client.get_config(false).await.map_err(display_error)?;
+        let closing = self.subscribe_closing();
+        let response = tokio::select! {
+            result = client.get_config(false) => result.map_err(display_error)?,
+            _ = wait_for_closing(closing) => return Err("GUI 服务正在关闭".into()),
+        };
         let mut config = require_config(response.config, "get-config").map_err(display_error)?;
-        self.check(&identity)?;
+        self.ensure_running()?;
+        if self.inner.session_epoch.load(Ordering::Acquire) != identity.epoch {
+            return Err("GUI 请求已过期".into());
+        }
         config.stations = stations;
-        let response = client.update_config(config).await.map_err(display_error)?;
+        // Cancellation may leave an ambiguous remote mutation; never retain an authoritative
+        // old allowlist in that case. A successful reply, however, is always reconciled below.
+        let closing = self.subscribe_closing();
+        let response = tokio::select! {
+            result = client.update_config(config) => result.map_err(display_error)?,
+            _ = wait_for_closing(closing) => {
+                self.inner.config_dirty.store(true, Ordering::Release);
+                let _gate = self.inner.gui_cache_update.lock().await;
+                self.inner.cached_station_names.lock().await.clear();
+                return Err("配置提交结果未知：服务正在关闭，需重新读取引擎配置".into());
+            }
+        };
         let updated = require_config(response.config, "update-config").map_err(display_error)?;
         let _cache_update = self.inner.gui_cache_update.lock().await;
-        self.check(&identity)?;
+        if self.inner.session_epoch.load(Ordering::Acquire) != identity.epoch {
+            self.inner.config_dirty.store(true, Ordering::Release);
+            self.inner.cached_station_names.lock().await.clear();
+            if self.ensure_running().is_ok() {
+                let service = self.clone();
+                tokio::spawn(async move {
+                    let _ = service.resynchronize().await;
+                });
+            }
+            return Err("配置已由引擎提交；会话改变，正在重新读取权威配置".into());
+        }
+        // Selection cannot roll back a successful engine mutation. This owned task holds
+        // config_update through local commit even when its command waiter was cancelled.
         self.inner.revision.fetch_add(1, Ordering::AcqRel);
+        self.inner.config_dirty.store(false, Ordering::Release);
         let station_names = self.configure_cached_stations(&updated).await;
         if let Err(error) = self.inner.gui_weather_cache.load_today(station_names).await {
             self.log("warning", format!("GUI 天气缓存清理失败：{error:#}"));
         }
-        self.ensure_running()?;
         Ok(updated)
     }
     pub async fn config_text(&self, defaults: bool) -> Result<String, String> {
@@ -631,11 +692,11 @@ impl GuiService {
             service.inner.session_epoch.fetch_add(1, Ordering::AcqRel);
             drop(_gate);
             let active = session.as_ref().ok_or("引擎未连接")?;
-            let result = active
-                .client
-                .request::<_, Empty>(RpcKind::RestartEngine, Empty {})
-                .await
-                .map_err(display_error);
+            let closing = service.subscribe_closing();
+            let result = tokio::select! {
+                result = active.client.request::<_, Empty>(RpcKind::RestartEngine, Empty {}) => result.map_err(display_error),
+                _ = wait_for_closing(closing) => Err("GUI 服务正在关闭".into()),
+            };
             let _gate = service.inner.gui_cache_update.lock().await;
             service.inner.session_epoch.fetch_add(1, Ordering::AcqRel);
             service.ensure_running()?;
@@ -681,21 +742,43 @@ impl GuiService {
         let mut selected = self.inner.selected_station.lock().unwrap();
         if selected.as_ref() != Some(&station_name) {
             *selected = Some(station_name);
-            self.inner.revision.fetch_add(1, Ordering::AcqRel);
+            self.inner.selection_revision.fetch_add(1, Ordering::AcqRel);
         }
         Ok(())
     }
     /// Recover lag in either the raw or renderer subscription without changing legacy events.
     pub async fn resynchronize(&self) -> Result<(), String> {
         let service = self.clone();
-        tokio::spawn(async move {
-            let _update = service.inner.config_update.lock().await;
-            let identity = service.identity("resynchronize".into()).await;
-            let client = service.client().await?;
+        tokio::spawn(async move { service.resynchronize_inner().await })
+            .await
+            .map_err(display_error)?
+    }
+    async fn resynchronize_inner(&self) -> Result<(), String> {
+        // Coalesce overlapping raw/typed lag requests; a bounded receiver detects renewed lag.
+        let Ok(_recovery) = self.inner.recovery.try_lock() else {
+            return Ok(());
+        };
+        let _update = self.inner.config_update.lock().await;
+        let client = self.client().await?;
+        let mut session = self.inner.session.lock().await;
+        self.ensure_running()?;
+        // Subscribe BEFORE any snapshots, and hand this exact receiver to the next pump.
+        // Snapshot commits first; queued updates then replay in receive order, never backwards.
+        let receiver = client.subscribe_events();
+        if let Some(active) = session.as_mut() {
+            active.events.abort();
+            let _ = (&mut active.events).await;
+        }
+        let epoch = {
+            let _gate = self.inner.gui_cache_update.lock().await;
+            self.inner.session_epoch.fetch_add(1, Ordering::AcqRel) + 1
+        };
+        let closing = self.subscribe_closing();
+        let snapshot = async {
             let (config, status) = tokio::try_join!(client.get_config(false), client.status())
                 .map_err(display_error)?;
             let config = require_config(config.config, "resynchronize").map_err(display_error)?;
-            let selected = service.inner.selected_station.lock().unwrap().clone();
+            let selected = self.inner.selected_station.lock().unwrap().clone();
             let name = selected
                 .filter(|name| config.stations.iter().any(|s| s.enabled && s.name == *name))
                 .or_else(|| {
@@ -705,54 +788,77 @@ impl GuiService {
                         .find(|s| s.enabled)
                         .map(|s| s.name.clone())
                 });
-            let weather = match name {
+            let weather = match &name {
                 Some(name) => Some(
-                    weather_for(&client, &name, None, false)
+                    weather_for(&client, name, None, false)
                         .await
                         .map_err(display_error)?,
                 ),
                 None => None,
             };
-            let mut session = service.inner.session.lock().await;
-            let _gate = service.inner.gui_cache_update.lock().await;
-            service.check(&identity)?;
-            service.inner.revision.fetch_add(1, Ordering::AcqRel);
-            let names = service.configure_cached_stations(&config).await;
-            service
-                .inner
-                .gui_weather_cache
-                .load_today(names)
-                .await
-                .map_err(display_error)?;
-            if !service.epoch_current(identity.epoch) {
-                return Err("GUI 请求已过期".into());
-            }
-            if let Some(snapshot) = weather {
-                service.store_weather(&snapshot).await;
-                if !service.epoch_current(identity.epoch) {
-                    return Err("GUI 请求已过期".into());
+            Ok::<_, String>((config, status, name, weather))
+        };
+        let result = tokio::select! {
+            result = snapshot => result,
+            _ = wait_for_closing(closing) => Err("GUI 服务正在关闭".into()),
+        };
+        let result = match result {
+            Ok((config, status, name, weather)) => {
+                let _gate = self.inner.gui_cache_update.lock().await;
+                if !self.epoch_current(epoch) {
+                    Err("GUI 请求已过期".into())
+                } else {
+                    self.inner.revision.fetch_add(1, Ordering::AcqRel);
+                    // Preserve any newer selection made during recovery RPCs, then normalize
+                    // against the authoritative configuration rather than restoring an old pick.
+                    {
+                        let mut current = self.inner.selected_station.lock().unwrap();
+                        *current = current
+                            .take()
+                            .filter(|name| {
+                                config.stations.iter().any(|s| s.enabled && s.name == *name)
+                            })
+                            .or(name);
+                    }
+                    let names = self.configure_cached_stations(&config).await;
+                    match self.inner.gui_weather_cache.load_today(names).await {
+                        Err(error) => Err(display_error(error)),
+                        Ok(_) => {
+                            self.inner.config_dirty.store(false, Ordering::Release);
+                            if let Some(snapshot) = weather {
+                                self.store_weather(&snapshot).await;
+                                if self.epoch_current(epoch) {
+                                    self.emit(ServiceEvent::Engine(Box::new(
+                                        GuiEngineEvent::Weather {
+                                            snapshot: Box::new(snapshot),
+                                        },
+                                    )));
+                                }
+                            }
+                            if self.epoch_current(epoch) {
+                                self.emit(ServiceEvent::Engine(Box::new(GuiEngineEvent::Status {
+                                    status,
+                                })));
+                                self.emit(ServiceEvent::Resynchronized(Box::new(config)));
+                                self.emit(ServiceEvent::Connection("connected"));
+                            }
+                            Ok(())
+                        }
+                    }
                 }
-                service.emit(ServiceEvent::Engine(Box::new(GuiEngineEvent::Weather {
-                    snapshot: Box::new(snapshot),
-                })));
             }
-            service.emit(ServiceEvent::Engine(Box::new(GuiEngineEvent::Status {
-                status,
-            })));
-            service.emit(ServiceEvent::Connection("connected"));
-            service.inner.session_epoch.fetch_add(1, Ordering::AcqRel);
-            if let Some(active) = session.as_mut() {
-                active.events.abort();
-                let _ = (&mut active.events).await;
-                active.events = spawn_event_pump(
-                    Arc::downgrade(&service.inner),
-                    active.client.subscribe_events(),
-                );
-            }
-            Ok(())
-        })
-        .await
-        .map_err(display_error)?
+            Err(error) => Err(error),
+        };
+        if let Some(active) = session.as_mut()
+            && self.epoch_current(epoch)
+        {
+            active.events = spawn_event_pump(Arc::downgrade(&self.inner), receiver);
+        }
+        if let Err(error) = &result {
+            self.log("warning", format!("事件重同步失败：{error}"));
+            self.emit(ServiceEvent::Connection("failed"));
+        }
+        result
     }
     pub async fn stop_engine(&self) -> Result<String, String> {
         self.ensure_running()?;
@@ -773,6 +879,12 @@ impl GuiService {
         })
         .await
         .map_err(display_error)?
+    }
+}
+
+async fn wait_for_closing(mut closing: watch::Receiver<bool>) {
+    if !*closing.borrow_and_update() {
+        let _ = closing.changed().await;
     }
 }
 
@@ -802,11 +914,15 @@ fn spawn_event_pump(
                 }
                 Err(broadcast::error::RecvError::Lagged(skipped)) => {
                     service.log("warning", format!("事件流过载，已跳过 {skipped} 条消息"));
-                    events = events.resubscribe();
-                    if let Err(error) = service.resynchronize().await {
-                        service.log("warning", format!("事件重同步失败：{error}"));
-                        service.emit(ServiceEvent::Connection("failed"));
+                    // Recovery owns handover, including cancellation of this old pump.
+                    {
+                        let recovery = service.inner.recovery.lock().await;
+                        drop(recovery);
                     }
+                    if service.epoch_current(epoch) {
+                        let _ = service.resynchronize().await;
+                    }
+                    break;
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
             }

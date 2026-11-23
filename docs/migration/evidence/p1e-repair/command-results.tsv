@@ -1,0 +1,12 @@
+name	exit_code	command	log_absolute_path
+core-tests	0	cargo test --locked -p weather-gui-core -- --nocapture	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/core-tests.log
+core-daemon-tests	0	cargo test --locked -p weather-gui-core --features daemon -- --nocapture	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/core-daemon-tests.log
+common-tests	0	cargo test --locked -p weather-renderer-common daemon::tests	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/common-tests.log
+tauri-tests	0	cargo test --locked -p weather-app --no-default-features --features gui --lib	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/tauri-tests.log
+tauri-daemon-tests	0	cargo test --locked -p weather-app --features gui --lib	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/tauri-daemon-tests.log
+tauri-check	0	cargo check --locked -p weather-app --no-default-features --features gui	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/tauri-check.log
+core-clippy	0	cargo clippy --locked -p weather-gui-core -p weather-renderer-common --all-targets --all-features -- -D warnings	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/core-clippy.log
+tauri-clippy	0	cargo clippy --locked -p weather-app --features gui --lib -- -D warnings	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/tauri-clippy.log
+fmt	0	rustfmt --edition 2024 --check weather-renderer/gui-core/src/service.rs weather-renderer/gui-core/src/service/tests.rs weather-renderer/common/src/daemon.rs weather-renderer/gui/src-tauri/src/lib.rs	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/fmt.log
+selection-tests	0	sh -c cd weather-renderer/gui && bun test tests/recovery.test.ts && bunx tsc --noEmit	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/selection-tests.log
+source-range-check	0	git diff --check b8511b9 -- weather-renderer/common/src/daemon.rs weather-renderer/gui-core/src/service.rs weather-renderer/gui-core/src/service/tests.rs weather-renderer/gui/src-tauri/src/lib.rs weather-renderer/gui/src/bridge.ts weather-renderer/gui/src/main.ts docs/migration/evidence/p1e	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-repair/source-range-check.log

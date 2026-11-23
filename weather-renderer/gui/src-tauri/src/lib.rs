@@ -1,6 +1,9 @@
 #![cfg(feature = "gui")]
-use std::time::Duration;
-use tauri::{AppHandle, Emitter as _, Manager as _, RunEvent, State, WindowEvent};
+use std::{
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
+use tauri::{AppHandle, Emitter as _, Listener as _, Manager as _, RunEvent, State, WindowEvent};
 use weather_gui_core::{
     BootstrapPayload, GuiConfigPayload, GuiConfigStore, GuiEngineEvent, GuiService,
     GuiWeatherCache, ServiceEvent, resolve_gui_cache_path, resolve_gui_config_path,
@@ -9,6 +12,8 @@ use weather_schema::{
     AppConfig, EngineStatus, GetTemperatureHistoryResponse, StationConfig, StationRef,
     WeatherSnapshot,
 };
+struct ExitCoordinator(AtomicBool);
+
 const GUI_EXIT_ANIMATION_DELAY: Duration = Duration::from_millis(180);
 
 #[tauri::command]
@@ -100,14 +105,34 @@ async fn open_gui_devtools(app: AppHandle, state: State<'_, GuiService>) -> Resu
 }
 
 async fn prepare_gui_exit(state: &GuiService, minimum_delay: Duration) {
-    tokio::join!(state.shutdown_owned(), tokio::time::sleep(minimum_delay),);
+    tokio::join!(
+        state.shutdown_and_wait_closed(),
+        tokio::time::sleep(minimum_delay),
+    );
+}
+
+fn schedule_gui_exit(app: AppHandle) {
+    if app
+        .state::<ExitCoordinator>()
+        .0
+        .swap(true, Ordering::AcqRel)
+    {
+        return;
+    }
+    let _ = app.emit("gui-close-requested", ());
+    tauri::async_runtime::spawn(async move {
+        prepare_gui_exit(&app.state::<GuiService>(), GUI_EXIT_ANIMATION_DELAY).await;
+        // A diagnostic timeout never grants permission for process::exit.
+        if app.state::<GuiService>().is_closed() {
+            app.exit(0);
+        }
+    });
 }
 
 #[tauri::command]
 async fn exit_gui(app: AppHandle, state: State<'_, GuiService>) -> Result<(), String> {
-    let _ = app.emit("gui-close-requested", ());
-    prepare_gui_exit(&state, GUI_EXIT_ANIMATION_DELAY).await;
-    app.exit(0);
+    let _ = state;
+    schedule_gui_exit(app);
     Ok(())
 }
 
@@ -127,6 +152,7 @@ fn forward_service_events(
                 _ = closed.changed() => break,
                 event = events.recv() => match event {
                     Ok(ServiceEvent::Engine(payload)) => { let _ = app.emit("engine-event", payload); },
+                    Ok(ServiceEvent::Resynchronized(config)) => { let _ = app.emit("gui-resynchronized", config); },
                     Ok(ServiceEvent::Connection(status)) => { let _ = app.emit("connection-status", status); },
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
                         let _ = app.emit("engine-event", GuiEngineEvent::Log { level: "warning", message: format!("事件流过载，已跳过 {skipped} 条消息") });
@@ -166,7 +192,27 @@ pub fn run() {
     let event_service = service.clone();
     let app = tauri::Builder::default()
         .manage(service)
+        .manage(ExitCoordinator(AtomicBool::new(false)))
         .setup(move |app| {
+            let selection_service = event_service.clone();
+            let selection_app = app.handle().clone();
+            app.listen("gui-selection-changed", move |event| {
+                #[derive(serde::Deserialize)]
+                #[serde(rename_all = "camelCase")]
+                struct Selection {
+                    station_name: String,
+                    request_id: u64,
+                }
+                if let Ok(selection) = serde_json::from_str::<Selection>(event.payload()) {
+                    let service = selection_service.clone();
+                    let app = selection_app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let error = service.select_station(selection.station_name).await.err();
+                        let _ =
+                            app.emit("gui-selection-synchronized", (selection.request_id, error));
+                    });
+                }
+            });
             forward_service_events(app.handle().clone(), events, closed, event_service);
             Ok(())
         })
@@ -196,26 +242,11 @@ pub fn run() {
             ..
         } if label == "main" => {
             api.prevent_close();
-            let app_handle = app_handle.clone();
-            let _ = app_handle.emit("gui-close-requested", ());
-            tauri::async_runtime::spawn(async move {
-                let state = app_handle.state::<GuiService>();
-                tokio::join!(
-                    state.shutdown_owned(),
-                    tokio::time::sleep(GUI_EXIT_ANIMATION_DELAY),
-                );
-                app_handle.exit(0);
-            });
+            schedule_gui_exit(app_handle.clone());
         }
-        RunEvent::ExitRequested { api, .. }
-            if !app_handle.state::<GuiService>().shutdown_wait_finished() =>
-        {
+        RunEvent::ExitRequested { api, .. } if !app_handle.state::<GuiService>().is_closed() => {
             api.prevent_exit();
-            let app_handle = app_handle.clone();
-            tauri::async_runtime::spawn(async move {
-                app_handle.state::<GuiService>().shutdown_owned().await;
-                app_handle.exit(0);
-            });
+            schedule_gui_exit(app_handle.clone());
         }
         _ => {}
     });

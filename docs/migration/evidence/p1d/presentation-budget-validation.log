@@ -1,0 +1,33 @@
+$ cargo test --offline --locked -p weather-gui-core presentation::tests::temperature_plot_sample_budget
+   Compiling weather-gui-core v0.1.4 (/private/tmp/weather-gpui-presentation-mwoto2yl/weather-renderer/gui-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.96s
+     Running unittests src/lib.rs (/tmp/weather-gpui-presentation-mwoto2yl/target/debug/deps/weather_gui_core-5b0fdfb5b1de02a8)
+
+running 2 tests
+test presentation::tests::temperature_plot_sample_budget_rejects_finite_excess_and_overflow ... ok
+test presentation::tests::temperature_plot_sample_budget_includes_real_points_and_exact_boundary ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.00s
+
+$ cargo test --offline --locked -p weather-gui-core presentation::tests::typescript_goldens_all_94_inputs_and_134_calls -- --exact
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running unittests src/lib.rs (/tmp/weather-gpui-presentation-mwoto2yl/target/debug/deps/weather_gui_core-5b0fdfb5b1de02a8)
+
+running 1 test
+test presentation::tests::typescript_goldens_all_94_inputs_and_134_calls ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s
+
+$ cargo test --offline --locked -p weather-gui-core presentation::tests::typescript_additional_numeric_calendar_and_whitespace_boundaries -- --exact
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running unittests src/lib.rs (/tmp/weather-gpui-presentation-mwoto2yl/target/debug/deps/weather_gui_core-5b0fdfb5b1de02a8)
+
+running 1 test
+test presentation::tests::typescript_additional_numeric_calendar_and_whitespace_boundaries ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s
+
+$ cargo fmt -p weather-gui-core -- --check
+$ cargo clippy --offline --locked -p weather-gui-core --all-targets -- -D warnings
+    Checking weather-gui-core v0.1.4 (/private/tmp/weather-gpui-presentation-mwoto2yl/weather-renderer/gui-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.10s

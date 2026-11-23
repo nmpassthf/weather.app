@@ -1,0 +1,134 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling version_check v0.9.5
+   Compiling libc v0.2.191
+   Compiling once_cell v1.21.4
+   Compiling anyhow v1.0.104
+   Compiling cfg-if v1.0.5
+   Compiling hashbrown v0.17.1
+   Compiling serde_core v1.0.229
+   Compiling rustix v1.1.6
+   Compiling bitflags v2.13.2
+   Compiling equivalent v1.0.3
+   Compiling either v1.19.0
+   Compiling generic-array v0.14.7
+   Compiling itertools v0.15.0
+   Compiling typenum v1.20.1
+   Compiling serde v1.0.229
+   Compiling bytes v1.12.2
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling prettyplease v0.3.0
+   Compiling foldhash v0.1.5
+   Compiling zerocopy v0.8.63
+   Compiling regex-syntax v0.8.12
+   Compiling fastrand v2.5.0
+   Compiling hashbrown v0.15.5
+   Compiling errno v0.3.15
+   Compiling indexmap v2.14.2
+   Compiling ahash v0.8.12
+   Compiling fixedbitset v0.5.9
+   Compiling getrandom v0.4.3
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.15
+   Compiling regex-automata v0.4.19
+   Compiling cc v1.11.2
+   Compiling petgraph v0.8.3
+   Compiling tempfile v3.27.0
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling protoc-bin-vendored-win32 v3.0.0
+   Compiling protoc-bin-vendored-macos-x86_64 v3.0.0
+   Compiling serde_derive v1.0.229
+   Compiling regex v1.13.2
+   Compiling protoc-bin-vendored-linux-x86_64 v3.0.0
+   Compiling subtle v2.6.1
+   Compiling protoc-bin-vendored-linux-x86_32 v3.0.0
+   Compiling protoc-bin-vendored-linux-ppcle_64 v3.0.0
+   Compiling protoc-bin-vendored-linux-aarch_64 v3.0.0
+   Compiling multimap v0.10.1
+   Compiling log v0.4.35
+   Compiling heck v0.5.0
+   Compiling autocfg v1.5.1
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.34
+   Compiling zmij v1.0.23
+   Compiling protoc-bin-vendored v3.0.0
+   Compiling num-traits v0.2.19
+   Compiling prost-derive v0.14.6
+   Compiling digest v0.10.7
+   Compiling serde_json v1.0.154
+   Compiling libsqlite3-sys v0.30.1
+   Compiling cpufeatures v0.2.17
+   Compiling itoa v1.0.19
+   Compiling winnow v0.5.40
+   Compiling core-foundation-sys v0.8.7
+   Compiling memchr v2.8.3
+   Compiling iana-time-zone v0.1.65
+   Compiling sha2 v0.10.9
+   Compiling prost v0.14.6
+   Compiling prost-types v0.14.6
+   Compiling hashbrown v0.14.5
+   Compiling uuid v1.23.5
+   Compiling hmac v0.12.1
+   Compiling hashlink v0.9.1
+   Compiling toml_datetime v0.6.3
+   Compiling serde_spanned v0.6.9
+   Compiling tokio-macros v2.5.0
+   Compiling toml_edit v0.20.2
+   Compiling signal-hook-registry v1.4.8
+   Compiling mio v1.2.5
+   Compiling prost-build v0.14.6
+   Compiling socket2 v0.5.10
+   Compiling fallible-iterator v0.3.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling smallvec v1.16.6
+   Compiling hex v0.4.3
+   Compiling pin-project-lite v0.2.18
+   Compiling tokio v1.45.1
+   Compiling chrono v0.4.45
+   Compiling weather-schema v0.1.4 (/private/tmp/weather-gpui-presentation-mwoto2yl/weather-schema)
+   Compiling toml v0.8.2
+   Compiling rusqlite v0.32.1
+   Compiling weather-gui-core v0.1.4 (/private/tmp/weather-gpui-presentation-mwoto2yl/weather-renderer/gui-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.09s
+     Running unittests src/lib.rs (/tmp/weather-gpui-presentation-mwoto2yl/target/debug/deps/weather_gui_core-5b0fdfb5b1de02a8)
+
+running 18 tests
+test cache::tests::explicit_cache_path_is_resolved_relative_to_current_directory ... ok
+test cache::tests::default_cache_path_is_next_to_gui_config ... ok
+test cache::tests::stale_engine_fallback_is_not_prepared_for_storage ... ok
+test config::tests::defaults_next_to_engine_config ... ok
+test config::tests::explicit_gui_path_takes_precedence ... ok
+test cache::tests::cached_alerts_drop_process_local_resources ... ok
+test config::tests::missing_config_is_created_with_debug_disabled ... ok
+test config::tests::debug_update_is_persisted_and_reloaded ... ok
+test presentation::tests::calendar_strictness_and_ecmascript_whitespace ... ok
+test presentation::tests::rust_numeric_domain_and_nontermination_boundary ... ok
+test presentation::tests::typescript_goldens_all_94_inputs_and_134_calls ... FAILED
+test config::tests::malformed_or_unknown_fields_are_not_overwritten ... ok
+test config::tests::failed_write_preserves_in_memory_debug_value ... ok
+test cache::tests::next_day_access_prunes_previous_day ... ok
+test cache::tests::cache_keeps_only_allowed_current_day_snapshots ... ok
+test cache::tests::corrupt_snapshot_is_pruned_without_hiding_valid_rows ... ok
+test config::tests::unsupported_config_is_not_overwritten ... ok
+test cache::tests::unsupported_schema_is_preserved ... ok
+
+failures:
+
+---- presentation::tests::typescript_goldens_all_94_inputs_and_134_calls stdout ----
+
+thread 'presentation::tests::typescript_goldens_all_94_inputs_and_134_calls' (7441050) panicked at weather-renderer/gui-core/src/presentation/tests.rs:137:17:
+assertion `left == right` failed: air-existing-slots
+  left: Array [Object {"label": String("PM2.5"), "reading": Number(18.0), "unit": String("µg/m³")}, Object {"label": String("PM10"), "reading": Null, "unit": String("µg/m³")}, Object {"label": String("NO₂"), "reading": Null, "unit": String("µg/m³")}, Object {"label": String("SO₂"), "reading": Null, "unit": String("µg/m³")}, Object {"label": String("CO"), "reading": Number(0.7), "unit": String("mg/m³")}, Object {"label": String("O₃"), "reading": Null, "unit": String("µg/m³")}]
+ right: Array [Object {"label": String("PM2.5"), "reading": Number(18), "unit": String("µg/m³")}, Object {"label": String("PM10"), "reading": Null, "unit": String("µg/m³")}, Object {"label": String("NO₂"), "reading": Null, "unit": String("µg/m³")}, Object {"label": String("SO₂"), "reading": Null, "unit": String("µg/m³")}, Object {"label": String("CO"), "reading": Number(0.7), "unit": String("mg/m³")}, Object {"label": String("O₃"), "reading": Null, "unit": String("µg/m³")}]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    presentation::tests::typescript_goldens_all_94_inputs_and_134_calls
+
+test result: FAILED. 17 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+error: test failed, to rerun pass `-p weather-gui-core --lib`

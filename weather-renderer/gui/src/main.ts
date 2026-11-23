@@ -4,8 +4,9 @@ import {
   weatherAsset,
   weatherAtmosphere,
 } from "./assets";
+import { recoveredSelection } from "./recovery";
 import { pollutantReadings } from "./air";
-import { invokeBinaryCommand, invokeCommand as invoke, listenEvent as listen } from "./bridge";
+import { invokeBinaryCommand, invokeCommand as invoke, listenEvent as listen, syncSelectedStation } from "./bridge";
 import { calendarDateIso, multiDayDateLabel, multiDayDateTimeLabel } from "./date";
 import {
   recentTemperatureHistoryRows,
@@ -130,10 +131,7 @@ function visibleStations(): StationConfig[] {
 }
 
 function normalizeSelection(): void {
-  const visible = visibleStations();
-  if (!visible.some((station) => station.name === selectedStation)) {
-    selectedStation = visible[0]?.name ?? "";
-  }
+  selectedStation = recoveredSelection(config.stations, selectedStation, hiddenStations);
 }
 
 function setConnection(state: "connecting" | "connected" | "failed", animate = true): void {
@@ -684,7 +682,13 @@ async function loadWeather(
   animate = true,
   animateContent = animate,
 ): Promise<void> {
-  if (!selectedStation) return;
+  if (!selectedStation) {
+    ++weatherRequestToken;
+    snapshot = null;
+    renderWeather(null);
+    await syncSelectedStation("");
+    return;
+  }
   const stationName = selectedStation;
   const requestToken = ++weatherRequestToken;
   const button = element<HTMLButtonElement>("refresh-button");
@@ -693,6 +697,7 @@ async function loadWeather(
   setWeatherLoading(true, animateContent);
   renderStations();
   try {
+    await syncSelectedStation(stationName);
     const weather = await invoke<WeatherSnapshot>("get_weather", {
       stationName,
       unifiedUuid: null,
@@ -2772,6 +2777,14 @@ function restoreTheme(): void {
 }
 
 async function bindEngineEvents(): Promise<void> {
+  await listen<AppConfig>("gui-resynchronized", (event) => {
+    // Preserve actual selection, normalize against authoritative config, then refetch it.
+    config = event.payload;
+    normalizeSelection();
+    snapshot = selectedStation ? weatherCache.get(selectedStation) ?? null : null;
+    renderAll();
+    void loadWeather(false).catch((error) => log(`重同步失败：${errorMessage(error)}`, "error"));
+  });
   await listen<void>("gui-close-requested", () => {
     if (appExitStarted) return;
     appExitStarted = true;
