@@ -1,0 +1,103 @@
+   Compiling hashbrown v0.17.1
+   Compiling indexmap v2.14.2
+   Compiling objc2 v0.6.5
+   Compiling mio v1.2.5
+   Compiling rustix v1.1.6
+   Compiling derive_more-impl v2.1.1
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.30.1
+   Compiling tokio v1.45.1
+   Compiling petgraph v0.8.3
+   Compiling objc2-core-foundation v0.3.2
+   Compiling block2 v0.6.2
+   Compiling serde_json v1.0.154
+   Compiling derive_more v2.1.1
+   Compiling dispatch2 v0.3.1
+   Compiling objc2-foundation v0.3.2
+   Compiling toml_edit v0.22.27
+   Compiling prost-build v0.14.6
+   Compiling toml_edit v0.25.19+spec-1.1.0
+   Compiling schemars v1.2.3
+   Compiling gpui-pre-http-client v0.3.12
+   Compiling proc-macro-crate v3.5.0
+   Compiling weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
+   Compiling gpui-pre-shared-string v0.3.12
+   Compiling toml v0.8.23
+   Compiling polling v3.11.0
+   Compiling gpui-pre-macros v0.3.12
+   Compiling objc2-core-graphics v0.3.2
+   Compiling gpui-pre-collections v0.3.12
+   Compiling async-io v2.6.0
+   Compiling rustls-webpki v0.103.17
+   Compiling rustls v0.23.46
+   Compiling objc2-core-text v0.3.2
+   Compiling cbindgen v0.28.0
+   Compiling tokio-util v0.7.18
+   Compiling hyper v1.12.0
+   Compiling tempfile v3.27.0
+   Compiling tower v0.5.3
+   Compiling hyper-util v0.1.21
+   Compiling zeromq v0.6.0
+   Compiling async-signal v0.2.14
+   Compiling tokio-rustls v0.26.6
+   Compiling kasuari v0.4.13
+   Compiling gpui-pre-apple v0.3.12
+   Compiling lru v0.18.5
+   Compiling unicode-truncate v2.0.1
+   Compiling rust-i18n-support v4.2.4
+   Compiling rusqlite v0.32.1
+   Compiling hyper-rustls v0.27.10
+   Compiling ratatui-core v0.1.2
+   Compiling async-process v2.5.0
+   Compiling tower-http v0.6.11
+   Compiling async-net v2.0.0
+   Compiling objc2-security v0.3.2
+   Compiling rust-i18n-macro v4.2.4
+   Compiling reqwest v0.12.28
+   Compiling objc2-metal v0.3.2
+   Compiling objc2-cloud-kit v0.3.2
+   Compiling objc2-core-image v0.3.2
+   Compiling objc2-uniform-type-identifiers v0.3.2
+   Compiling objc2-core-data v0.3.2
+   Compiling objc2-user-notifications v0.3.2
+   Compiling smol v2.0.2
+   Compiling lsp-types v0.97.0
+   Compiling signal-hook-mio v0.2.5
+   Compiling objc2-core-services v0.3.2
+   Compiling ratatui-widgets v0.3.2
+   Compiling crossterm v0.29.0
+   Compiling objc2-core-video v0.3.2
+   Compiling objc2-quartz-core v0.3.2
+   Compiling notify v8.2.2
+   Compiling gpui-pre v0.3.12
+   Compiling weather-utils v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/utils)
+   Compiling objc2-app-kit v0.3.2
+   Compiling rust-i18n v4.2.4
+   Compiling weather-configure v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/conf)
+   Compiling weather-renderer-common v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/common)
+   Compiling gpui-component-macros v0.10.0
+   Compiling weather-manifest v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/manifest)
+   Compiling weather-engine v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/engine)
+   Compiling ratatui-macros v0.7.2
+   Compiling ratatui-crossterm v0.1.2
+   Compiling weather-updater v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/updater)
+   Compiling weather-db v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/db)
+   Compiling weather-tui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/tui)
+   Compiling ratatui v0.30.2
+   Compiling weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+   Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+   Compiling weather-daemon v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/daemon)
+   Compiling gpui-kit-assets v0.10.0
+   Compiling gpui-base v0.10.0
+   Compiling gpui-pre-macos v0.3.12
+   Compiling gpui-pre-platform v0.3.12
+   Compiling gpui-component v0.10.0
+   Compiling gpui-kit v0.10.0
+   Compiling weather-gpui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 49.13s
+/Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-dev/.stage.rFWGPd/Weather.app/Contents/Info.plist: OK
+/Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-dev/.stage.rFWGPd/Weather.app: replacing existing signature
+created: /Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-dev/Weather_0.1.4_aarch64-apple-darwin.dmg
+Weather.app.zip: OK
+Weather_0.1.4_aarch64-apple-darwin.dmg: OK
+Local ad-hoc candidate only; not notarized: /Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-dev

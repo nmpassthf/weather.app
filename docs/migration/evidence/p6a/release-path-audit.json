@@ -1,0 +1,32 @@
+[
+  {
+    "path": "Contents/Info.plist",
+    "size": 966,
+    "repository_absolute_path_occurrences": 0
+  },
+  {
+    "path": "Contents/MacOS/weather.app",
+    "size": 44555312,
+    "repository_absolute_path_occurrences": 2
+  },
+  {
+    "path": "Contents/Resources/CANDIDATE.txt",
+    "size": 442,
+    "repository_absolute_path_occurrences": 0
+  },
+  {
+    "path": "Contents/Resources/LICENSE",
+    "size": 483,
+    "repository_absolute_path_occurrences": 0
+  },
+  {
+    "path": "Contents/Resources/icon.icns",
+    "size": 138262,
+    "repository_absolute_path_occurrences": 0
+  },
+  {
+    "path": "Contents/_CodeSignature/CodeResources",
+    "size": 2892,
+    "repository_absolute_path_occurrences": 0
+  }
+]

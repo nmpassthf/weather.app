@@ -1,0 +1,1 @@
+Initial synchronous validation call hit the 30s host tool timeout during CLI checks; no daemon had been spawned (see partial result). Not marked PASS. Exact temp residue later removed; complete rerun is ../dev-isolated/isolated-result.json.

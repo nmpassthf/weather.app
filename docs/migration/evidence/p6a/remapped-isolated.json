@@ -1,0 +1,135 @@
+{
+  "scope": "filesystem-only install/reinstall/remove and isolated daemon CLI; no GUI or old-version rollback",
+  "commands": [
+    {
+      "command": [
+        "/usr/bin/ditto",
+        "-x",
+        "-k",
+        "/Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-remapped/Weather.app.zip",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/usr/bin/codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications/Weather.app"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "weather-daemon 0.1.4\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications/Weather.app/Contents/MacOS/weather.app",
+        "tui",
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "TUI weather renderer backed by weather-engine\n\nUsage: weather-tui [OPTIONS] [COMMAND]\n\nCommands:\n  once      \n  stations  \n  config    \n  engine    \n  help      Print this message or the help of the given subcommand(s)\n\nOptions:\n      --format <FORMAT>                        [default: tui] [possible values: tui, json]\n      --endpoint <ENDPOINT>                    \n      --rpc-endpoint <RPC_ENDPOINT>            \n      --pub-endpoint <PUB_ENDPOINT>            \n  -c, --config <CONFIG>                        \n      --daemon-exe <DAEMON_EXE>                \n      --hmac <HMAC>                            [default: disabled]\n      --hmac-key <HMAC_KEY>                    [default: weather-dev-default-key]\n      --hmac-env-key-name <HMAC_ENV_KEY_NAME>  \n      --include-debug                          \n  -h, --help                                   Print help\n  -V, --version                                Print version\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications/Weather.app/Contents/MacOS/weather.app",
+        "gui",
+        "--renderer",
+        "tauri"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "weather.app: Tauri renderer was not compiled; enable gui-tauri (or gui)\n"
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "service",
+        "install",
+        "systemd",
+        "--no-modification-service",
+        "--path",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/service"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "weather.app: systemd service backend is supported only on Linux\n"
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"not_running\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:51943\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:51944\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/engine.lock\",\n  \"lock_held\": false,\n  \"lock_age_ms\": null,\n  \"startup_timeout_ms\": 3000,\n  \"lock_metadata\": null,\n  \"rpc_endpoint_reachable\": false,\n  \"pub_endpoint_reachable\": false,\n  \"engine_status\": null,\n  \"message\": null\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "probe",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/home/.weather/config/weather.toml",
+        "--verbose"
+      ],
+      "exit": 0,
+      "stdout": "{\n  \"state\": \"running\",\n  \"rpc_endpoint\": \"tcp://127.0.0.1:51943\",\n  \"pub_endpoint\": \"tcp://127.0.0.1:51944\",\n  \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/home/.weather/config/weather.toml\",\n  \"lock_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/engine.lock\",\n  \"lock_held\": true,\n  \"lock_age_ms\": 135,\n  \"startup_timeout_ms\": 3000,\n  \"lock_metadata\": {\n    \"version\": 1,\n    \"pid\": 20774,\n    \"instance_id\": \"engine-instance-aa7976aa-74f8-4d7e-9b44-008847582dbc-0000000000000000\",\n    \"owner_token\": null,\n    \"started_at_unix_ms\": 1795413100760,\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/home/.weather/config/weather.toml\"\n  },\n  \"rpc_endpoint_reachable\": true,\n  \"pub_endpoint_reachable\": true,\n  \"engine_status\": {\n    \"ready\": true,\n    \"mode\": \"foreground\",\n    \"rpc_endpoint\": \"tcp://127.0.0.1:51943\",\n    \"pub_endpoint\": \"tcp://127.0.0.1:51944\",\n    \"config_path\": \"/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/home/.weather/config/weather.toml\",\n    \"last_config_error\": null,\n    \"message\": null,\n    \"engine_version\": \"0.1.4\",\n    \"schema_version\": \"weather.schema.v1\",\n    \"build_version\": \"954e9c11-dirty\",\n    \"instance_id\": \"engine-instance-aa7976aa-74f8-4d7e-9b44-008847582dbc-0000000000000000\"\n  },\n  \"message\": null\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "stop",
+        "--config",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/home/.weather/config/weather.toml"
+      ],
+      "exit": 0,
+      "stdout": "weather daemon stopped\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/usr/bin/ditto",
+        "-x",
+        "-k",
+        "/Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-remapped/Weather.app.zip",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-ftxfe9y2/Applications"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "daemon_pid": 20774,
+  "daemon_exit": 0,
+  "result": "PASS within stated narrow scope",
+  "config_preserved": true,
+  "database_preserved": true,
+  "temp_install_removed": true,
+  "gui": "NOT_RUN",
+  "old_version_upgrade_rollback": "NOT_RUN: no provenance-verified old artifact",
+  "owned_shared_gui_lifecycle": "NOT_RUN",
+  "child_remaining": false
+}

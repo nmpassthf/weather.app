@@ -1,6 +1,15 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+# The transitional CI path still promises NSIS + portable. Never silently build
+# Tauri when GPUI was requested or pretend portable alone satisfies that contract.
+if ($env:WEATHER_RENDERER -eq 'gpui') {
+    throw 'GPUI NSIS migration OPEN (legacy InstallDir/uninstall identity not verified). Local portable-only candidate: scripts/package-windows.ps1 -Format portable. Default Tauri NSIS path remains unchanged.'
+}
+if ($env:WEATHER_RENDERER -and $env:WEATHER_RENDERER -ne 'tauri') {
+    throw 'WEATHER_RENDERER must be tauri or gpui'
+}
+
 foreach ($name in @("TESTED_COMMIT", "SOURCE_RUN", "GITHUB_RUN_ID")) {
     if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
         throw "$name is required"

@@ -31,12 +31,20 @@ try {
     }
     if (-not $IsWindows) { throw 'Windows host required' }
     $flagName = 'CARGO_TARGET_' + $Target.Replace('-', '_').ToUpper() + '_RUSTFLAGS'
-    $oldFlags = [Environment]::GetEnvironmentVariable($flagName)
+    $oldEncoded = [Environment]::GetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS')
+    if ($null -ne $oldEncoded) {
+        $flags = @($oldEncoded.Split([char]31) | Where-Object { $_ })
+    } else {
+        $rawFlags = [Environment]::GetEnvironmentVariable('RUSTFLAGS')
+        if ($null -eq $rawFlags) { $rawFlags = [Environment]::GetEnvironmentVariable($flagName) }
+        $flags = @($rawFlags -split '\s+' | Where-Object { $_ })
+    }
+    $flags += @('-C', 'target-feature=+crt-static', "--remap-path-prefix=$root=/weather")
+    if ($env:USERPROFILE) { $flags += "--remap-path-prefix=$env:USERPROFILE=/build-home" }
     try {
-        $remapRoot = $root.Replace('\', '/')
-        [Environment]::SetEnvironmentVariable($flagName, "$oldFlags -C target-feature=+crt-static --remap-path-prefix=$remapRoot=/weather")
+        [Environment]::SetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS', ($flags -join [char]31))
         Invoke-Checked { cargo build --locked --offline -p weather-app --no-default-features --features daemon,tui,gui-gpui --target $Target --profile $Profile }
-    } finally { [Environment]::SetEnvironmentVariable($flagName, $oldFlags) }
+    } finally { [Environment]::SetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS', $oldEncoded) }
     $profileDir = if ($Profile -eq 'dev') { 'debug' } else { $Profile }
     $binary = Join-Path $metadata.target_directory "$Target/$profileDir/weather-app.exe"
     if (Test-Path $Output) { throw "choose a fresh output directory: $Output" }

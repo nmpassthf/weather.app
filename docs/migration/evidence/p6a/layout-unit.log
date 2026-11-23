@@ -1,4 +1,10 @@
+test_checkout_path_leak_is_rejected (__main__.PackageMacosTests) ... ok
 test_existing_app_not_overwritten (__main__.PackageMacosTests) ... ok
 test_external_dylib_is_rejected_before_archive (__main__.PackageMacosTests) ... ok
 test_layout_identity_archives_and_signing_order (__main__.PackageMacosTests) ... ok
-test_universal_uses_real_targets_and_merges_before_signing (__main__.PackageMacosTests) ... 
+test_universal_uses_real_targets_and_merges_before_signing (__main__.PackageMacosTests) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 54.145s
+
+OK

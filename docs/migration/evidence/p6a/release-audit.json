@@ -1,0 +1,139 @@
+{
+  "scope": "local ad-hoc release candidate; native UI and phase acceptance OPEN",
+  "files": [
+    {
+      "path": "target/p6a-macos-arm64-release/SHA256SUMS",
+      "size_bytes": 187,
+      "sha256": "ceb96e19a752d2270bae104515cc1d9d0689533488872746b1fd1639e7b03fff"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/Weather.app/Contents/Info.plist",
+      "size_bytes": 966,
+      "sha256": "db2c176d46c0da454ad2b13d9aaa56369b92aece0544f77e37fd4b61d1946f61"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/Weather.app/Contents/MacOS/weather.app",
+      "size_bytes": 44555312,
+      "sha256": "ebfd8b1fdc425ff14ce39c80d8563fec57df26a857e6e2d4c05d8a8ebd43a837"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/Weather.app/Contents/Resources/CANDIDATE.txt",
+      "size_bytes": 442,
+      "sha256": "92ab837026afb7a7b93ff4367acf5cb07be3cc83d4b7afba8bd50d8b5f3d2695"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/Weather.app/Contents/Resources/LICENSE",
+      "size_bytes": 483,
+      "sha256": "96f17857f3eb28a7d93dad930bc099a3cb65a9a2afb37069bfd1ba5ec5964389"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/Weather.app/Contents/Resources/icon.icns",
+      "size_bytes": 138262,
+      "sha256": "6f15784fd6e82912620ed5de0a3dcef3d573a11c6ce9923561189660588a184a"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/Weather.app/Contents/_CodeSignature/CodeResources",
+      "size_bytes": 2892,
+      "sha256": "84615ae0862307ef17c22c5d558602135e5b33b89d02c7e10f456d52db79a542"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/Weather.app.zip",
+      "size_bytes": 15335404,
+      "sha256": "20a28ab7b0f3d942d97c9e632564b24b43f216ecb560f518e974a9a4591d8fd5"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/Weather_0.1.4_aarch64-apple-darwin.dmg",
+      "size_bytes": 16875208,
+      "sha256": "39a9ddb174f65a4c3db6240e79159059d5d8507eb64325744b959ee60058af06"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/dependencies.txt",
+      "size_bytes": 2680,
+      "sha256": "d378ec7f1a9688baa46442f4da6253de7b7133cd7c618a36f3b26de628a102c9"
+    },
+    {
+      "path": "target/p6a-macos-arm64-release/load-commands.txt",
+      "size_bytes": 12560,
+      "sha256": "031b36335e496dc19a04dc4ace486ee4d1e7e0f4d112de34fd62907ec7925ccc"
+    }
+  ],
+  "commands": [
+    {
+      "command": [
+        "file",
+        "target/p6a-macos-arm64-release/Weather.app/Contents/MacOS/weather.app"
+      ],
+      "exit": 0,
+      "stdout": "target/p6a-macos-arm64-release/Weather.app/Contents/MacOS/weather.app: Mach-O 64-bit executable arm64\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "lipo",
+        "-archs",
+        "target/p6a-macos-arm64-release/Weather.app/Contents/MacOS/weather.app"
+      ],
+      "exit": 0,
+      "stdout": "arm64\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "otool",
+        "-L",
+        "target/p6a-macos-arm64-release/Weather.app/Contents/MacOS/weather.app"
+      ],
+      "exit": 0,
+      "stdout": "target/p6a-macos-arm64-release/Weather.app/Contents/MacOS/weather.app:\n\t/usr/lib/libobjc.A.dylib (compatibility version 1.0.0, current version 228.0.0)\n\t/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices (compatibility version 1.0.0, current version 1226.0.0)\n\t/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices (compatibility version 1.0.0, current version 66.0.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo (compatibility version 1.2.0, current version 734.4.0)\n\t/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon (compatibility version 2.0.0, current version 170.0.0)\n\t/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit (compatibility version 45.0.0, current version 2685.60.104)\n\t/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation (compatibility version 300.0.0, current version 5026.5.4)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n\t/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications (compatibility version 1.0.0, current version 1.0.0)\n\t/System/Library/Frameworks/CoreText.framework/Versions/A/CoreText (compatibility version 1.0.0, current version 877.4.0)\n\t/System/Library/Frameworks/Security.framework/Versions/A/Security (compatibility version 1.0.0, current version 61901.120.67)\n\t/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics (compatibility version 64.0.0, current version 1965.5.1)\n\t/System/Library/Frameworks/CoreData.framework/Versions/A/CoreData (compatibility version 1.0.0, current version 1526.0.0)\n\t/System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage (compatibility version 1.0.1, current version 7.0.0)\n\t/System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit (compatibility version 1.0.0, current version 2360.120.2)\n\t/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore (compatibility version 1.2.0, current version 1195.14.4)\n\t/System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers (compatibility version 1.0.0, current version 709.0.0)\n\t/System/Library/Frameworks/Metal.framework/Versions/A/Metal (compatibility version 1.0.0, current version 373.2.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync (compatibility version 1.0.0, current version 3813.5.1)\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        "target/p6a-macos-arm64-release/Weather.app"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "codesign",
+        "-dv",
+        "--verbose=4",
+        "target/p6a-macos-arm64-release/Weather.app"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": "Executable=/Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-release/Weather.app/Contents/MacOS/weather.app\nIdentifier=dev.weather.desktop\nFormat=app bundle with Mach-O thin (arm64)\nCodeDirectory v=20400 size=87052 flags=0x2(adhoc) hashes=2714+3 location=embedded\nVersionPlatform=1\nVersionMin=983040\nVersionSDK=1705216\nHash type=sha256 size=32\nCandidateCDHash sha256=687cf057fe7669d063fe03ef6c340d67efe88fb2\nCandidateCDHashFull sha256=687cf057fe7669d063fe03ef6c340d67efe88fb277e4b38962d865c3123f2ea0\nHash choices=sha256\nCMSDigest=687cf057fe7669d063fe03ef6c340d67efe88fb277e4b38962d865c3123f2ea0\nCMSDigestType=2\nExecutable Segment base=0\nExecutable Segment limit=30638080\nExecutable Segment flags=0x1\nPage size=16384\nCDHash=687cf057fe7669d063fe03ef6c340d67efe88fb2\nSignature=adhoc\nInfo.plist entries=13\nTeamIdentifier=not set\nSealed Resources version=2 rules=13 files=3\nInternal requirements count=0 size=12\n"
+    },
+    {
+      "command": [
+        "hdiutil",
+        "verify",
+        "target/p6a-macos-arm64-release/Weather_0.1.4_aarch64-apple-darwin.dmg"
+      ],
+      "exit": 0,
+      "stdout": "\u6b63\u5728\u68c0\u67e5\u201cProtective Master Boot Record\uff08MBR\uff1a0\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\nProtective Master Boot Record\uff08MBR\uff1a0\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $659AC4D3\n\u6b63\u5728\u68c0\u67e5\u201cGPT Header\uff08Primary GPT Header\uff1a1\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n    GPT Header\uff08Primary GPT Header\uff1a1\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $5B15D737\n\u6b63\u5728\u68c0\u67e5\u201cGPT Partition Data\uff08Primary GPT Table\uff1a2\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\nGPT Partition Data\uff08Primary GPT Table\uff1a\u5df2\u9a8c\u8bc1CRC32 $3337FFC4\n\u6b63\u5728\u68c0\u67e5\u201c\uff08Apple_Free\uff1a3\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n                      \uff08Apple_Free\uff1a3\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $00000000\n\u6b63\u5728\u68c0\u67e5\u201cdisk image\uff08Apple_APFS\uff1a4\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n            disk image\uff08Apple_APFS\uff1a4\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $0E6F8B29\n\u6b63\u5728\u68c0\u67e5\u201c\uff08Apple_Free\uff1a5\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n                      \uff08Apple_Free\uff1a5\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $00000000\n\u6b63\u5728\u68c0\u67e5\u201cGPT Partition Data\uff08Backup GPT Table\uff1a6\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\nGPT Partition Data\uff08Backup GPT Table\uff1a\uff1a\u5df2\u9a8c\u8bc1CRC32 $3337FFC4\n\u6b63\u5728\u68c0\u67e5\u201cGPT Header\uff08Backup GPT Header\uff1a7\uff09\u201d\u7684\u6821\u9a8c\u548c\u2026\n     GPT Header\uff08Backup GPT Header\uff1a7\uff09\uff1a\u5df2\u9a8c\u8bc1CRC32 $E10D5E89\n\u5df2\u9a8c\u8bc1CRC32 $409DB154\n",
+      "stderr": "hdiutil: verify: checksum of \"target/p6a-macos-arm64-release/Weather_0.1.4_aarch64-apple-darwin.dmg\" is VALID\n"
+    }
+  ],
+  "plist": {
+    "CFBundleDisplayName": "Weather",
+    "CFBundleExecutable": "weather.app",
+    "CFBundleIconFile": "icon.icns",
+    "CFBundleIdentifier": "dev.weather.desktop",
+    "CFBundleInfoDictionaryVersion": "6.0",
+    "CFBundleName": "Weather",
+    "CFBundlePackageType": "APPL",
+    "CFBundleShortVersionString": "0.1.4",
+    "CFBundleVersion": "0.1.4",
+    "LSApplicationCategoryType": "public.app-category.weather",
+    "LSMinimumSystemVersion": "15.0",
+    "NSHighResolutionCapable": true,
+    "NSPrincipalClass": "NSApplication"
+  }
+}

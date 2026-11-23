@@ -1,0 +1,16 @@
+{
+  "command": [
+    "./scripts/package-macos.sh",
+    "--target",
+    "aarch64-apple-darwin",
+    "--profile",
+    "dev",
+    "--output",
+    "/Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-dev"
+  ],
+  "start": "2026-11-23T05:43:18.553924+00:00",
+  "timeout_seconds": 420,
+  "pid": 12759,
+  "exit_status": 0,
+  "end": "2026-11-23T05:44:20.868429+00:00"
+}

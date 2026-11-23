@@ -1,0 +1,26 @@
+{
+  "initial_head": "18631820a8e607059508f23c70bcc7fea470aec8",
+  "first_implementation_commit": "c3d706beeef13e882db3695886a7258020b875a4",
+  "first_implementation_elapsed_seconds": 217,
+  "headless": {
+    "commands": [
+      "cargo tree --locked --offline -p weather-app --no-default-features --features daemon --prefix none -e normal",
+      "cargo tree --locked --offline -p weather-app --no-default-features --features daemon,tui --prefix none -e normal"
+    ],
+    "result": "PASS: no gpui/tauri/wry/webkit normal dependencies"
+  },
+  "windows": "NOT_RUN: pwsh/MSVC/NSIS unavailable; independent installer fails closed pending legacy install/uninstall identity verification",
+  "linux": "NOT_RUN: macOS host; pinned appimagetool and Linux-native dpkg runtime not available",
+  "native_ui": "OPEN: not probed, no screenshots, no permissions requested",
+  "phase_status": {
+    "P3": "OPEN",
+    "P4": "OPEN",
+    "P5": "OPEN",
+    "P6": "OPEN"
+  },
+  "old_artifact": "Existing target/release bundle has plist 0.1.3 and binary SHA256 f3836477c8e738bfeb7249391a16e80d1ee38e9202ba8425f9b4549872bcd43a, but no verifiable source provenance: not executed or used for compatibility claim",
+  "pre_remap_issue": "First release package is local-only and includes 2 generated-Rust diagnostic checkout paths. A single corrective path-remapped rebuild was started, exact result stored separately.",
+  "isolated_scope": "ZIP copy/install layout, same-candidate reinstall/remove, private HMAC endpoints, foreground daemon ready/probe/stop; not Finder, cross-version upgrade/rollback or GUI ownership lifecycle acceptance",
+  "corrective_remap": "PASS: remapped-build.json and remapped-audit.json; zero checkout/HOME absolute paths in all app bundle files; actual ARM64 release ZIP/DMG created and integrity verified",
+  "final_isolated": "PASS within narrow scope; remapped-isolated.json; foreground child exit0; no remaining children"
+}

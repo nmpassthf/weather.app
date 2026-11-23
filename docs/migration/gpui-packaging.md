@@ -46,3 +46,8 @@ OPEN; CLI or package-creation success cannot satisfy them. Do not publish this c
 
 Dependency license/notice completeness must be reviewed before release; this local
 candidate carries the application license and is not a third-party-license clearance.
+
+CI wrappers accept `WEATHER_RENDERER=gpui` explicitly on macOS/Linux, retain the
+existing manifest fields and checksum semantics, and default to Tauri. Windows CI
+rejects GPUI explicitly until independent NSIS identity migration is implemented;
+it must not silently produce a Tauri bundle for an explicit GPUI request.

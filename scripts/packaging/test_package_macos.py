@@ -70,7 +70,8 @@ class PackageMacosTests(unittest.TestCase):
         self.out = self.base / 'candidate'
         self.calls = self.base / 'calls.jsonl'
         self.env = {**os.environ, 'PATH': str(self.tools) + os.pathsep + os.environ['PATH'],
-                    'TEST_TARGET': str(self.target), 'TEST_CALLS': str(self.calls)}
+                    'TEST_TARGET': str(self.target), 'TEST_CALLS': str(self.calls),
+                    'MACOSX_DEPLOYMENT_TARGET': '15.0'}
 
     def run_package(self, *args):
         return subprocess.run([str(ROOT / 'scripts/package-macos.sh'), '--output', str(self.out), *args],
@@ -115,6 +116,13 @@ class PackageMacosTests(unittest.TestCase):
         merge = next(i for i, c in enumerate(calls) if c[:2] == ['lipo', '-create'])
         sign = next(i for i, c in enumerate(calls) if c[:2] == ['codesign', '--force'])
         self.assertLess(merge, sign)
+
+    def test_checkout_path_leak_is_rejected(self):
+        (self.target / 'release' / 'weather-app').write_bytes(str(ROOT).encode())
+        result = self.run_package('--target', 'aarch64-apple-darwin')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('checkout absolute path remains', result.stderr)
+        self.assertFalse((self.out / 'Weather.app').exists())
 
     def test_existing_app_not_overwritten(self):
         app = self.out / 'Weather.app'

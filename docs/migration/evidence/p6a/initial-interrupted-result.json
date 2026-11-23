@@ -1,0 +1,49 @@
+{
+  "scope": "filesystem-only install/reinstall/remove and isolated daemon CLI; no GUI or old-version rollback",
+  "commands": [
+    {
+      "command": [
+        "/usr/bin/ditto",
+        "-x",
+        "-k",
+        "/Users/rei/workspace/rei/weather-app/target/p6a-macos-arm64-dev/Weather.app.zip",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-j8v5_tpf/Applications"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/usr/bin/codesign",
+        "--verify",
+        "--deep",
+        "--strict",
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-j8v5_tpf/Applications/Weather.app"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-j8v5_tpf/Applications/Weather.app/Contents/MacOS/weather.app",
+        "daemon",
+        "--version"
+      ],
+      "exit": 0,
+      "stdout": "weather-daemon 0.1.4\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-p6a-j8v5_tpf/Applications/Weather.app/Contents/MacOS/weather.app",
+        "tui",
+        "--help"
+      ],
+      "exit": 0,
+      "stdout": "TUI weather renderer backed by weather-engine\n\nUsage: weather-tui [OPTIONS] [COMMAND]\n\nCommands:\n  once      \n  stations  \n  config    \n  engine    \n  help      Print this message or the help of the given subcommand(s)\n\nOptions:\n      --format <FORMAT>                        [default: tui] [possible values: tui, json]\n      --endpoint <ENDPOINT>                    \n      --rpc-endpoint <RPC_ENDPOINT>            \n      --pub-endpoint <PUB_ENDPOINT>            \n  -c, --config <CONFIG>                        \n      --daemon-exe <DAEMON_EXE>                \n      --hmac <HMAC>                            [default: disabled]\n      --hmac-key <HMAC_KEY>                    [default: weather-dev-default-key]\n      --hmac-env-key-name <HMAC_ENV_KEY_NAME>  \n      --include-debug                          \n  -h, --help                                   Print help\n  -V, --version                                Print version\n",
+      "stderr": ""
+    }
+  ]
+}
