@@ -1,4 +1,5 @@
 //! One runtime owner, service, event subscription; independently cancellable reads.
+use crate::chart_model::{History, Request};
 use std::collections::HashMap;
 use std::sync::{
     Arc,
@@ -45,6 +46,7 @@ pub(crate) struct DisplayState {
     pub debug: bool,
     pub theme: ThemePreference,
     pub preference_error: Option<String>,
+    pub history: History,
 }
 impl Default for DisplayState {
     fn default() -> Self {
@@ -68,11 +70,13 @@ impl Default for DisplayState {
             debug: false,
             theme: ThemePreference::System,
             preference_error: None,
+            history: History::default(),
         }
     }
 }
 #[derive(Clone, Debug)]
 pub(crate) enum Command {
+    History,
     Retry,
     Reload,
     ClearSelection,
@@ -199,6 +203,10 @@ fn redacted_config(config: &str) -> String {
 #[derive(Debug)]
 enum Reply {
     Boot(Box<weather_gui_core::BootstrapPayload>, bool),
+    History(
+        Request,
+        Box<Result<weather_schema::GetTemperatureHistoryResponse, String>>,
+    ),
     Weather {
         station: String,
         generation: u64,
@@ -308,6 +316,7 @@ async fn drive(
     }
     let mut read = Some(bootstrap(service.clone()));
     let mut search: Option<Job> = None;
+    let mut history: Option<Job> = None;
     let mut summaries: Option<Job> = None;
     let mut diagnostics: Option<Job> = None;
     let mut mutation: Option<Job> = None;
@@ -325,14 +334,18 @@ async fn drive(
                 let Some(command) = command else { break; };
                 let svc = service.clone();
                 match command {
+                    Command::History => {
+                        if history.is_none() && read.is_none() { history = start_history(svc, states); }
+                    }
                     Command::Retry | Command::Reload | Command::Select(_) => {
                         if mutation.is_some() { publish(states, |s| s.error = Some("正在保存，请等待完成后重试".into())); continue; }
                         cancel(&mut read).await;
+                        cancel(&mut history).await;
                         cancel(&mut summaries).await;
                         let refresh = matches!(command, Command::Retry);
                         let selected = match command { Command::Select(name) => Some(name), Command::Reload => None, _ => states.borrow().station.clone() };
                         generation += 1;
-                        publish(states, |s| { s.phase = Phase::Loading; s.error = None; if s.station != selected { s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); } s.station = selected.clone(); });
+                        publish(states, |s| { s.phase = Phase::Loading; s.error = None; if s.station != selected { s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); } s.station = selected.clone(); s.history.reset(selected.clone()); });
                         read = Some(match selected { Some(name) => weather(svc, name, generation, refresh), None => bootstrap(svc) });
                     }
                     Command::Search(query) => {
@@ -341,9 +354,9 @@ async fn drive(
                         if !query.trim().is_empty() { let generation = search_generation; search = Some(tokio::spawn(async move { tokio::time::sleep(std::time::Duration::from_millis(220)).await; let stations = svc.search_stations(query.clone()).await?; Ok(Reply::Search { query, generation, stations }) })); }
                     }
                     Command::ClearSelection => {
-                        cancel(&mut read).await; cancel(&mut summaries).await; generation += 1;
+                        cancel(&mut read).await; cancel(&mut summaries).await; cancel(&mut history).await; generation += 1;
                         if let Err(error) = svc.select_station_request(String::new(), generation).await { publish(states, |s| s.error = Some(error)); }
-                        publish(states, |s| { s.station = None; s.weather = None; s.phase = Phase::Ready; s.source = "所有城市已隐藏，可恢复显示"; });
+                        publish(states, |s| { s.station = None; s.history.reset(None); s.weather = None; s.phase = Phase::Ready; s.source = "所有城市已隐藏，可恢复显示"; });
                     }
                     Command::Diagnostics => {
                         cancel(&mut diagnostics).await;
@@ -351,7 +364,7 @@ async fn drive(
                     }
                     command => {
                         if mutation.is_some() { publish(states, |s| s.error = Some("操作未提交：上一操作尚未完成".into())); continue; }
-                        if matches!(command, Command::SaveStations(_) | Command::Restart | Command::Stop) { cancel(&mut read).await; cancel(&mut search).await; cancel(&mut summaries).await; generation += 1; }
+                        if matches!(command, Command::SaveStations(_) | Command::Restart | Command::Stop) { cancel(&mut read).await; cancel(&mut search).await; cancel(&mut summaries).await; cancel(&mut history).await; publish(states, |s| s.history.reset(s.station.clone())); generation += 1; }
                         publish(states, |s| { s.busy = true; s.error = None; s.searching = false; });
                         mutation = Some(tokio::spawn(async move { match command {
                             Command::SaveStations(stations) => svc.update_stations(stations).await.map(|c| Reply::Config(Box::new(c))),
@@ -371,13 +384,22 @@ async fn drive(
                         eprintln!("weather-gpui: bootstrap ready; configured_stations={}", data.config.stations.len());
                         let selected = states.borrow().station.clone().filter(|name| data.config.stations.iter().any(|s| s.enabled && s.name == *name)).or_else(|| data.config.stations.iter().find(|s| s.enabled).map(|s| s.name.clone()));
                         publish(states, |s| { s.phase = Phase::Ready; s.station = selected.clone(); s.config = Some(data.config); s.status = Some(data.status.clone()); s.ready = data.status.ready; s.debug = debug; s.summaries = data.cached_weather.into_iter().filter_map(|w| w.station.as_ref().map(|station| (station.name.clone(), w.clone()))).collect(); s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); s.source = if selected.is_some() { "GUI 当日缓存 · 正在查询引擎" } else { "没有启用站点；搜索城市以添加第一个城市" }; s.error = None; });
+                        cancel(&mut history).await;
+                        publish(states, |s| s.history.reset(s.station.clone()));
                         cancel(&mut summaries).await;
                         summaries = Some(station_summaries(service.clone(), states.borrow().config.as_ref().map(|c| c.stations.clone()).unwrap_or_default(), selected.clone()));
                         if let Some(name) = selected { generation += 1; read = Some(weather(service.clone(), name, generation, false)); }
                     }
-                    Ok(Ok(Reply::Weather { station, generation: reply_generation, snapshot })) => { publish(states, |s| { if current_reply(s.station.as_deref(), generation, &station, reply_generation) { s.phase = Phase::Ready; s.source = if snapshot.stale { "引擎查询 · 过期缓存" } else { "引擎查询" }; s.summaries.insert(station, *snapshot.clone()); s.weather = Some(*snapshot); s.error = None; } }); }
+                    Ok(Ok(Reply::Weather { station, generation: reply_generation, snapshot })) => { publish(states, |s| { if current_reply(s.station.as_deref(), generation, &station, reply_generation) { s.phase = Phase::Ready; s.source = if snapshot.stale { "引擎查询 · 过期缓存" } else { "引擎查询" }; s.summaries.insert(station, *snapshot.clone()); s.weather = Some(*snapshot); s.error = None; } }); if history.is_none() && !states.borrow().history.initialized && states.borrow().history.error.is_none() { history = start_history(service.clone(), states); } }
                     result => publish(states, |s| fail_weather(s, reply_error(result))),
                 }
+            }
+            result = async { history.as_mut().expect("guarded").await }, if history.is_some() => {
+                history.take();
+                publish(states, |s| match result {
+                    Ok(Ok(Reply::History(request, result))) => s.history.complete(&request, *result),
+                    other => { if let Some(request) = s.history.pending.clone() { s.history.complete(&request, Err(reply_error(other))); } }
+                });
             }
             result = async { search.as_mut().expect("guarded").await }, if search.is_some() => {
                 search.take(); publish(states, |s| apply_search(s, search_generation, result));
@@ -421,6 +443,7 @@ async fn drive(
     eprintln!("weather-gpui: Closing; waiting for core shutdown_owned");
     cancel(&mut read).await;
     cancel(&mut search).await;
+    cancel(&mut history).await;
     cancel(&mut summaries).await;
     cancel(&mut diagnostics).await;
     // Never abort a remote-successful mutation before core has reconciled it.
@@ -435,6 +458,43 @@ async fn drive(
         });
     }
     finish_close(service_closed, states, completion).await
+}
+// One owned history task, cancelled and awaited with the rest of this window's reads.
+fn start_history(service: GuiService, states: &watch::Sender<DisplayState>) -> Option<Job> {
+    let mut request = None;
+    publish(states, |s| request = s.history.begin());
+    let request = request?;
+    let uuid = states
+        .borrow()
+        .weather
+        .as_ref()
+        .and_then(|w| w.station.as_ref())
+        .filter(|s| s.name == request.station)
+        .map(|s| s.unified_uuid.clone());
+    Some(tokio::spawn(async move {
+        let size = if request.before.is_some() { 31 } else { 7 };
+        eprintln!(
+            "weather-gpui: history request station={:?} generation={} id={} page_size={size} before={:?}",
+            request.station, request.generation, request.id, request.before
+        );
+        let result = service
+            .temperature_history(request.station.clone(), uuid, request.before.clone(), size)
+            .await;
+        match &result {
+            Ok(page) => eprintln!(
+                "weather-gpui: history response id={} points={} has_more={} next={:?}",
+                request.id,
+                page.points.len(),
+                page.has_more_history,
+                page.next_before_date
+            ),
+            Err(_) => eprintln!(
+                "weather-gpui: history request id={} failed; explicit retry available",
+                request.id
+            ),
+        }
+        Ok(Reply::History(request, Box::new(result)))
+    }))
 }
 fn reply_error(result: Result<Result<Reply, String>, tokio::task::JoinError>) -> String {
     match result {

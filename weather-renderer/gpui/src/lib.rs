@@ -1,4 +1,6 @@
 //! Minimal production preview. No provider, RPC, database or process ownership here.
+mod chart_model;
+mod chart_view;
 #[cfg(target_os = "macos")]
 mod native_quit;
 mod runtime_bridge;
@@ -40,6 +42,7 @@ impl AssetSource for Assets {
 
 struct Preview {
     display: DisplayState,
+    charts: Entity<chart_view::Charts>,
     bridge: Bridge,
     search_input: Entity<InputState>,
     config_document: Entity<TextViewState>,
@@ -54,6 +57,7 @@ impl Preview {
         let (bridge, mut updates) = Bridge::start(runtime);
         #[cfg(target_os = "macos")]
         native_quit::set_close_signal(bridge.close.clone());
+        let charts = cx.new(chart_view::Charts::new);
         let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索城市或气象站"));
         let input_subscription =
             cx.subscribe_in(&search_input, window, |this, input, event, _, cx| {
@@ -63,6 +67,10 @@ impl Preview {
                 }
             });
         let config_document = cx.new(|cx| TextViewState::markdown("暂无配置", cx));
+        let chart_subscription = cx
+            .subscribe(&charts, |this, _, _: &chart_view::LoadHistory, cx| {
+                this.send(Command::History, cx)
+            });
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
             if this.display.theme == ThemePreference::System {
                 Theme::sync_system_appearance(Some(window), cx);
@@ -90,6 +98,8 @@ impl Preview {
                             this.config_document
                                 .update(cx, |document, cx| document.set_text(&fenced, cx));
                         }
+                        this.charts
+                            .update(cx, |charts, cx| charts.sync(&display, cx));
                         this.display = display;
                         if changed_theme {
                             this.apply_theme(cx);
@@ -115,13 +125,14 @@ impl Preview {
         Theme::sync_system_appearance(Some(window), cx);
         Self {
             display: DisplayState::default(),
+            charts,
             bridge,
             search_input,
             config_document,
             hidden: HashSet::new(),
             draft: None,
             preview_station: None,
-            _subscriptions: vec![input_subscription, appearance],
+            _subscriptions: vec![input_subscription, appearance, chart_subscription],
             _updates: task,
         }
     }
@@ -264,6 +275,7 @@ impl Render for Preview {
                             .when(self.display.station.is_none(), |div| {
                                 div.child("搜索城市或气象站，即可查看实时天气、未来预报与预警。")
                             })
+                            .child(self.charts.clone())
                             .child(weather_view::render(self.display.weather.as_ref())),
                     ),
             )
