@@ -86,6 +86,7 @@ struct ServiceInner {
     next_request: AtomicU64,
     requests: StdMutex<HashMap<String, u64>>,
     selected_station: StdMutex<Option<String>>,
+    selection_request: AtomicU64,
     shutdown_timeout: Duration,
     shutdown_wait_finished: watch::Sender<bool>,
     shutdown_timed_out: AtomicBool,
@@ -136,6 +137,7 @@ impl GuiService {
                 next_request: AtomicU64::new(1),
                 requests: StdMutex::new(HashMap::new()),
                 selected_station: StdMutex::new(None),
+                selection_request: AtomicU64::new(0),
                 shutdown_timeout,
                 shutdown_wait_finished,
                 shutdown_timed_out: AtomicBool::new(false),
@@ -739,12 +741,32 @@ impl GuiService {
     pub async fn select_station(&self, station_name: String) -> Result<(), String> {
         let _gate = self.inner.gui_cache_update.lock().await;
         self.ensure_running()?;
+        self.commit_selection(station_name);
+        Ok(())
+    }
+    /// Compatibility events may be scheduled out of order; their UI sequence owns selection.
+    pub async fn select_station_request(
+        &self,
+        station_name: String,
+        request_id: u64,
+    ) -> Result<(), String> {
+        let _gate = self.inner.gui_cache_update.lock().await;
+        self.ensure_running()?;
+        if request_id <= self.inner.selection_request.load(Ordering::Acquire) {
+            return Err("选站请求已过期".into());
+        }
+        self.inner
+            .selection_request
+            .store(request_id, Ordering::Release);
+        self.commit_selection(station_name);
+        Ok(())
+    }
+    fn commit_selection(&self, station_name: String) {
         let mut selected = self.inner.selected_station.lock().unwrap();
         if selected.as_ref() != Some(&station_name) {
             *selected = Some(station_name);
             self.inner.selection_revision.fetch_add(1, Ordering::AcqRel);
         }
-        Ok(())
     }
     /// Recover lag in either the raw or renderer subscription without changing legacy events.
     pub async fn resynchronize(&self) -> Result<(), String> {

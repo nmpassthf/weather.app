@@ -1718,3 +1718,23 @@ fi
         );
     }
 }
+
+#[tokio::test]
+async fn compatibility_selection_ack_rejects_delayed_event_order() {
+    let (_temp, service) = service();
+    service
+        .select_station_request("上海".into(), 2)
+        .await
+        .unwrap();
+    assert!(
+        service
+            .select_station_request("北京".into(), 1)
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        service.inner.selected_station.lock().unwrap().as_deref(),
+        Some("上海")
+    );
+    service.shutdown_and_wait_closed().await;
+}

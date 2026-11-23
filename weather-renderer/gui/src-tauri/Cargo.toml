@@ -10,9 +10,11 @@ crate-type = ["lib", "cdylib", "staticlib"]
 
 [features]
 default = ["daemon"]
-daemon = ["dep:weather-daemon", "weather-gui-core?/daemon"]
+daemon = ["dep:weather-daemon", "weather-gui-core?/daemon", "weather-gpui?/daemon"]
 tui = ["dep:weather-tui"]
-gui = [
+gui = ["gui-tauri"]
+gui-gpui = ["dep:weather-gpui"]
+gui-tauri = [
   "dep:prost",
   "dep:serde",
   "dep:serde_json",
@@ -34,6 +36,7 @@ tauri = { version = "~2.12", features = ["devtools"], optional = true }
 tokio.workspace = true
 toml = { workspace = true, optional = true }
 weather-daemon = { path = "../../../weather-core/daemon", optional = true }
+weather-gpui = { path = "../../gpui", optional = true }
 weather-gui-core = { path = "../../gui-core", optional = true }
 weather-renderer-common = { path = "../../common", optional = true }
 weather-schema = { path = "../../../weather-schema", optional = true }

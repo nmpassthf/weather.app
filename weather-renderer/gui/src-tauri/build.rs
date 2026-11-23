@@ -1,7 +1,7 @@
-#[cfg(feature = "gui")]
+#[cfg(feature = "gui-tauri")]
 fn main() {
     tauri_build::build()
 }
 
-#[cfg(not(feature = "gui"))]
+#[cfg(not(feature = "gui-tauri"))]
 fn main() {}

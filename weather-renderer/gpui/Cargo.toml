@@ -1,0 +1,16 @@
+[package]
+name = "weather-gpui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+daemon = ["weather-gui-core/daemon"]
+
+[dependencies]
+anyhow.workspace = true
+gpui-kit = "=0.10.0"
+tokio.workspace = true
+weather-gui-core = { path = "../gui-core" }
+weather-schema = { path = "../../weather-schema" }

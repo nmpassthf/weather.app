@@ -264,6 +264,7 @@ export async function syncSelectedStation(name: string): Promise<void> {
   const requestId = ++selectionRequestId;
   let unlisten: UnlistenFn | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let finished = false;
   try {
     await new Promise<void>((resolve, reject) => {
       // Local bridge acknowledgement guard, not an engine RPC/production shutdown budget.
@@ -273,11 +274,13 @@ export async function syncSelectedStation(name: string): Promise<void> {
         if (event.payload[1]) reject(new Error(event.payload[1]));
         else resolve();
       }).then((stop) => {
+        if (finished) { stop(); return; }
         unlisten = stop;
         return emit("gui-selection-changed", { stationName: name, requestId });
       }).catch(reject);
     });
   } finally {
+    finished = true;
     if (timer !== undefined) clearTimeout(timer);
     unlisten?.();
   }

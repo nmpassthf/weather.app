@@ -94,7 +94,7 @@ fn execute(invocation: Invocation) -> Result<()> {
     match invocation.mode {
         Mode::Daemon => run_daemon(invocation.args),
         Mode::Tui => run_tui(invocation.args),
-        Mode::Gui => run_gui(),
+        Mode::Gui => run_gui(invocation.args),
     }
 }
 
@@ -129,18 +129,79 @@ fn run_tui(_args: Vec<OsString>) -> Result<()> {
     ))
 }
 
-#[cfg(feature = "gui")]
-fn run_gui() -> Result<()> {
-    hide_desktop_console();
-    weather_app_lib::run();
-    Ok(())
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Renderer {
+    Tauri,
+    Gpui,
 }
 
-#[cfg(not(feature = "gui"))]
-fn run_gui() -> Result<()> {
-    Err(anyhow::anyhow!(
-        "GUI support was not compiled; rebuild with --features gui"
-    ))
+// Only the GUI branch consumes renderer selectors. Keep every other argument intact.
+fn select_renderer(
+    args: Vec<OsString>,
+    tauri: bool,
+    gpui: bool,
+) -> Result<(Renderer, Vec<OsString>)> {
+    let mut selected = None;
+    let mut forwarded = Vec::new();
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        if arg == "--renderer" {
+            anyhow::ensure!(selected.is_none(), "--renderer may only be specified once");
+            selected = Some(match args.next().as_deref().and_then(OsStr::to_str) {
+                Some("tauri") => Renderer::Tauri,
+                Some("gpui") => Renderer::Gpui,
+                Some(value) => anyhow::bail!("unknown renderer `{value}`; expected tauri or gpui"),
+                None => anyhow::bail!("--renderer requires tauri or gpui"),
+            });
+        } else {
+            forwarded.push(arg);
+        }
+    }
+    let renderer = selected.unwrap_or(if tauri {
+        Renderer::Tauri
+    } else {
+        Renderer::Gpui
+    });
+    match renderer {
+        Renderer::Tauri => anyhow::ensure!(
+            tauri,
+            "Tauri renderer was not compiled; enable gui-tauri (or gui)"
+        ),
+        Renderer::Gpui => anyhow::ensure!(gpui, "GPUI renderer was not compiled; enable gui-gpui"),
+    }
+    Ok((renderer, forwarded))
+}
+
+fn run_gui(args: Vec<OsString>) -> Result<()> {
+    let (renderer, _args) = select_renderer(
+        args,
+        cfg!(feature = "gui-tauri"),
+        cfg!(feature = "gui-gpui"),
+    )?;
+    match renderer {
+        Renderer::Tauri => {
+            #[cfg(feature = "gui-tauri")]
+            {
+                hide_desktop_console();
+                weather_app_lib::run();
+                Ok(())
+            }
+            #[cfg(not(feature = "gui-tauri"))]
+            unreachable!("selector checked feature availability")
+        }
+        Renderer::Gpui => {
+            #[cfg(feature = "gui-gpui")]
+            {
+                hide_desktop_console();
+                let runtime = runtime()?;
+                // AppKit need not return from run. Cleanup completes before GPUI quits.
+                weather_gpui::run(runtime.handle().clone())?;
+                Ok(())
+            }
+            #[cfg(not(feature = "gui-gpui"))]
+            unreachable!("selector checked feature availability")
+        }
+    }
 }
 
 #[cfg(any(feature = "daemon", feature = "tui", test))]
@@ -150,7 +211,7 @@ fn component_args(program: &str, args: Vec<OsString>) -> Vec<OsString> {
         .collect()
 }
 
-#[cfg(any(feature = "daemon", feature = "tui"))]
+#[cfg(any(feature = "daemon", feature = "tui", feature = "gui-gpui"))]
 fn runtime() -> Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -174,7 +235,7 @@ fn interactive_launch() -> bool {
     unsafe { GetConsoleProcessList(processes.as_mut_ptr(), processes.len() as u32) > 1 }
 }
 
-#[cfg(all(feature = "gui", windows))]
+#[cfg(all(any(feature = "gui-tauri", feature = "gui-gpui"), windows))]
 fn hide_desktop_console() {
     use windows_sys::Win32::{
         System::Console::GetConsoleWindow,
@@ -189,7 +250,7 @@ fn hide_desktop_console() {
     }
 }
 
-#[cfg(all(feature = "gui", not(windows)))]
+#[cfg(all(any(feature = "gui-tauri", feature = "gui-gpui"), not(windows)))]
 fn hide_desktop_console() {}
 
 #[cfg(test)]
@@ -198,6 +259,65 @@ mod tests {
 
     fn args(values: &[&str]) -> Vec<OsString> {
         values.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn renderer_defaults_and_explicit_selection() {
+        for (tauri, gpui, expected) in [
+            (true, false, Renderer::Tauri),
+            (false, true, Renderer::Gpui),
+            (true, true, Renderer::Tauri),
+        ] {
+            assert_eq!(select_renderer(vec![], tauri, gpui).unwrap().0, expected);
+        }
+        assert!(select_renderer(vec![], false, false).is_err());
+        assert_eq!(
+            select_renderer(args(&["before", "--renderer", "gpui", "after"]), true, true).unwrap(),
+            (Renderer::Gpui, args(&["before", "after"]))
+        );
+        assert_eq!(
+            select_renderer(args(&["--renderer", "tauri"]), true, true)
+                .unwrap()
+                .0,
+            Renderer::Tauri
+        );
+    }
+
+    #[test]
+    fn renderer_errors_are_explicit() {
+        for input in [
+            &["--renderer"][..],
+            &["--renderer", "other"],
+            &["--renderer", "gpui", "--renderer", "tauri"],
+        ] {
+            assert!(select_renderer(args(input), true, true).is_err());
+        }
+        assert!(
+            select_renderer(args(&["--renderer", "gpui"]), true, false)
+                .unwrap_err()
+                .to_string()
+                .contains("not compiled")
+        );
+        assert!(select_renderer(args(&["--renderer", "tauri"]), false, true).is_err());
+    }
+
+    #[test]
+    fn non_gui_arguments_are_not_consumed() {
+        for mode in ["daemon", "tui"] {
+            let invocation = dispatch(
+                &args(&["weather.app", mode, "--renderer", "gpui", "--help"]),
+                false,
+            );
+            assert_eq!(invocation.args, args(&["--renderer", "gpui", "--help"]));
+        }
+        assert_eq!(
+            dispatch(
+                &args(&["weather-daemon", "gui", "--renderer", "gpui"]),
+                true
+            )
+            .args,
+            args(&["gui", "--renderer", "gpui"])
+        );
     }
 
     #[test]

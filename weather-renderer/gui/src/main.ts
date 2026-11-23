@@ -698,6 +698,7 @@ async function loadWeather(
   renderStations();
   try {
     await syncSelectedStation(stationName);
+    if (requestToken !== weatherRequestToken || selectedStation !== stationName) return;
     const weather = await invoke<WeatherSnapshot>("get_weather", {
       stationName,
       unifiedUuid: null,

@@ -1,6 +1,6 @@
    Compiling weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
    Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.39s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.79s
      Running unittests src/lib.rs (target/debug/deps/weather_app_lib-b0bf0458809a83b2)
 
 running 1 test

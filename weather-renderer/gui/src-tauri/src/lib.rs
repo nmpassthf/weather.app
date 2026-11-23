@@ -1,6 +1,9 @@
-#![cfg(feature = "gui")]
+#![cfg(feature = "gui-tauri")]
 use std::{
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
     time::Duration,
 };
 use tauri::{AppHandle, Emitter as _, Listener as _, Manager as _, RunEvent, State, WindowEvent};
@@ -196,6 +199,7 @@ pub fn run() {
         .setup(move |app| {
             let selection_service = event_service.clone();
             let selection_app = app.handle().clone();
+            let selection_sequence = Arc::new(AtomicU64::new(0));
             app.listen("gui-selection-changed", move |event| {
                 #[derive(serde::Deserialize)]
                 #[serde(rename_all = "camelCase")]
@@ -206,8 +210,14 @@ pub fn run() {
                 if let Ok(selection) = serde_json::from_str::<Selection>(event.payload()) {
                     let service = selection_service.clone();
                     let app = selection_app.clone();
+                    // Sequence on event arrival, not task scheduling; UI request ids may reset
+                    // after a WebView reload and are used only for acknowledgement matching.
+                    let sequence = selection_sequence.fetch_add(1, Ordering::AcqRel) + 1;
                     tauri::async_runtime::spawn(async move {
-                        let error = service.select_station(selection.station_name).await.err();
+                        let error = service
+                            .select_station_request(selection.station_name, sequence)
+                            .await
+                            .err();
                         let _ =
                             app.emit("gui-selection-synchronized", (selection.request_id, error));
                     });
