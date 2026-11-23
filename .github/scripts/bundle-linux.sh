@@ -10,40 +10,50 @@ cd "$repository_root"
 : "${SOURCE_RUN:?SOURCE_RUN is required}"
 : "${GITHUB_RUN_ID:?GITHUB_RUN_ID is required}"
 
-sudo apt-get update
-sudo apt-get install --yes --no-install-recommends \
-  build-essential \
-  pkg-config \
-  libglib2.0-dev \
-  libgtk-3-dev \
-  libwebkit2gtk-4.1-dev \
-  libxdo-dev \
-  libssl-dev \
-  libayatana-appindicator3-dev \
-  librsvg2-dev \
-  patchelf \
-  libfuse2
+case "${WEATHER_RENDERER:-tauri}" in
+  gpui)
+    ./scripts/package-linux.sh --target x86_64-unknown-linux-gnu --output "$repository_root/target/gpui-ci/linux"
+    mkdir -p dist/linux
+    cp target/gpui-ci/linux/*.AppImage target/gpui-ci/linux/*.deb dist/linux/
+    ;;
+  tauri)
+    sudo apt-get update
+    sudo apt-get install --yes --no-install-recommends \
+      build-essential \
+      pkg-config \
+      libglib2.0-dev \
+      libgtk-3-dev \
+      libwebkit2gtk-4.1-dev \
+      libxdo-dev \
+      libssl-dev \
+      libayatana-appindicator3-dev \
+      librsvg2-dev \
+      patchelf \
+      libfuse2
 
-npm install --global bun@1.3.14
-(
-  cd weather-renderer/gui
-  bun install --frozen-lockfile
-  bun run tauri build --features desktop --bundles appimage,deb
-)
+    npm install --global bun@1.3.14
+    (
+      cd weather-renderer/gui
+      bun install --frozen-lockfile
+      bun run tauri build --features desktop --bundles appimage,deb
+    )
 
-test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.35"
-mkdir -p dist/linux
-cp target/release/bundle/appimage/*.AppImage dist/linux/
-cp target/release/bundle/deb/*.deb dist/linux/
+    test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.35"
+    mkdir -p dist/linux
+    cp target/release/bundle/appimage/*.AppImage dist/linux/
+    cp target/release/bundle/deb/*.deb dist/linux/
 
-highest_glibc="$(
-  readelf --version-info target/release/weather.app \
-    | grep -o 'GLIBC_[0-9.]\+' \
-    | sort -Vu \
-    | tail -1
-)"
-test -n "$highest_glibc"
-test "$(printf '%s\n' "$highest_glibc" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35
+    highest_glibc="$(
+      readelf --version-info target/release/weather.app \
+        | grep -o 'GLIBC_[0-9.]\+' \
+        | sort -Vu \
+        | tail -1
+    )"
+    test -n "$highest_glibc"
+    test "$(printf '%s\n' "$highest_glibc" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35
+    ;;
+  *) echo 'WEATHER_RENDERER must be tauri or gpui' >&2; exit 2;;
+esac
 
 jq -n \
   --arg target "linux-x86_64" \

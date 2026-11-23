@@ -6,6 +6,7 @@ MUSL_TARGET_ENV := $(subst -,_,$(MUSL_TARGET))
 RELEASE_PROFILE ?= release-lto-static
 CARGO_ARGS ?=
 BUN ?= bun
+GPUI_PACKAGE_ARGS ?=
 
 NATIVE_ALL_FEATURES ?= daemon,tui,gui
 NATIVE_GUI_FEATURES ?= daemon,gui
@@ -59,6 +60,17 @@ bundle:
 	cd "$(GUI_DIR)" && "$(BUN)" install --frozen-lockfile
 	cd "$(GUI_DIR)" && "$(BUN)" run bundle
 
+# Explicit transition path; default/legacy Tauri targets remain unchanged.
+.PHONY: bundle-gpui
+bundle-gpui:
+ifeq ($(shell uname -s),Darwin)
+	./scripts/package-macos.sh $(GPUI_PACKAGE_ARGS)
+else ifeq ($(shell uname -s),Linux)
+	./scripts/package-linux.sh $(GPUI_PACKAGE_ARGS)
+else
+	pwsh -File scripts/package-windows.ps1 $(GPUI_PACKAGE_ARGS)
+endif
+
 # Keep `make all` as a compatibility alias for the default bundle target.
 all: bundle
 
@@ -111,6 +123,7 @@ release-static: musl-tui
 help:
 	@echo "make              Current platform desktop bundle (daemon + TUI + GUI)"
 	@echo "make bundle       Same as make"
+	@echo "make bundle-gpui  Explicit GPUI local candidate; no Bun (GPUI_PACKAGE_ARGS)"
 	@echo "make gui          Current platform single binary (daemon + GUI)"
 	@echo "make tui          Current platform single binary (daemon + TUI)"
 	@echo "make musl-tui     Static musl single binary (daemon + TUI)"

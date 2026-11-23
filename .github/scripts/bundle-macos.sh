@@ -14,15 +14,25 @@ cd "$repository_root"
 : "${EXPECTED_ARCHS:?EXPECTED_ARCHS is required}"
 : "${EXPECTED_ARCH_COUNT:?EXPECTED_ARCH_COUNT is required}"
 
-npm install --global bun@1.3.14
-(
-  cd weather-renderer/gui
-  bun install --frozen-lockfile
-  bun run tauri build --target "$RUST_TARGET" --features desktop --bundles app,dmg
-)
-
-bundle_root="target/$RUST_TARGET/release/bundle"
-app_path="$(find "$bundle_root/macos" -maxdepth 1 -name '*.app' -print -quit)"
+case "${WEATHER_RENDERER:-tauri}" in
+  gpui)
+    candidate_root="$repository_root/target/gpui-ci/$RUST_TARGET"
+    ./scripts/package-macos.sh --target "$RUST_TARGET" --output "$candidate_root"
+    app_path="$candidate_root/Weather.app"
+    bundle_root="$candidate_root"
+    ;;
+  tauri)
+    npm install --global bun@1.3.14
+    (
+      cd weather-renderer/gui
+      bun install --frozen-lockfile
+      bun run tauri build --target "$RUST_TARGET" --features desktop --bundles app,dmg
+    )
+    bundle_root="target/$RUST_TARGET/release/bundle"
+    app_path="$(find "$bundle_root/macos" -maxdepth 1 -name '*.app' -print -quit)"
+    ;;
+  *) echo 'WEATHER_RENDERER must be tauri or gpui' >&2; exit 2;;
+esac
 test -n "$app_path"
 test -f "$app_path/Contents/MacOS/weather.app"
 test ! -e "$app_path/Contents/Resources/resources/bin/weather-daemon"
@@ -45,7 +55,11 @@ done
 
 mkdir -p dist/macos
 ditto -c -k --sequesterRsrc --keepParent "$app_path" dist/macos/Weather.app.zip
-cp "$bundle_root"/dmg/*.dmg dist/macos/
+if [[ "${WEATHER_RENDERER:-tauri}" == gpui ]]; then
+  cp "$bundle_root"/*.dmg dist/macos/
+else
+  cp "$bundle_root"/dmg/*.dmg dist/macos/
+fi
 jq -n \
   --arg target "$MANIFEST_TARGET" \
   --arg commit "$TESTED_COMMIT" \

@@ -1,0 +1,61 @@
+param(
+    [string]$Target = 'x86_64-pc-windows-msvc',
+    [ValidateSet('release', 'release-lto-static', 'dev')][string]$Profile = 'release',
+    [string]$Output = '',
+    [ValidateSet('portable', 'nsis')][string]$Format = 'portable',
+    [switch]$DryRun
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+# Do not invent a second uninstall identity. Existing Tauri NSIS entry remains supported.
+if ($Format -eq 'nsis') {
+    throw 'GPUI NSIS migration OPEN: verify the existing installer InstallDir and uninstall registry key first. Legacy entry: .github/scripts/bundle-windows.ps1 (default Tauri). Hooks: weather-renderer/gui/src-tauri/nsis-hooks.nsh. Portable is not installer acceptance.'
+}
+if ($Target -notin @('x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc')) { throw "unsupported MSVC target: $Target" }
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$previousLocation = Get-Location
+function Invoke-Checked([scriptblock]$Command) {
+    & $Command
+    if ($LASTEXITCODE -ne 0) { throw "native command failed: $LASTEXITCODE" }
+}
+try {
+    Set-Location $root
+    $metadataText = & cargo metadata --locked --offline --no-deps --format-version 1
+    if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
+    $metadata = $metadataText | ConvertFrom-Json
+    $version = ($metadata.packages | Where-Object name -eq 'weather-app').version
+    if (-not $Output) { $Output = Join-Path $metadata.target_directory 'gpui-candidate-windows' }
+    if ($DryRun) {
+        Write-Output "renderer=gui-gpui features=daemon,tui,gui-gpui target=$Target profile=$Profile version=$version crt-static portable-only; no SCM changes"
+        return
+    }
+    if (-not $IsWindows) { throw 'Windows host required' }
+    $flagName = 'CARGO_TARGET_' + $Target.Replace('-', '_').ToUpper() + '_RUSTFLAGS'
+    $oldFlags = [Environment]::GetEnvironmentVariable($flagName)
+    try {
+        [Environment]::SetEnvironmentVariable($flagName, "$oldFlags -C target-feature=+crt-static")
+        Invoke-Checked { cargo build --locked --offline -p weather-app --no-default-features --features daemon,tui,gui-gpui --target $Target --profile $Profile }
+    } finally { [Environment]::SetEnvironmentVariable($flagName, $oldFlags) }
+    $profileDir = if ($Profile -eq 'dev') { 'debug' } else { $Profile }
+    $binary = Join-Path $metadata.target_directory "$Target/$profileDir/weather-app.exe"
+    if (Test-Path $Output) { throw "choose a fresh output directory: $Output" }
+    New-Item -ItemType Directory $Output | Out-Null
+    $Output = (Resolve-Path $Output).Path
+    $payload = Join-Path $Output 'payload'
+    New-Item -ItemType Directory $payload | Out-Null
+    Copy-Item $binary "$payload/weather.app.exe"
+    Copy-Item LICENSE "$payload/LICENSE"
+    'GPUI local candidate. Native GUI/Windows runtime compatibility OPEN. Static CRT requested, actual DLL inspection below. No SCM changes.' | Set-Content "$payload/CANDIDATE.txt"
+    # Require actual DLL evidence, do not equate crt-static with a portable binary.
+    $dependencies = & dumpbin /DEPENDENTS "$payload/weather.app.exe"
+    if ($LASTEXITCODE -ne 0) { throw 'dumpbin dependency inspection failed' }
+    $dependencies | Set-Content "$Output/dependencies.txt"
+    if ($dependencies -match '(?i)(VCRUNTIME|MSVCP|ucrtbased)\S*\.dll') { throw 'external VC runtime dependency found' }
+    Invoke-Checked { tar -C $payload -czf "$Output/weather-windows-x86_64.tar.gz" weather.app.exe LICENSE CANDIDATE.txt }
+    $entries = & tar -tzf "$Output/weather-windows-x86_64.tar.gz"
+    if ($LASTEXITCODE -ne 0 -or 'weather.app.exe' -notin $entries) { throw 'portable archive layout invalid' }
+    Remove-Item -Recurse $payload
+    Get-ChildItem $Output -File | Sort-Object Name | ForEach-Object {
+        "$((Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower())  $($_.Name)"
+    } | Set-Content "$Output/SHA256SUMS"
+} finally { Set-Location $previousLocation }

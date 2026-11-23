@@ -1,0 +1,46 @@
+# P6a local GPUI candidates (not phase acceptance)
+
+Keep `make bundle` / legacy CI Tauri defaults. Explicit GPUI entry (no Bun):
+
+```sh
+make bundle-gpui GPUI_PACKAGE_ARGS='--target aarch64-apple-darwin --output /tmp/weather-candidate'
+# Development-layout candidate, not a release/performance measurement:
+./scripts/package-macos.sh --target aarch64-apple-darwin --profile dev --output /tmp/weather-dev-candidate
+./scripts/packaging/test-selectors.sh
+```
+
+All builds use existing dependencies with `--locked --offline`. Version is Cargo
+metadata's `weather-app` version. macOS preserves Weather/dev.weather.desktop/
+weather.app, bundles icon, candidate notice and license, audits system-only dylibs,
+records Mach-O commands, locally ad-hoc signs the completed app, then creates ZIP
+and DMG with checksums. No Developer ID, notarization, certificate installation or
+publication. Minimum declaration defaults to macOS 15; older-system runtime is OPEN.
+Universal builds two real Rust targets, lipo merges, then signs. No Cargo pseudo-target.
+Kit icons and Metal shaders are embedded by locked upstream code; text uses platform
+font fallback. No cwd adjustment or launcher wrapper is needed for these resources.
+No daemon or service hooks are added to macOS packaging; executable dispatch stays intact.
+
+Linux entry: `scripts/package-linux.sh --target x86_64-unknown-linux-gnu`. Requires
+existing dpkg tools plus pinned local `APPIMAGETOOL` and `APPIMAGETOOL_SHA256`; no
+network/download bootstrap. Builds actual AppDir/AppImage and DEB with desktop/icon,
+GLIBC <=2.35 check, GLIBCXX inventory and resolved DEB library dependencies. AppImage
+system dependencies remain explicit in dependencies.txt; clean-host execution,
+X11/Wayland/FUSE and Vulkan driver compatibility remain OPEN, not portable-certified.
+
+Windows entry (PowerShell 7): `scripts/package-windows.ps1 -Format portable`.
+MSVC only, static CRT request plus dumpbin inventory; no service mutation. `-Format
+nsis` intentionally fails: actual legacy InstallDir and uninstall registry identity
+have not been verified from an old installer. Product name/bundle ID alone cannot
+establish those values. Existing `.github/scripts/bundle-windows.ps1` and Tauri NSIS
+per-machine configuration/hooks stay untouched. Independent NSIS migration, hook
+failure semantics and real upgrade compatibility are OPEN, not permanently waived.
+
+Do not install to real /Applications or modify LaunchAgents/system services for this
+bounded candidate check. Safe copy/remove testing under a temporary installation
+prefix is filesystem-layout regression only, not Finder/GUI/install acceptance.
+A real pre-GPUI build is necessary for old-version config/cache rollback claims.
+P3/P4/P5/P6 native visibility, IME, focus, performance and daemon ownership gates stay
+OPEN; CLI or package-creation success cannot satisfy them. Do not publish this candidate.
+
+Dependency license/notice completeness must be reviewed before release; this local
+candidate carries the application license and is not a third-party-license clearance.
