@@ -80,32 +80,16 @@ impl Preview {
     pub(super) fn image_viewer(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let state = self.display.image.clone();
         let viewport = self.image_bounds.get().size;
-        let (width, height) = state
-            .picture
-            .as_ref()
-            .map(|p| {
+        let placement = ImagePlacement::new(
+            state.picture.as_ref().map(|p| {
                 let size = p.image.size(0);
-                let fit = (f32::from(viewport.width) / size.width.0 as f32)
-                    .min(f32::from(viewport.height) / size.height.0 as f32)
-                    .clamp(0.01, 1.);
-                (
-                    size.width.0 as f32 * fit * self.image_scale,
-                    size.height.0 as f32 * fit * self.image_scale,
-                )
-            })
-            .unwrap_or((0., 0.));
-        self.image_pan = point(
-            px(clamp_pan(
-                f32::from(self.image_pan.x),
-                width,
-                f32::from(viewport.width),
-            )),
-            px(clamp_pan(
-                f32::from(self.image_pan.y),
-                height,
-                f32::from(viewport.height),
-            )),
+                (size.width.0 as f32, size.height.0 as f32)
+            }),
+            (f32::from(viewport.width), f32::from(viewport.height)),
+            self.image_scale,
+            (f32::from(self.image_pan.x), f32::from(self.image_pan.y)),
         );
+        self.image_pan = point(px(placement.pan.0), px(placement.pan.1));
         let bounds_cell = self.image_bounds.clone();
         let view = cx.entity().downgrade();
         div()
@@ -162,7 +146,13 @@ impl Preview {
                                 cx.notify();
                             })),
                     )
-                    .child(format!("{}%", (self.image_scale * 100.) as u32)),
+                    .child(format!("{}%", (self.image_scale * 100.) as u32))
+                    .children(
+                        state
+                            .picture
+                            .as_ref()
+                            .map(|picture| div().child(picture.mime.clone())),
+                    ),
             )
             .when(state.loading, |root| root.child("正在下载并解码…"))
             .when_some(state.error, |root, error| {
@@ -182,6 +172,7 @@ impl Preview {
                     .id("image-viewport")
                     .relative()
                     .flex_1()
+                    .min_h_0()
                     .overflow_hidden()
                     .child(
                         canvas(
@@ -224,21 +215,58 @@ impl Preview {
                         MouseButton::Left,
                         cx.listener(|this, _, _, _| this.image_drag = None),
                     )
-                    .children(state.picture.map(|picture| {
-                        div()
-                            .absolute()
-                            .left(px((f32::from(viewport.width) - width) / 2.) + self.image_pan.x)
-                            .top(px((f32::from(viewport.height) - height) / 2.) + self.image_pan.y)
-                            .child(div().child(picture.mime))
-                            .child(
-                                img(picture.image)
-                                    .id("resource-animation")
-                                    .w(px(width))
-                                    .h(px(height)),
-                            )
-                    })),
+                    .children(
+                        state
+                            .picture
+                            .map(|picture| positioned_image(picture.image, &placement)),
+                    ),
             )
             .into_any_element()
+    }
+}
+
+// An Img cannot contain a label: the positioning box is exactly the
+// fitted image, while MIME text belongs to the sibling toolbar.
+fn positioned_image(
+    image: std::sync::Arc<RenderImage>,
+    placement: &ImagePlacement,
+) -> Stateful<Img> {
+    img(image)
+        .id("resource-animation")
+        .absolute()
+        .left(px(placement.origin.0))
+        .top(px(placement.origin.1))
+        .w(px(placement.size.0))
+        .h(px(placement.size.1))
+}
+
+/// All fit, centering and pan bounds use the measured image-only viewport.
+#[derive(Debug)]
+struct ImagePlacement {
+    size: (f32, f32),
+    pan: (f32, f32),
+    origin: (f32, f32),
+}
+impl ImagePlacement {
+    fn new(image: Option<(f32, f32)>, viewport: (f32, f32), scale: f32, pan: (f32, f32)) -> Self {
+        let size = image
+            .map(|(w, h)| {
+                let fit = (viewport.0 / w).min(viewport.1 / h).clamp(0.01, 1.);
+                (w * fit * scale, h * fit * scale)
+            })
+            .unwrap_or((0., 0.));
+        let pan = (
+            clamp_pan(pan.0, size.0, viewport.0),
+            clamp_pan(pan.1, size.1, viewport.1),
+        );
+        Self {
+            size,
+            pan,
+            origin: (
+                (viewport.0 - size.0) / 2. + pan.0,
+                (viewport.1 - size.1) / 2. + pan.1,
+            ),
+        }
     }
 }
 
@@ -248,7 +276,42 @@ fn clamp_pan(pan: f32, image: f32, viewport: f32) -> f32 {
 }
 #[cfg(test)]
 mod tests {
-    use super::{clamp_pan, resources};
+    use super::{ImagePlacement, clamp_pan, positioned_image, resources};
+    use gpui_kit::{Img, Length, Position, RenderImage, Stateful, Styled, px};
+    use std::sync::Arc;
+    #[test]
+    fn image_only_viewport_fits_500px_and_zoom_pan_edges() {
+        let fit = ImagePlacement::new(Some((500., 500.)), (500., 500.), 1., (80., -80.));
+        assert_eq!(fit.size, (500., 500.));
+        assert_eq!(fit.origin, (0., 0.));
+        assert_eq!(fit.pan, (0., 0.));
+        let image = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(
+            image::RgbaImage::new(500, 500)
+        )]));
+        let assert_image_style = |placement: &ImagePlacement| {
+            // This is the exact element returned to the production viewport;
+            // its concrete Img type has no text children/extra MIME height.
+            let mut element: Stateful<Img> = positioned_image(image.clone(), placement);
+            let style = element.style();
+            assert_eq!(style.position, Some(Position::Absolute));
+            assert_eq!(style.size.width, Some(Length::from(px(placement.size.0))));
+            assert_eq!(style.size.height, Some(Length::from(px(placement.size.1))));
+            assert_eq!(style.inset.left, Some(Length::from(px(placement.origin.0))));
+            assert_eq!(style.inset.top, Some(Length::from(px(placement.origin.1))));
+        };
+        assert_image_style(&fit);
+        for pan in [-999., 999.] {
+            let zoom = ImagePlacement::new(Some((500., 500.)), (500., 500.), 2., (pan, pan));
+            assert_image_style(&zoom);
+            assert_eq!(zoom.size, (1000., 1000.));
+            assert_eq!(zoom.pan, (pan.signum() * 250., pan.signum() * 250.));
+            assert!(zoom.origin.0 <= 0. && zoom.origin.0 + zoom.size.0 >= 500.);
+            assert!(zoom.origin.1 <= 0. && zoom.origin.1 + zoom.size.1 >= 500.);
+        }
+        let resized = ImagePlacement::new(Some((500., 500.)), (300., 500.), 1., (999., 999.));
+        assert_eq!(resized.size, (300., 300.));
+        assert_eq!(resized.origin, (0., 100.));
+    }
     #[test]
     fn pan_limits_follow_zoom_and_resize() {
         assert_eq!(clamp_pan(100., 400., 800.), 0.);

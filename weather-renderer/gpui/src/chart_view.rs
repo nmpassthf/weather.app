@@ -141,10 +141,6 @@ impl Charts {
         } else {
             index.to_string()
         });
-        if daily {
-            self.viewport.reveal(&self.history.points, index);
-            self.reach_past(cx);
-        }
         cx.notify();
     }
     fn reach_past(&self, cx: &mut Context<Self>) {
@@ -159,25 +155,16 @@ impl Charts {
         }
     }
     fn pointer(&mut self, daily: bool, position: Point<Pixels>, cx: &mut Context<Self>) {
-        let bounds = self.bounds[usize::from(daily)].get();
-        let start = if daily {
-            self.viewport.start(&self.history.points)
-        } else {
-            0.
-        };
-        let intervals = if daily {
-            self.viewport.intervals
-        } else {
-            self.recent.len().saturating_sub(1).max(1) as f32
-        };
-        if let Some(index) = hit(
-            f32::from(position.x - bounds.left()),
-            f32::from(bounds.size.width),
-            start,
-            intervals,
-            self.len(daily),
+        if let Some(selection) = pointer_selection(
+            position,
+            self.bounds[usize::from(daily)].get(),
+            daily,
+            &self.viewport,
+            &self.history,
+            self.recent.len(),
         ) {
-            self.select(daily, index, cx);
+            self.selected[usize::from(daily)] = Some(selection);
+            cx.notify();
         }
     }
     fn touch_event(&mut self, daily: bool, event: &TouchDragEvent, cx: &mut Context<Self>) {
@@ -288,102 +275,102 @@ impl Charts {
                 bounds_cell.set(bounds);
             },
             move |bounds, _, window, _| {
-                let x = |index: f32| {
-                    if singleton {
-                        return bounds.left() + bounds.size.width / 2.;
-                    }
-                    bounds.left()
-                        + px(30.
-                            + (index - start) * (f32::from(bounds.size.width) - 60.).max(1.)
-                                / intervals)
+                let geometry = PlotGeometry {
+                    bounds,
+                    start,
+                    intervals,
+                    singleton,
                 };
-                let y = |v: f64| bounds.top() + px(16. + ((max - v) / span) as f32 * 134.);
-                let first = start.floor().max(0.) as usize;
-                let last = (start + intervals).ceil() as usize + 1;
-                for ratio in [0., 0.5, 1.] {
-                    stroke(
-                        window,
-                        &[
-                            point(bounds.left(), y(min + span * ratio)),
-                            point(bounds.right(), y(min + span * ratio)),
-                        ],
-                        0x72989b,
-                    );
-                }
-                if daily {
-                    if let Some(i) = forecast_boundary {
-                        let boundary = x(i as f32 - 0.5).max(bounds.left()).min(bounds.right());
-                        window.paint_quad(fill(
-                            Bounds::from_corners(
-                                point(boundary, bounds.top()),
-                                bounds.bottom_right(),
-                            ),
-                            rgba(0xedb96b18),
-                        ));
+                window.with_content_mask(Some(geometry.mask()), |window| {
+                    let x = |index| geometry.x(index);
+                    let y = |v: f64| bounds.top() + px(16. + ((max - v) / span) as f32 * 134.);
+                    let first = start.floor().max(0.) as usize;
+                    let last = (start + intervals).ceil() as usize + 1;
+                    for ratio in [0., 0.5, 1.] {
                         stroke(
                             window,
                             &[
-                                point(boundary, bounds.top()),
-                                point(boundary, bounds.bottom()),
+                                point(bounds.left(), y(min + span * ratio)),
+                                point(bounds.right(), y(min + span * ratio)),
                             ],
-                            0xc89d62,
+                            0x72989b,
                         );
                     }
-                    for (high, color) in [(true, 0xef7459), (false, 0x50b5ed)] {
-                        let mut segment = Vec::new();
-                        let range_start = first.saturating_sub(1).min(points.len());
-                        let range_end = (last + 1).min(points.len());
-                        for (offset, p) in points[range_start..range_end].iter().enumerate() {
-                            let i = range_start + offset;
-                            if let Some(v) = if high {
-                                p.max_temperature
-                            } else {
-                                p.min_temperature
-                            } {
-                                let pos = point(x(i as f32), y(v));
-                                segment.push(pos);
-                                if i >= first && i <= last {
-                                    window.paint_quad(fill(
-                                        Bounds::new(
-                                            pos - point(px(2.), px(2.)),
-                                            size(px(4.), px(4.)),
-                                        ),
-                                        rgb(color),
-                                    ));
+                    if daily {
+                        if let Some(i) = forecast_boundary {
+                            let boundary = x(i as f32 - 0.5).max(bounds.left()).min(bounds.right());
+                            window.paint_quad(fill(
+                                Bounds::from_corners(
+                                    point(boundary, bounds.top()),
+                                    bounds.bottom_right(),
+                                ),
+                                rgba(0xedb96b18),
+                            ));
+                            stroke(
+                                window,
+                                &[
+                                    point(boundary, bounds.top()),
+                                    point(boundary, bounds.bottom()),
+                                ],
+                                0xc89d62,
+                            );
+                        }
+                        for (high, color) in [(true, 0xef7459), (false, 0x50b5ed)] {
+                            let mut segment = Vec::new();
+                            let range_start = first.saturating_sub(1).min(points.len());
+                            let range_end = (last + 1).min(points.len());
+                            for (offset, p) in points[range_start..range_end].iter().enumerate() {
+                                let i = range_start + offset;
+                                if let Some(v) = if high {
+                                    p.max_temperature
+                                } else {
+                                    p.min_temperature
+                                } {
+                                    let pos = point(x(i as f32), y(v));
+                                    segment.push(pos);
+                                    if i >= first && i <= last {
+                                        window.paint_quad(fill(
+                                            Bounds::new(
+                                                pos - point(px(2.), px(2.)),
+                                                size(px(4.), px(4.)),
+                                            ),
+                                            rgb(color),
+                                        ));
+                                    }
+                                } else {
+                                    stroke(window, &segment, color);
+                                    segment.clear();
                                 }
-                            } else {
-                                stroke(window, &segment, color);
-                                segment.clear();
+                            }
+                            stroke(window, &segment, color);
+                        }
+                    } else {
+                        let line: Vec<_> = samples
+                            .iter()
+                            .map(|p| point(x(p.position as f32), y(p.temperature)))
+                            .collect();
+                        stroke(window, &line, 0xef7459);
+                        for (i, r) in recent.iter().enumerate() {
+                            if let Some(v) = r.0.temperature {
+                                let p = point(x(i as f32), y(v));
+                                window.paint_quad(fill(
+                                    Bounds::new(p - point(px(2.), px(2.)), size(px(4.), px(4.))),
+                                    rgb(0xef7459),
+                                ));
                             }
                         }
-                        stroke(window, &segment, color);
                     }
-                } else {
-                    let line: Vec<_> = samples
-                        .iter()
-                        .map(|p| point(x(p.position as f32), y(p.temperature)))
-                        .collect();
-                    stroke(window, &line, 0xef7459);
-                    for (i, r) in recent.iter().enumerate() {
-                        if let Some(v) = r.0.temperature {
-                            let p = point(x(i as f32), y(v));
-                            window.paint_quad(fill(
-                                Bounds::new(p - point(px(2.), px(2.)), size(px(4.), px(4.))),
-                                rgb(0xef7459),
-                            ));
-                        }
+                    if let Some(i) = selected {
+                        stroke(
+                            window,
+                            &[
+                                point(x(i as f32), bounds.top()),
+                                point(x(i as f32), bounds.bottom()),
+                            ],
+                            0x97aeb4,
+                        );
                     }
-                }
-                if let Some(i) = selected {
-                    stroke(
-                        window,
-                        &[
-                            point(x(i as f32), bounds.top()),
-                            point(x(i as f32), bounds.bottom()),
-                        ],
-                        0x97aeb4,
-                    );
-                }
+                });
                 // Claim the raw direct-touch stream before GPUI's platform 500ms/8px
                 // recognizer, so the legacy 420ms/10px contract is under our control.
                 window.on_mouse_event(move |e: &TouchDragEvent, phase, window, cx| {
@@ -468,6 +455,10 @@ impl Charts {
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
                 if let Some(i) = key_index(&e.keystroke.key, this.index(daily), this.len(daily)) {
                     this.select(daily, i, cx);
+                    if daily {
+                        this.viewport.reveal(&this.history.points, i);
+                        this.reach_past(cx);
+                    }
                     cx.stop_propagation();
                 }
             }))
@@ -528,6 +519,76 @@ impl Charts {
             )
     }
 }
+/// Pointer inspection has no mutable viewport or event context: only keyboard
+/// navigation may reveal a selected point or ask for older history.
+fn pointer_selection(
+    position: Point<Pixels>,
+    bounds: Bounds<Pixels>,
+    daily: bool,
+    viewport: &Viewport,
+    history: &History,
+    recent_len: usize,
+) -> Option<String> {
+    if !bounds.contains(&position) {
+        return None;
+    }
+    let (start, intervals, len) = if daily {
+        (
+            viewport.start(&history.points),
+            viewport.intervals,
+            history.points.len(),
+        )
+    } else {
+        (0., recent_len.saturating_sub(1).max(1) as f32, recent_len)
+    };
+    let index = hit(
+        f32::from(position.x - bounds.left()),
+        f32::from(bounds.size.width),
+        start,
+        intervals,
+        len,
+    )?;
+    let geometry = PlotGeometry {
+        bounds,
+        start,
+        intervals,
+        singleton: len == 1,
+    };
+    let point_x = geometry.x(index as f32);
+    if point_x < bounds.left() || point_x > bounds.right() {
+        return None;
+    }
+    Some(if daily {
+        history.points[index].date.clone()
+    } else {
+        index.to_string()
+    })
+}
+
+struct PlotGeometry {
+    bounds: Bounds<Pixels>,
+    start: f32,
+    intervals: f32,
+    singleton: bool,
+}
+impl PlotGeometry {
+    fn x(&self, index: f32) -> Pixels {
+        if self.singleton {
+            self.bounds.left() + self.bounds.size.width / 2.
+        } else {
+            self.bounds.left()
+                + px(30.
+                    + (index - self.start) * (f32::from(self.bounds.size.width) - 60.).max(1.)
+                        / self.intervals)
+        }
+    }
+    fn mask(&self) -> ContentMask<Pixels> {
+        ContentMask {
+            bounds: self.bounds,
+        }
+    }
+}
+
 fn stroke(window: &mut Window, points: &[Point<Pixels>], color: u32) {
     if points.len() < 2 {
         return;
@@ -633,5 +694,118 @@ impl Render for Charts {
                     .aria_label(self.inspect(true))
                     .child(self.inspect(true)),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{History, PlotGeometry, Viewport, key_index, pointer_selection};
+    use gpui_kit::{Bounds, Pixels, point, px, size};
+    use std::sync::Arc;
+    fn fixture(start: f32, intervals: f32) -> (History, Viewport, Bounds<Pixels>) {
+        let mut history = History::default();
+        history.points = Arc::new(
+            (1..=28)
+                .map(|d| weather_schema::DailyTemperaturePoint {
+                    date: format!("2026-11-{d:02}"),
+                    max_temperature: Some(5.),
+                    min_temperature: Some(5.),
+                    forecast: false,
+                })
+                .collect(),
+        );
+        history.initialized = true;
+        history.more = true;
+        let mut viewport = Viewport {
+            intervals,
+            ..Default::default()
+        };
+        viewport.set(&history.points, start);
+        (
+            history,
+            viewport,
+            Bounds::new(point(px(36.), px(10.)), size(px(360.), px(170.))),
+        )
+    }
+    #[test]
+    fn pointer_inspection_preserves_fractional_viewport() {
+        let (history, viewport, bounds) = fixture(5.25, 9.);
+        let before = viewport.clone();
+        for (x, index) in [(21.6667, 5), (355., 15)] {
+            assert_eq!(
+                pointer_selection(
+                    point(bounds.left() + px(x), px(80.)),
+                    bounds,
+                    true,
+                    &viewport,
+                    &history,
+                    0
+                ),
+                Some(history.points[index].date.clone())
+            );
+            assert_eq!(viewport, before);
+            assert!(history.pending.is_none());
+        }
+        // Rounding must not inspect an adjacent raw point hidden by the plot clip.
+        assert_eq!(
+            pointer_selection(
+                point(bounds.left(), px(80.)),
+                bounds,
+                true,
+                &viewport,
+                &history,
+                0
+            ),
+            None
+        );
+        let (history, viewport, bounds) = fixture(1.25, 9.);
+        let before = viewport.clone();
+        for position in [
+            point(bounds.left() - px(12.), px(80.)),
+            point(bounds.left() + px(50.), bounds.bottom() + px(1.)),
+        ] {
+            assert_eq!(
+                pointer_selection(position, bounds, true, &viewport, &history, 0),
+                None
+            );
+            assert_eq!(viewport, before);
+            assert!(history.pending.is_none());
+        }
+        // The keyboard path retains explicit reveal and reaches the history edge.
+        let mut keyboard = viewport;
+        let i = key_index("home", Some(5), history.points.len()).unwrap();
+        keyboard.reveal(&history.points, i);
+        assert_eq!(keyboard.start(&history.points), 0.);
+        let i = key_index("end", Some(i), history.points.len()).unwrap();
+        keyboard.reveal(&history.points, i);
+        assert_eq!(keyboard.start(&history.points), 18.);
+    }
+    #[test]
+    fn daily_plot_clips_neighbours_and_selection_before_fixed_axis() {
+        let (_, _, bounds) = fixture(5.9, 1.);
+        let geometry = PlotGeometry {
+            bounds,
+            start: 5.9,
+            intervals: 1.,
+            singleton: false,
+        };
+        assert!((f32::from(geometry.x(5.) - bounds.left()) + 240.).abs() < 0.001);
+        assert!((f32::from(geometry.x(6.) - bounds.left()) - 60.).abs() < 0.001);
+        // Same-temperature neighbour segment crosses the left plot edge, but
+        // the production paint mask excludes the fixed axis and an old guide.
+        let mask = geometry.mask();
+        assert_eq!(mask.bounds, bounds);
+        let segment = Bounds::from_corners(
+            point(geometry.x(5.), px(80.)),
+            point(geometry.x(6.), px(82.)),
+        );
+        assert_eq!(segment.intersect(&mask.bounds).left(), bounds.left());
+        assert!(!mask.bounds.contains(&point(geometry.x(5.), px(80.))));
+        assert!(
+            !mask
+                .bounds
+                .contains(&point(bounds.left() - px(1.), px(80.)))
+        );
+        assert!(mask.bounds.contains(&point(geometry.x(6.), px(80.))));
     }
 }
