@@ -14,6 +14,7 @@ daemon = ["dep:weather-daemon", "weather-gui-core?/daemon", "weather-gpui?/daemo
 tui = ["dep:weather-tui"]
 gui = ["gui-tauri"]
 gui-gpui = ["dep:weather-gpui"]
+gui-fixtures = ["gui-gpui", "weather-gpui/gui-fixtures"]
 gui-tauri = [
   "dep:prost",
   "dep:serde",

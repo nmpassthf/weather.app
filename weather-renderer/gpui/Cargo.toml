@@ -6,9 +6,11 @@ license.workspace = true
 
 [features]
 default = []
+gui-fixtures = ["dep:serde_json"]
 daemon = ["weather-gui-core/daemon"]
 
 [dependencies]
+serde_json = { workspace = true, optional = true }
 anyhow.workspace = true
 chrono.workspace = true
 gpui-kit = "=0.10.0"

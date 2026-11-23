@@ -1,6 +1,8 @@
 //! Minimal production preview. No provider, RPC, database or process ownership here.
 mod chart_model;
 mod chart_view;
+#[cfg(feature = "gui-fixtures")]
+mod fixtures;
 mod image_model;
 mod image_view;
 #[cfg(target_os = "macos")]
@@ -24,6 +26,28 @@ use std::collections::HashSet;
 use tokio::runtime::Handle;
 use weather_gui_core::ThemePreference;
 use weather_schema::StationConfig;
+
+/// Fixture data is compiled only into explicitly opted-in verification builds.
+#[derive(Clone, Default)]
+pub enum RunMode {
+    #[default]
+    Production,
+    #[cfg(feature = "gui-fixtures")]
+    Fixture(fixtures::Scenario),
+}
+impl RunMode {
+    #[cfg(feature = "gui-fixtures")]
+    pub fn fixture(name: &str) -> anyhow::Result<Self> {
+        Ok(Self::Fixture(fixtures::Scenario::load(name)?))
+    }
+    fn title(&self) -> &'static str {
+        match self {
+            Self::Production => "Weather · GPUI",
+            #[cfg(feature = "gui-fixtures")]
+            Self::Fixture(_) => "Weather · FIXTURE · 合成验证数据，非真实天气",
+        }
+    }
+}
 
 gpui_kit::actions!(weather_gpui, [Quit]);
 
@@ -52,6 +76,7 @@ impl AssetSource for Assets {
 }
 
 struct Preview {
+    mode: RunMode,
     display: DisplayState,
     charts: Entity<chart_view::Charts>,
     page_scroll: ScrollHandle,
@@ -75,8 +100,8 @@ struct Preview {
     _motion: Task<()>,
 }
 impl Preview {
-    fn new(runtime: Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (bridge, mut updates) = Bridge::start(runtime);
+    fn new(runtime: Handle, mode: RunMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (bridge, mut updates) = Bridge::start(runtime, mode.clone());
         #[cfg(target_os = "macos")]
         native_quit::set_close_signal(bridge.close.clone());
         let charts = cx.new(chart_view::Charts::new);
@@ -189,6 +214,7 @@ impl Preview {
         });
         Theme::sync_system_appearance(Some(window), cx);
         Self {
+            mode,
             display: DisplayState::default(),
             charts,
             page_scroll: ScrollHandle::new(),
@@ -280,7 +306,11 @@ impl Render for Preview {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .child(div().text_xl().flex_1().child("Weather · 本地天气服务"))
+                    .child(div().text_xl().flex_1().child(match &self.mode {
+                        RunMode::Production => "Weather · 本地天气服务",
+                        #[cfg(feature = "gui-fixtures")]
+                        RunMode::Fixture(_) => self.mode.title(),
+                    }))
                     .child(format!(
                         "{} · {}",
                         self.display.connection,
@@ -394,6 +424,10 @@ impl Render for Preview {
 /// Called once on the OS main thread. The launcher retains the only Tokio Runtime.
 /// All normal close paths await core cleanup before requesting platform termination.
 pub fn run(runtime: Handle) -> anyhow::Result<()> {
+    run_with_mode(runtime, RunMode::Production)
+}
+
+pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
     gpui_kit::application()
         .with_assets(Assets)
         .with_quit_mode(QuitMode::Explicit)
@@ -413,14 +447,14 @@ pub fn run(runtime: Handle) -> anyhow::Result<()> {
                     ))),
                     window_min_size: Some(size(px(920.), px(620.))),
                     titlebar: Some(TitlebarOptions {
-                        title: Some("Weather · GPUI".into()),
+                        title: Some(mode.title().into()),
                         ..Default::default()
                     }),
                     ..Default::default()
                 },
                 cx,
                 |window, cx| {
-                    let view = cx.new(|cx| Preview::new(runtime, window, cx));
+                    let view = cx.new(|cx| Preview::new(runtime, mode.clone(), window, cx));
                     let weak = view.downgrade();
                     window.on_window_should_close(cx, move |_, cx| {
                         let _ = weak.update(cx, |this, cx| this.close(cx));
@@ -444,7 +478,15 @@ pub fn run(runtime: Handle) -> anyhow::Result<()> {
             // The window/root retains the view; background work never owns this Entity.
             drop(view);
             cx.activate(true);
-            eprintln!("weather-gpui: native window opened; real GuiService bootstrap requested");
+            match mode {
+                RunMode::Production => eprintln!(
+                    "weather-gpui: native window opened; real GuiService bootstrap requested"
+                ),
+                #[cfg(feature = "gui-fixtures")]
+                RunMode::Fixture(_) => {
+                    eprintln!("weather-gpui: native fixture window opened; no production backend")
+                }
+            }
         });
     Ok(())
 }

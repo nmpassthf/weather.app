@@ -10220,6 +10220,7 @@ dependencies = [
  "prost",
  "resvg 0.46.0",
  "roxmltree 0.21.2",
+ "serde_json",
  "smallvec",
  "tempfile",
  "tokio",

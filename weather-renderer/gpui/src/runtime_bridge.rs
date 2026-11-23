@@ -130,14 +130,27 @@ impl Drop for Bridge {
     }
 }
 impl Bridge {
-    pub fn start(runtime: Handle) -> (Self, Updates) {
+    pub fn start(runtime: Handle, mode: crate::RunMode) -> (Self, Updates) {
+        Self::start_with_backend(runtime, mode, open_service)
+    }
+    fn start_with_backend(
+        runtime: Handle,
+        mode: crate::RunMode,
+        open: impl Fn() -> Result<GuiService, String> + Send + 'static,
+    ) -> (Self, Updates) {
+        // Branch before resolving any production path or discovering a daemon.
+        match mode {
+            crate::RunMode::Production => {}
+            #[cfg(feature = "gui-fixtures")]
+            crate::RunMode::Fixture(scenario) => return Self::start_fixture(runtime, scenario),
+        }
         let (commands, mut receiver) = mpsc::channel(16);
         let (close, mut closing) = CloseSignal::channel();
         let (states, updates) = watch::channel(DisplayState::default());
         let completion = close.completed.clone();
         let owner = runtime.spawn(async move {
             loop {
-                match open_service() {
+                match open() {
                     Ok(service) => { if let Err(error) = drive(service, receiver, closing, &states, &completion).await { publish(&states, |s| { s.phase = Phase::Closing; s.error = Some(format!("等待实际会话清理失败：{error}")); }); } return; }
                     Err(error) => { publish(&states, |s| { s.phase = Phase::Failed; s.error = Some(error); }); tokio::select! { _ = closing.changed() => break, command = receiver.recv() => if command.is_none() { break; } } }
                 }
@@ -949,3 +962,174 @@ mod operation_tests {
 
 #[cfg(test)]
 mod sequence_tests;
+
+#[cfg(feature = "gui-fixtures")]
+impl Bridge {
+    fn start_fixture(runtime: Handle, scenario: crate::fixtures::Scenario) -> (Self, Updates) {
+        let (commands, mut receiver) = mpsc::channel(16);
+        let (close, mut closing) = CloseSignal::channel();
+        let (states, updates) = watch::channel(DisplayState::default());
+        let completion = close.completed.clone();
+        let owner = runtime.spawn(async move {
+            match scenario.state() {
+                Ok(state) => { states.send_replace(state); }
+                Err(error) => publish(&states, |s| { s.phase = Phase::Failed; s.error = Some(format!("FIXTURE: {error}")); }),
+            }
+            let mut search: Option<(String, tokio::time::Instant)> = None;
+            loop {
+                tokio::select! {
+                    biased;
+                    _ = closing.changed() => break,
+                    command = receiver.recv() => match command {
+                        None => break,
+                        Some(Command::Search(query)) => {
+                            let deadline = tokio::time::Instant::now() + scenario.search_delay(&query);
+                            publish(&states, |s| { s.query = query.clone(); s.searching = true; });
+                            search = Some((query, deadline));
+                        }
+                        Some(command) => {
+                            if matches!(command, Command::Retry | Command::Reload | Command::Restart | Command::Stop) { search = None; }
+                            publish(&states, |s| scenario.command(s, command));
+                        },
+                    },
+                    _ = async {
+                        if let Some((_, deadline)) = &search { tokio::time::sleep_until(*deadline).await; }
+                        else { std::future::pending::<()>().await; }
+                    } => {
+                        if let Some((query, _)) = search.take() {
+                            publish(&states, |s| scenario.command(s, Command::Search(query)));
+                        }
+                    }
+                }
+            }
+            mark_closed(&states, &completion);
+        });
+        (
+            Self {
+                commands,
+                close,
+                _owner: owner,
+            },
+            Updates(updates),
+        )
+    }
+}
+
+#[cfg(all(test, feature = "gui-fixtures"))]
+mod fixture_entry_tests {
+    use super::*;
+    use crate::RunMode;
+
+    async fn next(updates: &mut Updates) -> DisplayState {
+        tokio::time::timeout(std::time::Duration::from_secs(3), updates.next())
+            .await
+            .unwrap()
+            .unwrap()
+    }
+    #[tokio::test]
+    async fn all_p0_entries_bypass_production_and_close() {
+        for name in [
+            "normal",
+            "empty-stations",
+            "short-history",
+            "all-missing",
+            "negative-temperature",
+            "refresh-failure",
+            "slow-search",
+            "duplicate-results",
+            "inherited-alert",
+            "corrupt-radar",
+            "engine-disconnected",
+        ] {
+            // This is the same start boundary used by Preview, before open_service resolves paths.
+            let (bridge, mut updates) = Bridge::start_with_backend(
+                Handle::current(),
+                RunMode::fixture(name).unwrap(),
+                || panic!("fixture attempted production initialization"),
+            );
+            let state = next(&mut updates).await;
+            assert!(state.source.contains("合成"), "{name}: {:?}", state.error);
+            match name {
+                "empty-stations" => {
+                    assert!(state.config.unwrap().stations.is_empty());
+                    assert!(state.weather.is_none());
+                }
+                "short-history" => {
+                    assert_eq!(state.history.points.len(), 2);
+                    assert!(!state.history.more);
+                }
+                "all-missing" => {
+                    assert!(state.weather.unwrap().real.unwrap().temperature.is_none());
+                    assert!(state.history.points[0].max_temperature.is_none());
+                }
+                "negative-temperature" => assert!(
+                    state
+                        .history
+                        .points
+                        .iter()
+                        .all(|p| p.max_temperature.unwrap() < 0.)
+                ),
+                "refresh-failure" => {
+                    assert!(state.weather.unwrap().stale);
+                    assert!(state.error.is_some());
+                }
+                "inherited-alert" => {
+                    let alerts = state.weather.unwrap().real.unwrap().alerts;
+                    assert!(!alerts[0].inherited);
+                    assert!(alerts[1].inherited);
+                }
+                "engine-disconnected" => {
+                    assert!(!state.ready);
+                    assert_eq!(state.phase, Phase::Failed);
+                }
+                "corrupt-radar" => {
+                    bridge
+                        .send(Command::Image("synthetic-corrupt-radar".into()))
+                        .unwrap();
+                    assert!(next(&mut updates).await.image.error.is_some());
+                }
+                "duplicate-results" => {
+                    bridge.send(Command::Search("北京".into())).unwrap();
+                    loop {
+                        let s = next(&mut updates).await;
+                        if !s.searching {
+                            assert_eq!(s.search.len(), 2);
+                            break;
+                        }
+                    }
+                }
+                "slow-search" => {
+                    bridge.send(Command::Search("北".into())).unwrap();
+                    next(&mut updates).await;
+                    bridge.send(Command::Search("北京".into())).unwrap();
+                    loop {
+                        let s = next(&mut updates).await;
+                        if !s.searching {
+                            assert_eq!(s.query, "北京");
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            bridge.send(Command::Diagnostics).unwrap();
+            next(&mut updates).await;
+            bridge.close.request();
+            assert_eq!(next(&mut updates).await.phase, Phase::Closed);
+            assert!(bridge.close.completed.load(Ordering::Acquire));
+        }
+    }
+    #[tokio::test]
+    async fn production_still_enters_existing_backend() {
+        let (bridge, mut updates) =
+            Bridge::start_with_backend(Handle::current(), RunMode::Production, || {
+                Err("production backend selected".into())
+            });
+        assert_eq!(
+            next(&mut updates).await.error.as_deref(),
+            Some("production backend selected")
+        );
+        bridge.close.request();
+        assert_eq!(next(&mut updates).await.phase, Phase::Closed);
+    }
+}

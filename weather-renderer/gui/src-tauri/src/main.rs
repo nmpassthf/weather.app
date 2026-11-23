@@ -172,12 +172,57 @@ fn select_renderer(
     Ok((renderer, forwarded))
 }
 
+// Reject fixture switches before any renderer, runtime, or backend initialization.
+fn fixture_argument(args: Vec<OsString>) -> Result<(Option<String>, Vec<OsString>)> {
+    let mut fixture = None;
+    let mut forwarded = Vec::new();
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        if arg == "--fixture" || arg.to_string_lossy().starts_with("--fixture=") {
+            anyhow::ensure!(
+                cfg!(feature = "gui-fixtures"),
+                "fixtures require the non-production gui-fixtures build feature"
+            );
+            anyhow::ensure!(fixture.is_none(), "--fixture may only be specified once");
+            let value = if arg == "--fixture" {
+                args.next()
+            } else {
+                Some(OsString::from(
+                    arg.to_string_lossy().trim_start_matches("--fixture="),
+                ))
+            };
+            fixture = Some(
+                value
+                    .and_then(|v| v.into_string().ok())
+                    .filter(|v| !v.is_empty())
+                    .ok_or_else(|| anyhow::anyhow!("--fixture requires a P0 scenario name"))?,
+            );
+        } else {
+            forwarded.push(arg);
+        }
+    }
+    Ok((fixture, forwarded))
+}
+
 fn run_gui(args: Vec<OsString>) -> Result<()> {
+    let (fixture, args) = fixture_argument(args)?;
     let (renderer, _args) = select_renderer(
         args,
         cfg!(feature = "gui-tauri"),
         cfg!(feature = "gui-gpui"),
     )?;
+    anyhow::ensure!(
+        fixture.is_none() || renderer == Renderer::Gpui,
+        "fixtures require --renderer gpui"
+    );
+    #[cfg(feature = "gui-gpui")]
+    let mode = match fixture {
+        #[cfg(feature = "gui-fixtures")]
+        Some(name) => weather_gpui::RunMode::fixture(&name)?,
+        #[cfg(not(feature = "gui-fixtures"))]
+        Some(_) => unreachable!("fixture feature checked before renderer initialization"),
+        None => weather_gpui::RunMode::Production,
+    };
     match renderer {
         Renderer::Tauri => {
             #[cfg(feature = "gui-tauri")]
@@ -195,7 +240,7 @@ fn run_gui(args: Vec<OsString>) -> Result<()> {
                 hide_desktop_console();
                 let runtime = runtime()?;
                 // AppKit need not return from run. Cleanup completes before GPUI quits.
-                weather_gpui::run(runtime.handle().clone())?;
+                weather_gpui::run_with_mode(runtime.handle().clone(), mode)?;
                 Ok(())
             }
             #[cfg(not(feature = "gui-gpui"))]
@@ -259,6 +304,57 @@ mod tests {
 
     fn args(values: &[&str]) -> Vec<OsString> {
         values.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn fixture_entry_rejects_before_renderer_startup() {
+        for input in [
+            vec!["--fixture"],
+            vec!["--fixture=unknown"],
+            vec!["--fixture", "normal", "--fixture", "normal"],
+        ] {
+            assert!(
+                execute(dispatch(
+                    &args(
+                        &["weather.app", "gui"]
+                            .into_iter()
+                            .chain(input)
+                            .collect::<Vec<_>>()
+                    ),
+                    false
+                ))
+                .is_err()
+            );
+        }
+        if !cfg!(feature = "gui-fixtures") {
+            assert!(
+                execute(dispatch(
+                    &args(&["weather.app", "gui", "--fixture", "normal"]),
+                    false
+                ))
+                .unwrap_err()
+                .to_string()
+                .contains("gui-fixtures")
+            );
+        }
+        assert_eq!(
+            fixture_argument(args(&["--renderer", "gpui"])).unwrap(),
+            (None, args(&["--renderer", "gpui"]))
+        );
+    }
+
+    #[cfg(feature = "gui-fixtures")]
+    #[test]
+    fn fixture_selection_is_explicit_and_validated() {
+        assert_eq!(
+            fixture_argument(args(&["--fixture", "normal"]))
+                .unwrap()
+                .0
+                .as_deref(),
+            Some("normal")
+        );
+        assert!(run_gui(args(&["--renderer", "gpui", "--fixture", "not-a-scenario"])).is_err());
+        assert!(run_gui(args(&["--renderer", "tauri", "--fixture", "normal"])).is_err());
     }
 
     #[test]
