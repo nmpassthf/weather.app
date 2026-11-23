@@ -9,6 +9,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURES = 'daemon,tui,gui-gpui'
+# Conventional notice basenames also occur in implementation modules (copying.rs).
+CODE_SUFFIXES = frozenset('''
+.rs .py .pyi .js .jsx .ts .tsx .c .h .cc .hh .cpp .hpp .cxx .hxx .inc
+.m .mm .sh .bash .ps1 .go .java .swift .kt .kts .rb .pl .php .cs .lua
+.zig .ex .exs .erl .hs .scala .r .jl .sql .s .metal .wgsl .glsl
+'''.split())
 
 
 def cargo(*args):
@@ -32,9 +38,14 @@ def selected_packages(target, features):
 
 def license_files(directory, declared=None):
     files = {p for p in directory.rglob('*') if p.is_file() and
+             p.suffix.lower() not in CODE_SUFFIXES and
              re.match(r'^(licen[cs]e|copying|copyright|notice)([._-]|$)', p.name, re.I)}
+    # Cargo's explicit declaration is evidence for a nonconventional filename.
     if declared and (directory / declared).is_file():
         files.add(directory / declared)
+    for file in files:
+        if not file.resolve().is_relative_to(directory.resolve()):
+            raise ValueError('license source escapes cached crate directory')
     return sorted(files)
 
 

@@ -1,6 +1,6 @@
 {
   "packages": 530,
-  "original_text_files": 867,
+  "original_text_files": 863,
   "gaps": [
     "accesskit-0.24.1: no original license/notice text in cached crate",
     "accesskit_consumer-0.38.0: no original license/notice text in cached crate",
@@ -28,6 +28,8 @@
     "objc2-core-text-0.3.2: no original license/notice text in cached crate",
     "objc2-core-video-0.3.2: no original license/notice text in cached crate",
     "objc2-encode-4.1.0: no original license/notice text in cached crate",
+    "objc2-foundation-0.2.2: no original license/notice text in cached crate",
+    "objc2-foundation-0.3.2: no original license/notice text in cached crate",
     "objc2-metal-0.3.2: no original license/notice text in cached crate",
     "objc2-quartz-core-0.3.2: no original license/notice text in cached crate",
     "objc2-security-0.3.2: no original license/notice text in cached crate",
@@ -74,10 +76,14 @@
     }
   ],
   "candidate_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
-  "candidate_copy_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
   "repeat_equal": true,
   "path_scan": "PASS: checkout/HOME literals absent from generated payload",
-  "strict_generation": "expected failure with 48 cached-source gaps",
-  "zip_notice_entry": true,
-  "boundary": "Audit copy only; incomplete notices. Original P6b candidate untouched. Copy signature invalidated; no new release integrity, GUI or compatibility acceptance."
+  "strict_generation": "expected exit 1 with 50 cached-source gaps; strict manifest equals audit manifest",
+  "boundary": "R1 generator audit only. Original P6b candidate hash rechecked unchanged. App/ZIP audit copies were not regenerated; prior copy validation predates R1 and contains superseded inventory. No signed delivery or new release-integrity acceptance.",
+  "generator_tests": 5,
+  "r1_regression": "objc2-foundation 0.2.2 and 0.3.2: no original text; copying.rs implementation files excluded",
+  "prior_copy_validation": {
+    "candidate_copy_binary_sha256": "2d702e97cba4899052c672fdf345f1a2adbf9620fc0e1d82289de8ef28488cf0",
+    "zip_notice_entry": true
+  }
 }

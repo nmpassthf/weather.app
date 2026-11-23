@@ -9,7 +9,7 @@ Original LICENSE/COPYING/COPYRIGHT/NOTICE files are copied byte-for-byte with ha
 SPDX metadata is never substituted for text. Presence is not a legal completeness
 assessment. Custom/missing declarations and absent texts remain explicit diagnostics.
 
-Actual ARM64 audit: **530 third parties, 867 original text files, 48 missing-text
+Actual ARM64 audit: **530 third parties, 863 original text files, 50 missing-text
 gaps** (results.json identifies exact packages). Strict generation exits 1 with a
 manifest; package scripts retain that diagnostic outside temporary staging. Missing
 texts include gpui-kit, AccessKit and objc families. Do not publish as complete.
@@ -26,13 +26,23 @@ Entrypoints: macOS Resources → app/ZIP/DMG before signing; Linux doc directory
 DEB/AppDir; Windows portable payload → tar. Universal inventories each real target.
 Linux AppImage additionally refuses copying native libraries without their original
 license sources. Windows NSIS stays OPEN. Other target source caches may be missing;
-o cross-platform compatibility or full license coverage is claimed.
+No cross-platform compatibility or full license coverage is claimed.
 
-Validation: 2 generator tests, 5 controlled macOS layout/signing-order tests, shell
+Validation: 5 generator tests, 5 controlled macOS layout/signing-order tests, shell
 syntax; two real offline generations byte-identical, strict missing-source failure,
 no Tauri/Wry closure, generated payload checkout/HOME literal scan. Injected notices
 into a **copy** of the existing P6b app and real ZIP; binary hash unchanged (results).
-Original P6b app remains untouched. Copy signature invalidated; it is an incomplete
+The app/ZIP copy validation above predates R1; those copies were not regenerated
+and contain the superseded inventory. Original P6b binary hash rechecked unchanged.
+Copy signature invalidated; it is an incomplete
 notice audit, not renewed release-integrity acceptance. DMG layout uses controlled
 host-tool tests; no actual new DMG, release rebuild, GUI or other-platform runtime.
 P6 remains OPEN; P7/defaults/old hooks unchanged.
+
+R1: conventional candidates exclude source-code suffixes, including `copying.rs`.
+Both objc2-foundation versions (0.2.2/0.3.2) now have empty texts and explicit gaps.
+Four implementation files were removed from the count. Explicit Cargo `license_file`
+can identify a nonconventional name; paths resolving outside the cached crate fail.
+Document-name positive cases, explicit names, traversal/symlink rejection and the
+copying.rs-only regression pass. Two fresh offline generations match; strict exits
+1 and produces the same 50-gap manifest. No new app/ZIP/DMG or release rebuild.

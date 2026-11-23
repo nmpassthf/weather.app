@@ -31,6 +31,48 @@ class NoticesTests(unittest.TestCase):
             result = notices.generate([package], root / 'missing', 'aarch64-apple-darwin', 'gui-gpui')
             self.assertIn('fixture-1.2.3: no original', result['gaps'][0])
 
+    def test_code_named_copying_does_not_satisfy_license_text(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for relative in ('src/copying.rs', 'src/tests/copying.rs'):
+                file = root / relative
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text('fn copy() {}\n')
+            package = dict(name='fixture', version='1', source='registry+example',
+                           license='MIT', manifest_path=str(root / 'Cargo.toml'))
+            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui')
+            self.assertEqual(result['packages'][0]['texts'], [])
+            self.assertEqual(result['gaps'], [
+                'fixture-1: no original license/notice text in cached crate'])
+
+    def test_conventional_documents_and_explicit_nonconventional_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            documents = ('LICENSE', 'COPYING', 'LICENSE-APACHE', 'COPYING.txt',
+                         'LICENSE.MIT', 'NOTICE.md')
+            for name in (*documents, 'terms.data', 'copying.rs'):
+                (root / name).write_text('Original fixture permission text\n')
+            self.assertEqual({f.name for f in notices.license_files(root)}, set(documents))
+            for declared in ('terms.data', 'copying.rs'):
+                with self.subTest(declared=declared):
+                    self.assertEqual({f.name for f in notices.license_files(root, declared)},
+                                     set(documents) | {declared})
+
+    def test_declared_file_cannot_escape_source_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / 'crate'
+            source.mkdir()
+            outside = root / 'terms.data'
+            outside.write_text('Original fixture permission text\n')
+            for declared in ('../terms.data', str(outside)):
+                with self.subTest(declared=declared):
+                    with self.assertRaisesRegex(ValueError, 'escapes cached crate'):
+                        notices.license_files(source, declared)
+            (source / 'LICENSE').symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, 'escapes cached crate'):
+                notices.license_files(source)
+
     def test_private_paths_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
