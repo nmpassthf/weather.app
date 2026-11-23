@@ -1,5 +1,12 @@
 # GPUI 验收记录（P0）
 
+## 当前 CI / 原生证据入口
+
+macOS GPUI 专项非图形检查与产物索引见 [macos-ci](evidence/macos-ci/README.md)；
+当前本机原生结果从 [native-acceptance.md](evidence/macos-ci/native-acceptance.md) 记录。
+Hosted CI、fixture 单测和以下旧修订证据均不等于当前本机原生通过；未满足门保持 OPEN。
+以下 P0 记录保留其历史范围，不改写为完整迁移验收。
+
 ## 恢复检查点更新（2026-11-20，P1a 前）
 
 用户最新指示“不要纠结于 VoiceOver。继续实现”。VoiceOver 明确为 **DEFERRED（用户指示）**，不是 PASS，也不阻塞已授权的 P1a 依赖下沉；完整 gui-core/P2 本轮未实施。下文旧轮次的“禁止进入 P1”及权限 false 描述是历史状态，以本节为准；其余未经验证的门槛没有被改写为通过。

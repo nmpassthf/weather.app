@@ -17,3 +17,25 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Check desktop application
         run: cargo check -p weather-app --all-targets --features desktop
+
+  gpui:
+    name: GPUI macOS (non-graphical)
+    runs-on: macos-15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Test evidence recorder
+        run: python3 -m unittest discover -s .github/scripts -p test_check_gpui_macos.py
+      - name: Check GPUI features, Rust tests and headless isolation
+        run: python3 .github/scripts/check-gpui-macos.py --output target/gpui-ci/checks
+      - name: Collect checks (not local native acceptance)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpui-macos-checks-${{ github.run_id }}-${{ github.run_attempt }}
+          path: target/gpui-ci/checks/
+          if-no-files-found: error
