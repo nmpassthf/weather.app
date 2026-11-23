@@ -2,11 +2,22 @@
 #[cfg(target_os = "macos")]
 mod native_quit;
 mod runtime_bridge;
+mod settings_view;
+mod station_views;
+mod weather_view;
 
 use gpui_kit::base::Disableable;
+use gpui_kit::component::text::{TextView, TextViewState};
+use gpui_kit::component::{
+    ActiveTheme, Theme, ThemeMode, WindowExt,
+    input::{Input, InputEvent, InputState},
+};
 use gpui_kit::{component::button::Button, prelude::*, *};
-use runtime_bridge::{Bridge, DisplayState, Phase};
+use runtime_bridge::{Bridge, Command, DisplayState, Phase};
+use std::collections::HashSet;
 use tokio::runtime::Handle;
+use weather_gui_core::ThemePreference;
+use weather_schema::StationConfig;
 
 gpui_kit::actions!(weather_gpui, [Quit]);
 
@@ -30,20 +41,60 @@ impl AssetSource for Assets {
 struct Preview {
     display: DisplayState,
     bridge: Bridge,
+    search_input: Entity<InputState>,
+    config_document: Entity<TextViewState>,
+    hidden: HashSet<String>,
+    draft: Option<Vec<StationConfig>>,
+    preview_station: Option<String>,
+    _subscriptions: Vec<Subscription>,
     _updates: Task<()>,
 }
 impl Preview {
-    fn new(runtime: Handle, cx: &mut Context<Self>) -> Self {
+    fn new(runtime: Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (bridge, mut updates) = Bridge::start(runtime);
         #[cfg(target_os = "macos")]
         native_quit::set_close_signal(bridge.close.clone());
+        let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索城市或气象站"));
+        let input_subscription =
+            cx.subscribe_in(&search_input, window, |this, input, event, _, cx| {
+                if matches!(event, InputEvent::Change | InputEvent::PressEnter { .. }) {
+                    this.preview_station = None;
+                    this.send(Command::Search(input.read(cx).value().to_string()), cx);
+                }
+            });
+        let config_document = cx.new(|cx| TextViewState::markdown("暂无配置", cx));
+        let appearance = cx.observe_window_appearance(window, |this, window, cx| {
+            if this.display.theme == ThemePreference::System {
+                Theme::sync_system_appearance(Some(window), cx);
+            }
+        });
         let task = cx.spawn(async move |weak, cx| {
             while let Some(display) = updates.next().await {
                 let closed = display.phase == Phase::Closed;
                 if weak
                     .update(cx, |this, cx| {
+                        let changed_theme = this.display.theme != display.theme;
+                        // A successful save replaces the draft with authoritative config.
+                        if this.display.config != display.config && display.error.is_none() {
+                            if let Some(draft) = this.draft.as_mut() {
+                                *draft = display
+                                    .config
+                                    .as_ref()
+                                    .map(|c| c.stations.clone())
+                                    .unwrap_or_default();
+                            }
+                        }
+                        if this.display.config_text != display.config_text {
+                            let fenced = format!("```toml\n{}\n```", display.config_text);
+                            this.config_document
+                                .update(cx, |document, cx| document.set_text(&fenced, cx));
+                        }
                         this.display = display;
+                        if changed_theme {
+                            this.apply_theme(cx);
+                        }
                         cx.notify();
+                        cx.refresh_windows();
                     })
                     .is_err()
                 {
@@ -60,11 +111,35 @@ impl Preview {
                 }
             }
         });
+        Theme::sync_system_appearance(Some(window), cx);
         Self {
             display: DisplayState::default(),
             bridge,
+            search_input,
+            config_document,
+            hidden: HashSet::new(),
+            draft: None,
+            preview_station: None,
+            _subscriptions: vec![input_subscription, appearance],
             _updates: task,
         }
+    }
+    fn apply_theme(&self, cx: &mut App) {
+        match self.display.theme {
+            ThemePreference::System => Theme::sync_system_appearance(None, cx),
+            ThemePreference::Light => Theme::change(ThemeMode::Light, None, cx),
+            ThemePreference::Dark => Theme::change(ThemeMode::Dark, None, cx),
+        }
+    }
+    fn send(&mut self, command: Command, cx: &mut Context<Self>) {
+        if matches!(self.display.phase, Phase::Closing | Phase::Closed) {
+            return;
+        }
+        if let Err(error) = self.bridge.send(command) {
+            self.display.error = Some(error);
+        }
+        cx.notify();
+        cx.refresh_windows();
     }
     fn close(&mut self, cx: &mut Context<Self>) {
         if matches!(self.display.phase, Phase::Closing | Phase::Closed) {
@@ -73,72 +148,119 @@ impl Preview {
         self.display.phase = Phase::Closing;
         self.bridge.close.request();
         cx.notify();
+        cx.refresh_windows();
     }
 }
 impl Render for Preview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let state = &self.display;
-        let phase = match state.phase {
-            Phase::Loading => "加载真实站点…",
-            Phase::Ready => "站点预览",
-            Phase::Failed => "连接 / 加载失败",
-            Phase::Closing => "正在关闭，请等待会话清理…",
+        let closing = matches!(self.display.phase, Phase::Closing | Phase::Closed);
+        let dark = cx.theme().mode.is_dark();
+        let phase = match self.display.phase {
+            Phase::Loading => "正在加载…",
+            Phase::Ready => "天气",
+            Phase::Failed => "加载失败，请重试",
+            Phase::Closing => "正在关闭，等待实际会话清理…",
             Phase::Closed => "已关闭",
         };
-        let weather = state.weather.as_ref();
-        let observed = weather.and_then(|weather| weather.real.as_ref());
-        let temperature = observed
-            .and_then(|real| real.temperature)
-            .map(|temperature| format!("{temperature:.1} °C"))
-            .unwrap_or_else(|| "暂无当前温度".into());
-        let closing = matches!(state.phase, Phase::Closing | Phase::Closed);
         div()
             .size_full()
-            .bg(rgb(0x17212d))
-            .text_color(rgb(0xecf1f7))
-            .p_8()
+            .bg(rgb(if dark { 0x07171b } else { 0xedf1ef }))
+            .text_color(rgb(if dark { 0xe5f0ed } else { 0x102b31 }))
             .flex()
             .flex_col()
-            .gap_4()
-            .child(div().text_xl().child("Weather · GPUI"))
-            .child(phase)
-            .child(format!(
-                "连接：{} · 引擎就绪：{}",
-                state.connection, state.ready
-            ))
-            .child(format!(
-                "站点：{}",
-                state.station.as_deref().unwrap_or("尚未读取")
-            ))
-            .child(div().text_3xl().child(temperature))
             .child(
-                observed
-                    .and_then(|real| real.info.clone())
-                    .unwrap_or_default(),
+                div()
+                    .p_4()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(div().text_xl().flex_1().child("Weather · 本地天气服务"))
+                    .child(format!(
+                        "{} · {}",
+                        self.display.connection,
+                        if self.display.ready {
+                            "引擎就绪"
+                        } else {
+                            "引擎未就绪"
+                        }
+                    ))
+                    .child(
+                        Button::new("search")
+                            .label("搜索城市")
+                            .disabled(closing)
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_search(window, cx)),
+                            ),
+                    )
+                    .child(
+                        Button::new("manage")
+                            .label("管理站点")
+                            .disabled(closing)
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_stations(window, cx)),
+                            ),
+                    )
+                    .child(
+                        Button::new("settings")
+                            .label("关于与设置")
+                            .disabled(closing)
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_settings(window, cx)),
+                            ),
+                    ),
             )
-            .child(format!(
-                "观测时间：{}",
-                observed
-                    .and_then(|real| real.publish_time.as_deref())
-                    .unwrap_or("—")
-            ))
-            .child(format!("来源：{}", state.source))
-            .child(state.error.clone().unwrap_or_default())
+            .when_some(self.display.error.clone(), |div, error| {
+                div.child(gpui_kit::div().p_3().text_color(rgb(0xb94a4e)).child(error))
+            })
             .child(
                 div()
                     .flex()
-                    .gap_3()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.sidebar(cx))
                     .child(
-                        Button::new("retry")
-                            .label("重试 / 重新读取")
-                            .disabled(closing || state.phase == Phase::Loading)
-                            .on_click(cx.listener(|this, _, _, _| this.bridge.retry())),
-                    )
-                    .child(
-                        Button::new("close")
-                            .label("退出")
-                            .disabled(closing)
-                            .on_click(cx.listener(|this, _, _, cx| this.close(cx))),
+                        div()
+                            .id("weather-scroll")
+                            .overflow_y_scroll()
+                            .flex_1()
+                            .min_w_0()
+                            .p_6()
+                            .flex()
+                            .flex_col()
+                            .gap_4()
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_3()
+                                    .items_center()
+                                    .child(
+                                        div().text_2xl().flex_1().child(
+                                            self.display
+                                                .station
+                                                .clone()
+                                                .unwrap_or_else(|| "添加第一个城市".into()),
+                                        ),
+                                    )
+                                    .child(
+                                        Button::new("retry")
+                                            .label("刷新 / 重试")
+                                            .disabled(
+                                                closing || self.display.phase == Phase::Loading,
+                                            )
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.send(Command::Retry, cx)
+                                            })),
+                                    ),
+                            )
+                            .child(format!("{phase} · {}", self.display.source))
+                            .when(
+                                self.display.weather.as_ref().is_some_and(|w| w.stale),
+                                |div| div.child("缓存数据：当前显示的可能是过期天气，请重试更新。"),
+                            )
+                            .when(self.display.station.is_none(), |div| {
+                                div.child("搜索城市或气象站，即可查看实时天气、未来预报与预警。")
+                            })
+                            .child(weather_view::render(self.display.weather.as_ref())),
                     ),
             )
     }
@@ -152,17 +274,17 @@ pub fn run(runtime: Handle) -> anyhow::Result<()> {
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             gpui_kit::init(cx);
-            gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Dark, None, cx);
+            gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Light, None, cx);
             #[cfg(target_os = "macos")]
             native_quit::install().expect("install native quit gate before starting service");
             let (_, view) = gpui_kit::open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                         None,
-                        size(px(760.), px(560.)),
+                        size(px(1180.), px(760.)),
                         cx,
                     ))),
-                    window_min_size: Some(size(px(580.), px(420.))),
+                    window_min_size: Some(size(px(920.), px(620.))),
                     titlebar: Some(TitlebarOptions {
                         title: Some("Weather · GPUI".into()),
                         ..Default::default()
@@ -171,7 +293,7 @@ pub fn run(runtime: Handle) -> anyhow::Result<()> {
                 },
                 cx,
                 |window, cx| {
-                    let view = cx.new(|cx| Preview::new(runtime, cx));
+                    let view = cx.new(|cx| Preview::new(runtime, window, cx));
                     let weak = view.downgrade();
                     window.on_window_should_close(cx, move |_, cx| {
                         let _ = weak.update(cx, |this, cx| this.close(cx));
