@@ -1,9 +1,13 @@
 import { defineConfig } from "vite";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   clearScreen: false,
   server: {
     strictPort: true,
+    fs: {
+      allow: ["./", "../gui-assets"].map((path) => fileURLToPath(new URL(path, import.meta.url))),
+    },
     watch: {
       ignored: ["**/src-tauri/**"],
     },

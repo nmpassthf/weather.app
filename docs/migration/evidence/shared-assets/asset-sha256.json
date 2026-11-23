@@ -1,0 +1,335 @@
+{
+  "base": "fe1999aca20ee3093f7ebcd01debfcef7d9ceb7b",
+  "files": [
+    {
+      "old": "weather-renderer/gui/assets/brand/app-icon.svg",
+      "new": "weather-renderer/gui-assets/brand/app-icon.svg",
+      "sha256": "041ad21724150095cc5fce44ba97a1a510471d2f24de25d7ac24187c921f184e"
+    },
+    {
+      "old": "weather-renderer/gui/assets/brand/logo.svg",
+      "new": "weather-renderer/gui-assets/brand/logo.svg",
+      "sha256": "d3d4b659e475d0572190a931473a646d109ac1b9464766475fc574a6d5affeb9"
+    },
+    {
+      "old": "weather-renderer/gui/assets/icons/comfort-index.svg",
+      "new": "weather-renderer/gui-assets/icons/comfort-index.svg",
+      "sha256": "d4966468b5e0ece679d9f6cf8d9727f541be9fd69a9280a89760791cbf5be07c"
+    },
+    {
+      "old": "weather-renderer/gui/assets/icons/comfort.svg",
+      "new": "weather-renderer/gui-assets/icons/comfort.svg",
+      "sha256": "ff94a1142e771e599a0f838137cae8b1837375b3c2d98413e2ab381e069c9b34"
+    },
+    {
+      "old": "weather-renderer/gui/assets/illustrations/empty-stations.svg",
+      "new": "weather-renderer/gui-assets/illustrations/empty-stations.svg",
+      "sha256": "eddea5b3b25d571d7466e93c524e43dad6446f3e84f9cf0020a62dce738f9d62"
+    },
+    {
+      "old": "weather-renderer/gui/assets/illustrations/radar-demo.svg",
+      "new": "weather-renderer/gui-assets/illustrations/radar-demo.svg",
+      "sha256": "42312058c38e422f4b88f68b4b3572df895dd6aaa986399eeb561c8d991d070b"
+    },
+    {
+      "old": "weather-renderer/gui/assets/illustrations/radar-placeholder.svg",
+      "new": "weather-renderer/gui-assets/illustrations/radar-placeholder.svg",
+      "sha256": "9cf5f85063880ecd2a4129703e56a5a3be5fc7c75b11cacb24b780abf6d707ff"
+    },
+    {
+      "old": "weather-renderer/gui/assets/weather/clear.svg",
+      "new": "weather-renderer/gui-assets/weather/clear.svg",
+      "sha256": "c58f3242eea3e3838abc7e1472b82bff6f0867bc6530f4b7d438161cbdffccb7"
+    },
+    {
+      "old": "weather-renderer/gui/assets/weather/cloudy.svg",
+      "new": "weather-renderer/gui-assets/weather/cloudy.svg",
+      "sha256": "813a7a19bd641a186d4bd801666f570e4a8cf6ef55c61dd186bd0e57031491f7"
+    },
+    {
+      "old": "weather-renderer/gui/assets/weather/fog.svg",
+      "new": "weather-renderer/gui-assets/weather/fog.svg",
+      "sha256": "b683140426669dcfdf73da2a4c85128ee70363da89fe47a2947aa924e5ce792e"
+    },
+    {
+      "old": "weather-renderer/gui/assets/weather/rain.svg",
+      "new": "weather-renderer/gui-assets/weather/rain.svg",
+      "sha256": "1d6f211f5814aa0e7dc1df5d54e2fe68c9d320be4b6938a7b29c0dc2aed8b85f"
+    },
+    {
+      "old": "weather-renderer/gui/assets/weather/snow.svg",
+      "new": "weather-renderer/gui-assets/weather/snow.svg",
+      "sha256": "f6f097f609ab494138fcbcfaeaff33eec23b3caff7e18e7706d0b212f4ad4229"
+    },
+    {
+      "old": "weather-renderer/gui/assets/weather/storm.svg",
+      "new": "weather-renderer/gui-assets/weather/storm.svg",
+      "sha256": "e7b6abeb173b80c690db723441e9ae25d47aeaf300d4185a557b7b69109b2f64"
+    },
+    {
+      "old": "weather-renderer/gui/assets/weather/unknown.svg",
+      "new": "weather-renderer/gui-assets/weather/unknown.svg",
+      "sha256": "a29f9757450425ccb710a660a35b3e53bd288dfbe425b194d2e912db61149fd8"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/128x128.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/128x128.png",
+      "sha256": "b16871378186509f0e325895d341edcff9f6200984f09fc83f93732528b5d80a"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/128x128@2x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/128x128@2x.png",
+      "sha256": "9e7ae458434e6600e257e450746424c3f0d7ffeaf06c39aaf400203b24ba7f21"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/32x32.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/32x32.png",
+      "sha256": "3da96fa851e620d1d7db10987ac50e0017daf41e5a6d870ba4f0cb3f15385931"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/64x64.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/64x64.png",
+      "sha256": "c9e3c317e5e510af347dd554af674fcd018527dd050f4b7c9adaf107d05220be"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square107x107Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square107x107Logo.png",
+      "sha256": "173afda2181abec407fbba7391fa6a5c27805682f4958ea6b517ca99037e5261"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square142x142Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square142x142Logo.png",
+      "sha256": "a2db95da22b2459301cb4f362de0945de87157661f4e43a430bc637005bd2aa6"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square150x150Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square150x150Logo.png",
+      "sha256": "ed718a771478128590209d26ffdf49c7b87627fdec44bb35a26fea7bc1dded91"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square284x284Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square284x284Logo.png",
+      "sha256": "f1989301ce71c741ca306218d18e8b2604a5ffa178ba27e481e622fc88b8ff74"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square30x30Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square30x30Logo.png",
+      "sha256": "bde39596a4b6c89e8888746d731c66cfab992409f023953d133be0c63e012e70"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square310x310Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square310x310Logo.png",
+      "sha256": "46e9282481bd2ce83e7dabeaf53faa9bcf6e5a436778c5df3203c7c331a90eaa"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square44x44Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square44x44Logo.png",
+      "sha256": "d0a339246b058c56547f4323aa7d27c214854907b33082331b57d877d2fb6ec4"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square71x71Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square71x71Logo.png",
+      "sha256": "27a1faed8b7d82be023b25a9661df3359b8e5e664f06dd735890525c03b09449"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/Square89x89Logo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/Square89x89Logo.png",
+      "sha256": "4955085ed4f00bb94d9f875a9a8f493120964a58bf533e65a706dcc641ba1bfc"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/StoreLogo.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/StoreLogo.png",
+      "sha256": "4f832f7be2ce1765855ff0a54c041794b3108f1fbb125660d8122e76c8fab7df"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-anydpi-v26/ic_launcher.xml",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-anydpi-v26/ic_launcher.xml",
+      "sha256": "760d4b8a06bf7163dd010c33ad2cac9e4a75fa0177afaba042f83e311eef0c3e"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-hdpi/ic_launcher.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-hdpi/ic_launcher.png",
+      "sha256": "6358f5fadcee9c34cba86b3f64fdae614ecea617dac338f5fc00bc6d69a89c15"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-hdpi/ic_launcher_foreground.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-hdpi/ic_launcher_foreground.png",
+      "sha256": "a748f64f981c9e28647b74c5c850a185f462c3ac7f63fcdc9137119807d9c702"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-hdpi/ic_launcher_round.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-hdpi/ic_launcher_round.png",
+      "sha256": "4eef914a703ccc91191da494ee8bddabf8123728cf6a2a95b4538121144c623e"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-mdpi/ic_launcher.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-mdpi/ic_launcher.png",
+      "sha256": "fc8c08ff13333594e4ba8126b87f0024cc5954423caf13267a4c4b5e6fb761bd"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-mdpi/ic_launcher_foreground.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-mdpi/ic_launcher_foreground.png",
+      "sha256": "7c642ba72600182e4eef599a1140aa1e3e5c0331c6d69c6bcef54821b052a831"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-mdpi/ic_launcher_round.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-mdpi/ic_launcher_round.png",
+      "sha256": "f04d1ae94542016ee786eb303adc50c6955729ebc95f987e711f7a4c5d815817"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xhdpi/ic_launcher.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xhdpi/ic_launcher.png",
+      "sha256": "434b6b8b32148afe77063cbe97b571684115a9aeee6869e27587f14d98acc6ee"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xhdpi/ic_launcher_foreground.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xhdpi/ic_launcher_foreground.png",
+      "sha256": "bf53bdd22f981d088520dfdf4c3186df623aec1efb8bfb95669357c67f09e5b7"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xhdpi/ic_launcher_round.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xhdpi/ic_launcher_round.png",
+      "sha256": "8fc721b698a1fc14fd384715039c015d0a85ede1c34916f883f5e7efe63ad6ef"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xxhdpi/ic_launcher.png",
+      "sha256": "4bdf49745c2977e55531e8aa7ce71203a204099b0b865b6a93548a5e5cc990f1"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher_foreground.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xxhdpi/ic_launcher_foreground.png",
+      "sha256": "03c12709d92bc71c305fd77ef8178a2f07f4d1705411dbe2e462c62499478a0f"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher_round.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xxhdpi/ic_launcher_round.png",
+      "sha256": "2de7bd65a522ca8b6abc41c4c943de4b345b263d36cabb0b886662e51317873f"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xxxhdpi/ic_launcher.png",
+      "sha256": "f322e7436ce7ef8de56cc238e17f4c4c1831b13d1b36bc2721842162053681e8"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_foreground.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xxxhdpi/ic_launcher_foreground.png",
+      "sha256": "ffa8c92ed79a428b057d5334714439cc619e340a79aa33e212ebbcebdd94b104"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_round.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/mipmap-xxxhdpi/ic_launcher_round.png",
+      "sha256": "ee1c3ccca8656d4a248d665d8c8777d5ded5c72bacf6d708e79a0dde3235211a"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/android/values/ic_launcher_background.xml",
+      "new": "weather-renderer/gui-assets/bundle-icons/android/values/ic_launcher_background.xml",
+      "sha256": "0687336f0ccc6f7ee09c7c95110667c63b75931238df779a21af401fb864cd34"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/icon.icns",
+      "new": "weather-renderer/gui-assets/bundle-icons/icon.icns",
+      "sha256": "6f15784fd6e82912620ed5de0a3dcef3d573a11c6ce9923561189660588a184a"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/icon.ico",
+      "new": "weather-renderer/gui-assets/bundle-icons/icon.ico",
+      "sha256": "2f1a0cf4503ab13982c5e702c33629a795040d921f1263fb33ed8c825c822999"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/icon.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/icon.png",
+      "sha256": "b9b482bf8632565caa93201bcd7fdf5759abd086f9edef33e33e0fa7efcc7f08"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-20x20@1x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-20x20@1x.png",
+      "sha256": "d9ad0d324e938c5e8e15796356413489639a77ce0f34c2a6fddf80f256d0808f"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-20x20@2x-1.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-20x20@2x-1.png",
+      "sha256": "689b32d01c14d3a37c638d20a496f412a08ff7e19298bdc9b968f72f297c1276"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-20x20@2x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-20x20@2x.png",
+      "sha256": "689b32d01c14d3a37c638d20a496f412a08ff7e19298bdc9b968f72f297c1276"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-20x20@3x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-20x20@3x.png",
+      "sha256": "d41da16b022d001f384ce4fc6b2955028110cdfea81516d149d26df1172d3aa3"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-29x29@1x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-29x29@1x.png",
+      "sha256": "6692d9ebbbd734d1f37d2619fa8fce208bb5e528a7ae56fe3bfefc4c4a61c657"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-29x29@2x-1.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-29x29@2x-1.png",
+      "sha256": "79cc1d63818e3e848233bee5f67ab63ab79c1f38adcb4d9d008c388c001d4184"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-29x29@2x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-29x29@2x.png",
+      "sha256": "79cc1d63818e3e848233bee5f67ab63ab79c1f38adcb4d9d008c388c001d4184"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-29x29@3x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-29x29@3x.png",
+      "sha256": "dedd13ddb5af808c890345cb840adaeb4f150b7b6f1127c6fb9655166b1a8165"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-40x40@1x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-40x40@1x.png",
+      "sha256": "689b32d01c14d3a37c638d20a496f412a08ff7e19298bdc9b968f72f297c1276"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-40x40@2x-1.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-40x40@2x-1.png",
+      "sha256": "857a53bd6932d96a78fdaf5c699b87e19141d30655a1d998c95c957b65752595"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-40x40@2x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-40x40@2x.png",
+      "sha256": "857a53bd6932d96a78fdaf5c699b87e19141d30655a1d998c95c957b65752595"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-40x40@3x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-40x40@3x.png",
+      "sha256": "269006dd4e285c7828be7b07937cd7ee6b9ba11aed7a78e66377880e9081e961"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-512@2x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-512@2x.png",
+      "sha256": "e1d959d3bc63e8d0b553d10e68d79e9d8d5fe29052123970d1336baa25c95385"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-60x60@2x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-60x60@2x.png",
+      "sha256": "269006dd4e285c7828be7b07937cd7ee6b9ba11aed7a78e66377880e9081e961"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-60x60@3x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-60x60@3x.png",
+      "sha256": "5a59b73c7318e0a8a4bf18694340bba07cf3eee1cd81ab7520d2a520888a4056"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-76x76@1x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-76x76@1x.png",
+      "sha256": "020139b2ba74d185d54d9ce4856d3c1d96a3691d54a4dc37b8243f1c1a9f47f4"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-76x76@2x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-76x76@2x.png",
+      "sha256": "49fb4c48b4c0818182a5156608b78e0ab8fd9d806ce577bfe59aa9c9c829cc2a"
+    },
+    {
+      "old": "weather-renderer/gui/src-tauri/icons/ios/AppIcon-83.5x83.5@2x.png",
+      "new": "weather-renderer/gui-assets/bundle-icons/ios/AppIcon-83.5x83.5@2x.png",
+      "sha256": "1a438ac38b234c76133ab4d7b2b11e941dbf400e6c228041edf817e0bb05a12a"
+    }
+  ]
+}

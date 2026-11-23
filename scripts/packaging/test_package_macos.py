@@ -89,7 +89,8 @@ class PackageMacosTests(unittest.TestCase):
         self.assertEqual(info['CFBundleShortVersionString'], '0.1.4')
         self.assertEqual(info['LSMinimumSystemVersion'], '15.0')
         self.assertEqual([p.name for p in (app / 'MacOS').iterdir()], ['weather.app'])
-        self.assertTrue((app / 'Resources' / 'icon.icns').is_file())
+        self.assertEqual((app / 'Resources' / 'icon.icns').read_bytes(),
+                         (ROOT / 'weather-renderer/gui-assets/bundle-icons/icon.icns').read_bytes())
         self.assertTrue((app / 'Resources' / 'THIRD_PARTY_NOTICES' / 'manifest.json').is_file())
         self.assertIn('notarized', (app / 'Resources' / 'CANDIDATE.txt').read_text())
         self.assertTrue((self.out / 'Weather.app.zip').is_file())

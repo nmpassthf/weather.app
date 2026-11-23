@@ -20,10 +20,10 @@ impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         match path {
             "p0/radar.svg" => Ok(Some(Cow::Borrowed(include_bytes!(
-                "../../gui/assets/illustrations/radar-demo.svg"
+                "../../gui-assets/illustrations/radar-demo.svg"
             )))),
             "p0/icon.png" => Ok(Some(Cow::Borrowed(include_bytes!(
-                "../../gui/src-tauri/icons/128x128.png"
+                "../../gui-assets/bundle-icons/128x128.png"
             )))),
             _ => gpui_kit::assets::Assets.load(path),
         }

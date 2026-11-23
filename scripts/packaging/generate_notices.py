@@ -142,12 +142,13 @@ def generate(packages, output, target, features, overlay_index=SOURCE_INDEX):
             if shaders:
                 resource_entries.append(dict(owner=key, kind='Metal shader sources compiled/embedded by dependency',
                     texts=texts, files=[file_hash(f, source) for f in shaders]))
-    icons = ['weather-renderer/gui/assets/brand/app-icon.svg',
-             'weather-renderer/gui/src-tauri/icons/128x128.png',
-             'weather-renderer/gui/src-tauri/icons/128x128@2x.png',
-             'weather-renderer/gui/src-tauri/icons/icon.icns']
-    resource_entries.append(dict(owner='weather-app', kind='project icon source and platform bundle variants',
-        provenance='weather-renderer/gui/assets/README.md', license='LICENSE',
+    icons = ['weather-renderer/gui-assets/brand/logo.svg',
+             'weather-renderer/gui-assets/brand/app-icon.svg',
+             'weather-renderer/gui-assets/bundle-icons/128x128.png',
+             'weather-renderer/gui-assets/bundle-icons/128x128@2x.png',
+             'weather-renderer/gui-assets/bundle-icons/icon.icns']
+    resource_entries.append(dict(owner='weather-app', kind='project renderer artwork, icon source and platform bundle variants',
+        provenance='weather-renderer/gui-assets/README.md', license='LICENSE',
         files=[file_hash(ROOT / f, ROOT) for f in icons]))
     resource_entries.append(dict(kind='system fonts', distribution='not bundled; OS fallback runtime dependency'))
     resource_entries.append(dict(kind='remote weather images', distribution='runtime provider data, not candidate payload'))

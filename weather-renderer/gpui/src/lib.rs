@@ -1,4 +1,5 @@
 //! Minimal production preview. No provider, RPC, database or process ownership here.
+mod assets;
 mod chart_model;
 mod chart_view;
 mod diagnostics;
@@ -59,22 +60,7 @@ fn trace_ui() -> bool {
     *ENABLED.get_or_init(|| std::env::var_os("WEATHER_GPUI_TRACE").is_some())
 }
 
-// Ship Kit component assets plus the existing application icon; no demo weather/assets.
-struct Assets;
-impl AssetSource for Assets {
-    fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        if path == "weather/icon.png" {
-            Ok(Some(std::borrow::Cow::Borrowed(include_bytes!(
-                "../../gui/src-tauri/icons/128x128.png"
-            ))))
-        } else {
-            gpui_kit::assets::Assets.load(path)
-        }
-    }
-    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        gpui_kit::assets::Assets.list(path)
-    }
-}
+use assets::Assets;
 
 struct Preview {
     mode: RunMode,
@@ -311,6 +297,7 @@ impl Render for Preview {
                     .flex()
                     .items_center()
                     .gap_3()
+                    .child(img(assets::LOGO).w(px(32.)).h(px(32.)))
                     .child(div().text_xl().flex_1().child(match &self.mode {
                         RunMode::Production => "Weather · 本地天气服务",
                         #[cfg(feature = "gui-fixtures")]

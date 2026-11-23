@@ -1,20 +1,34 @@
+import logoUrl from "../../gui-assets/brand/logo.svg?url";
+import emptyStationsUrl from "../../gui-assets/illustrations/empty-stations.svg?url";
+import radarPlaceholderUrl from "../../gui-assets/illustrations/radar-placeholder.svg?url";
+import radarDemoUrl from "../../gui-assets/illustrations/radar-demo.svg?url";
+import comfortUrl from "../../gui-assets/icons/comfort.svg?url";
+import comfortIndexUrl from "../../gui-assets/icons/comfort-index.svg?url";
+import clearUrl from "../../gui-assets/weather/clear.svg?url";
+import cloudyUrl from "../../gui-assets/weather/cloudy.svg?url";
+import rainUrl from "../../gui-assets/weather/rain.svg?url";
+import stormUrl from "../../gui-assets/weather/storm.svg?url";
+import snowUrl from "../../gui-assets/weather/snow.svg?url";
+import fogUrl from "../../gui-assets/weather/fog.svg?url";
+import unknownUrl from "../../gui-assets/weather/unknown.svg?url";
+
 export const assets = {
-  logo: new URL("../assets/brand/logo.svg", import.meta.url).href,
-  emptyStations: new URL("../assets/illustrations/empty-stations.svg", import.meta.url).href,
-  radarPlaceholder: new URL("../assets/illustrations/radar-placeholder.svg", import.meta.url).href,
-  radarDemo: new URL("../assets/illustrations/radar-demo.svg", import.meta.url).href,
+  logo: logoUrl,
+  emptyStations: emptyStationsUrl,
+  radarPlaceholder: radarPlaceholderUrl,
+  radarDemo: radarDemoUrl,
   icons: {
-    comfort: new URL("../assets/icons/comfort.svg", import.meta.url).href,
-    comfortIndex: new URL("../assets/icons/comfort-index.svg", import.meta.url).href,
+    comfort: comfortUrl,
+    comfortIndex: comfortIndexUrl,
   },
   weather: {
-    clear: new URL("../assets/weather/clear.svg", import.meta.url).href,
-    cloudy: new URL("../assets/weather/cloudy.svg", import.meta.url).href,
-    rain: new URL("../assets/weather/rain.svg", import.meta.url).href,
-    storm: new URL("../assets/weather/storm.svg", import.meta.url).href,
-    snow: new URL("../assets/weather/snow.svg", import.meta.url).href,
-    fog: new URL("../assets/weather/fog.svg", import.meta.url).href,
-    unknown: new URL("../assets/weather/unknown.svg", import.meta.url).href,
+    clear: clearUrl,
+    cloudy: cloudyUrl,
+    rain: rainUrl,
+    storm: stormUrl,
+    snow: snowUrl,
+    fog: fogUrl,
+    unknown: unknownUrl,
   },
 } as const;
 

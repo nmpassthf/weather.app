@@ -44,7 +44,7 @@ if awk '/^\t/ {print $1}' "$output/dependencies.txt" | grep -Ev '^(/usr/lib/|/Sy
   echo 'non-system dylib requires explicit bundling; refusing incomplete app' >&2; exit 1
 fi
 otool -l "$binary" > "$output/load-commands.txt"
-cp weather-renderer/gui/src-tauri/icons/icon.icns "$stage/Weather.app/Contents/Resources/icon.icns"
+cp weather-renderer/gui-assets/bundle-icons/icon.icns "$stage/Weather.app/Contents/Resources/icon.icns"
 write_notices "$stage/Weather.app/Contents/Resources"
 python3 - "$stage/Weather.app/Contents/Info.plist" "$version" "$MACOSX_DEPLOYMENT_TARGET" <<'PY'
 import plistlib, sys

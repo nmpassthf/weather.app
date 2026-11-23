@@ -22,7 +22,7 @@ root="$stage/Weather.AppDir"
 mkdir -p "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/256x256/apps" "$root/usr/share/doc/weather"
 cp "$binary" "$root/usr/bin/weather.app"
 chmod 755 "$root/usr/bin/weather.app"
-cp weather-renderer/gui/src-tauri/icons/128x128@2x.png "$root/usr/share/icons/hicolor/256x256/apps/weather.png"
+cp weather-renderer/gui-assets/bundle-icons/128x128@2x.png "$root/usr/share/icons/hicolor/256x256/apps/weather.png"
 cat > "$root/usr/share/applications/dev.weather.desktop.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
