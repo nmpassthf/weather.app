@@ -1,0 +1,252 @@
+//! Real drive + GuiService + RPC ordering; isolated child environment, no live provider.
+use super::*;
+use prost::Message;
+use std::time::Duration;
+use tokio::sync::{Mutex, Notify};
+use weather_schema::*;
+use zeromq::{PubSocket, RouterSocket, Socket, SocketRecv, SocketSend, ZmqMessage};
+
+#[test]
+fn actor_hidden_and_close_during_commit_sequences() {
+    let temp = tempfile::tempdir().unwrap();
+    let sockets: Vec<_> = (0..2)
+        .map(|_| std::net::TcpListener::bind("127.0.0.1:0").unwrap())
+        .collect();
+    let ports: Vec<_> = sockets
+        .iter()
+        .map(|s| s.local_addr().unwrap().port())
+        .collect();
+    drop(sockets);
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    for (key, _) in std::env::vars().filter(|(key, _)| key.starts_with("WEATHER_")) {
+        child.env_remove(key);
+    }
+    let output = child
+        .args([
+            "--exact",
+            "runtime_bridge::sequence_tests::actor_sequence_child",
+            "--nocapture",
+        ])
+        .env("WEATHER_P3_SEQUENCE", temp.path())
+        .env("WEATHER_GUI_CONFIG", temp.path().join("gui.toml"))
+        .env(
+            "WEATHER_RPC_ENDPOINT",
+            format!("tcp://127.0.0.1:{}", ports[0]),
+        )
+        .env(
+            "WEATHER_PUB_ENDPOINT",
+            format!("tcp://127.0.0.1:{}", ports[1]),
+        )
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+fn config(names: &[&str]) -> AppConfig {
+    AppConfig {
+        config_version: 2,
+        stations: names
+            .iter()
+            .map(|name| StationConfig {
+                name: (*name).into(),
+                enabled: true,
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+fn reply(payload: impl Message) -> RpcResponse {
+    RpcResponse {
+        status: ResponseStatus::Ok as i32,
+        payload: payload.encode_to_vec(),
+        ..Default::default()
+    }
+}
+async fn wait(
+    updates: &mut watch::Receiver<DisplayState>,
+    condition: impl Fn(&DisplayState) -> bool,
+) {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if condition(&updates.borrow_and_update()) {
+                break;
+            }
+            updates.changed().await.unwrap();
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("actor state: {:?}", updates.borrow()));
+}
+#[tokio::test]
+async fn actor_sequence_child() {
+    let Ok(root) = std::env::var("WEATHER_P3_SEQUENCE") else {
+        return;
+    };
+    let mut router = RouterSocket::new();
+    router
+        .bind(&std::env::var("WEATHER_RPC_ENDPOINT").unwrap())
+        .await
+        .unwrap();
+    let mut publisher = PubSocket::new();
+    publisher
+        .bind(&std::env::var("WEATHER_PUB_ENDPOINT").unwrap())
+        .await
+        .unwrap();
+    let committed = Arc::new(Mutex::new(config(&["A", "C"])));
+    let release = Arc::new(Notify::new());
+    let started = Arc::new(Notify::new());
+    let reject = Arc::new(AtomicBool::new(false));
+    let server = tokio::spawn({
+        let committed = committed.clone();
+        let release = release.clone();
+        let started = started.clone();
+        let reject = reject.clone();
+        async move {
+            let mut replies = tokio::task::JoinSet::new();
+            loop {
+                tokio::select! {
+                    message = router.recv() => {
+                        let frames = message.unwrap().into_vec();
+                        let request = RpcRequest::decode(frames.last().unwrap().as_ref()).unwrap();
+                        let committed = committed.clone(); let release = release.clone(); let started = started.clone(); let reject = reject.clone();
+                        replies.spawn(async move {
+                            let mut response = match RpcKind::try_from(request.kind).unwrap() {
+                                RpcKind::GetConfig => reply(GetConfigResponse { config: Some(committed.lock().await.clone()) }),
+                                RpcKind::GetEngineStatus => reply(EngineStatus { ready: true, ..Default::default() }),
+                                RpcKind::UpdateConfig => {
+                                    let updated = UpdateConfigRequest::decode(request.payload.as_slice()).unwrap().config.unwrap();
+                                    started.notify_one(); release.notified().await;
+                                    if reject.load(Ordering::Acquire) { RpcResponse { status: ResponseStatus::Error as i32, ..Default::default() } }
+                                    else { *committed.lock().await = updated.clone(); reply(UpdateConfigResponse { config: Some(updated) }) }
+                                }
+                                RpcKind::GetWeather => {
+                                    let query = GetWeatherRequest::decode(request.payload.as_slice()).unwrap();
+                                    let name = ["A", "B", "C"].into_iter().find(|name| unified_station_uuid(name) == query.unified_uuid).unwrap();
+                                    reply(WeatherSnapshot { station: Some(StationRef { name: name.into(), unified_uuid: query.unified_uuid, ..Default::default() }), ..Default::default() })
+                                }
+                                RpcKind::GetTemperatureHistory => reply(GetTemperatureHistoryResponse::default()),
+                                RpcKind::FuzzyMatchStations => reply(FuzzyMatchStationsResponse::default()),
+                                kind => panic!("unexpected {kind:?}"),
+                            };
+                            response.request_id = request.request_id;
+                            ZmqMessage::try_from(vec![frames[0].clone(), response.encode_to_vec().into()]).unwrap()
+                        });
+                    }
+                    response = replies.join_next(), if !replies.is_empty() => { let _ = router.send(response.unwrap().unwrap()).await; }
+                }
+            }
+        }
+    });
+    for fail in [false, true] {
+        *committed.lock().await = config(&["A", "C"]);
+        reject.store(fail, Ordering::Release);
+        let path = std::path::Path::new(&root).join(if fail { "fail" } else { "ok" });
+        std::fs::create_dir_all(&path).unwrap();
+        let service = GuiService::new(
+            GuiConfigStore::open(path.join("gui.toml")),
+            GuiWeatherCache::new(path.join("gui.db")),
+        );
+        let (tx, rx) = mpsc::channel(16);
+        let (close, closing) = CloseSignal::channel();
+        let (states, mut updates) = watch::channel(DisplayState::default());
+        let done = close.completed.clone();
+        let actor = tokio::spawn(async move {
+            drive(service, rx, closing, &states, &done).await.unwrap();
+        });
+        wait(&mut updates, |s| {
+            s.station.as_deref() == Some("A") && s.weather.is_some()
+        })
+        .await;
+        // All hidden -> open/close search -> reload still empty, never resurrect A.
+        tx.send(Command::Hidden(HashSet::from(["A".into(), "C".into()])))
+            .await
+            .unwrap();
+        wait(&mut updates, |s| {
+            s.station.is_none() && s.phase == Phase::Ready
+        })
+        .await;
+        tx.send(Command::Search("A".into())).await.unwrap();
+        tx.send(Command::Search(String::new())).await.unwrap();
+        tx.send(Command::RestoreSelection(None)).await.unwrap();
+        tx.send(Command::Reload).await.unwrap();
+        wait(&mut updates, |s| {
+            s.station.is_none() && s.source.contains("没有可见")
+        })
+        .await;
+        // A remains hidden across successful config fallback disabling current C.
+        tx.send(Command::Hidden(HashSet::from(["A".into()])))
+            .await
+            .unwrap();
+        tx.send(Command::Reload).await.unwrap();
+        wait(&mut updates, |s| {
+            s.station.as_deref() == Some("C") && s.weather.is_some()
+        })
+        .await;
+        // Preview B, delay remote add; close requests C then newest A (hidden -> C).
+        tx.send(Command::Select("B".into())).await.unwrap();
+        wait(&mut updates, |s| {
+            s.station.as_deref() == Some("B")
+                && s.weather
+                    .as_ref()
+                    .and_then(|w| w.station.as_ref())
+                    .is_some_and(|s| s.name == "B")
+        })
+        .await;
+        tx.send(Command::SaveStations(config(&["A", "B", "C"]).stations))
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), started.notified())
+            .await
+            .unwrap();
+        tx.send(Command::RestoreSelection(Some("B".into())))
+            .await
+            .unwrap();
+        tx.send(Command::RestoreSelection(Some("C".into())))
+            .await
+            .unwrap();
+        tx.send(Command::Search("barrier".into())).await.unwrap();
+        wait(&mut updates, |s| s.query == "barrier" && s.busy).await;
+        release.notify_one();
+        wait(&mut updates, |s| {
+            !s.busy
+                && s.station.as_deref() == Some("C")
+                && s.weather
+                    .as_ref()
+                    .and_then(|w| w.station.as_ref())
+                    .is_some_and(|s| s.name == "C")
+        })
+        .await;
+        assert_eq!(
+            updates.borrow().config.as_ref().unwrap().stations.len(),
+            if fail { 2 } else { 3 }
+        );
+        if !fail {
+            tx.send(Command::SaveStations(config(&["A"]).stations))
+                .await
+                .unwrap();
+            tokio::time::timeout(Duration::from_secs(5), started.notified())
+                .await
+                .unwrap();
+            release.notify_one();
+            wait(&mut updates, |s| {
+                !s.busy
+                    && s.station.is_none()
+                    && s.phase == Phase::Ready
+                    && s.config.as_ref().is_some_and(|c| c.stations.len() == 1)
+            })
+            .await;
+        }
+        close.request();
+        tokio::time::timeout(Duration::from_secs(5), actor)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(close.completed.load(Ordering::Acquire));
+    }
+    server.abort();
+    let _ = server.await;
+}

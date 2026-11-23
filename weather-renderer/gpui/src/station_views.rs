@@ -70,23 +70,7 @@ impl Preview {
                                     .disabled(self.display.busy)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.hidden.insert(hide.clone());
-                                        if this.display.station.as_deref() == Some(&hide) {
-                                            let next = this
-                                                .display
-                                                .config
-                                                .as_ref()
-                                                .and_then(|c| {
-                                                    c.stations.iter().find(|s| {
-                                                        s.enabled && !this.hidden.contains(&s.name)
-                                                    })
-                                                })
-                                                .map(|s| s.name.clone());
-                                            this.send(
-                                                next.map(Command::Select)
-                                                    .unwrap_or(Command::ClearSelection),
-                                                cx,
-                                            );
-                                        }
+                                        this.send(Command::Hidden(this.hidden.clone()), cx);
                                         cx.notify();
                                         cx.refresh_windows();
                                     })),
@@ -98,9 +82,8 @@ impl Preview {
                     .label("显示隐藏城市")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.hidden.clear();
-                        if this.display.station.is_none() {
-                            this.send(Command::Reload, cx);
-                        }
+                        this.send(Command::Hidden(this.hidden.clone()), cx);
+                        this.send(Command::Reload, cx);
                         cx.notify();
                         cx.refresh_windows();
                     })),
@@ -126,11 +109,7 @@ impl Preview {
                         let _ = weak.update(cx, |this, cx| {
                             this.preview_station = None;
                             this.send(Command::Search(String::new()), cx);
-                            if let Some(name) = &previous {
-                                this.send(Command::Select(name.clone()), cx);
-                            } else {
-                                this.send(Command::Reload, cx);
-                            }
+                            this.send(Command::RestoreSelection(previous.clone()), cx);
                         });
                     }
                 })

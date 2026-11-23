@@ -16,3 +16,8 @@ tokio.workspace = true
 toml.workspace = true
 weather-gui-core = { path = "../gui-core" }
 weather-schema = { path = "../../weather-schema" }
+
+[dev-dependencies]
+prost.workspace = true
+tempfile.workspace = true
+zeromq.workspace = true

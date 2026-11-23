@@ -10216,10 +10216,13 @@ dependencies = [
  "anyhow",
  "chrono",
  "gpui-kit",
+ "prost",
+ "tempfile",
  "tokio",
  "toml 0.8.23",
  "weather-gui-core",
  "weather-schema",
+ "zeromq",
 ]
 
 [[package]]

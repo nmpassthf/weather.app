@@ -1,6 +1,6 @@
 //! One runtime owner, service, event subscription; independently cancellable reads.
 use crate::chart_model::{History, Request};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -80,6 +80,8 @@ pub(crate) enum Command {
     Retry,
     Reload,
     ClearSelection,
+    RestoreSelection(Option<String>),
+    Hidden(HashSet<String>),
     Select(String),
     Search(String),
     SaveStations(Vec<StationConfig>),
@@ -284,6 +286,20 @@ fn station_summaries(
         Ok(Reply::Summaries(snapshots))
     })
 }
+fn visible_selection(
+    config: &AppConfig,
+    preferred: Option<&str>,
+    hidden: &HashSet<String>,
+) -> Option<String> {
+    let visible = |station: &&StationConfig| station.enabled && !hidden.contains(&station.name);
+    config
+        .stations
+        .iter()
+        .filter(visible)
+        .find(|s| Some(s.name.as_str()) == preferred)
+        .or_else(|| config.stations.iter().find(visible))
+        .map(|s| s.name.clone())
+}
 fn current_reply(
     selected: Option<&str>,
     current_generation: u64,
@@ -322,28 +338,48 @@ async fn drive(
     let mut mutation: Option<Job> = None;
     let mut generation = 0u64;
     let mut search_generation = 0u64;
+    let mut hidden = HashSet::new();
+    let mut pending_selection = None;
     loop {
         if *closing.borrow_and_update() {
             break;
         }
+        let apply_pending = mutation.is_none() && pending_selection.is_some();
         tokio::select! {
             biased;
             _ = closing.changed() => break,
             _ = &mut termination => break,
-            command = commands.recv() => {
+            command = async {
+                if apply_pending { pending_selection.take() } else { commands.recv().await }
+            } => {
                 let Some(command) = command else { break; };
                 let svc = service.clone();
                 match command {
                     Command::History => {
                         if history.is_none() && read.is_none() { history = start_history(svc, states); }
                     }
-                    Command::Retry | Command::Reload | Command::Select(_) => {
-                        if mutation.is_some() { publish(states, |s| s.error = Some("正在保存，请等待完成后重试".into())); continue; }
+                    Command::Hidden(names) => {
+                        hidden = names;
+                        pending_selection = Some(Command::RestoreSelection(states.borrow().station.clone()));
+                    }
+                    Command::ClearSelection | Command::RestoreSelection(None) => {
+                        if mutation.is_some() { pending_selection = Some(Command::ClearSelection); continue; }
+                        cancel(&mut read).await; cancel(&mut summaries).await; cancel(&mut history).await; generation += 1;
+                        if let Err(error) = svc.select_station_request(String::new(), generation).await { publish(states, |s| s.error = Some(error)); }
+                        publish(states, |s| { s.station = None; s.history.reset(None); s.weather = None; s.phase = Phase::Ready; s.source = "没有可见城市；可恢复隐藏城市或搜索添加"; });
+                    }
+                    Command::Retry | Command::Reload | Command::Select(_) | Command::RestoreSelection(Some(_)) => {
+                        if mutation.is_some() { pending_selection = Some(command); continue; }
                         cancel(&mut read).await;
                         cancel(&mut history).await;
                         cancel(&mut summaries).await;
                         let refresh = matches!(command, Command::Retry);
-                        let selected = match command { Command::Select(name) => Some(name), Command::Reload => None, _ => states.borrow().station.clone() };
+                        let selected = match command {
+                            Command::Select(name) => Some(name).filter(|name| !hidden.contains(name)),
+                            Command::RestoreSelection(Some(name)) => states.borrow().config.as_ref().and_then(|config| visible_selection(config, Some(&name), &hidden)),
+                            Command::Reload => None,
+                            _ => states.borrow().station.clone().filter(|name| !hidden.contains(name)),
+                        };
                         generation += 1;
                         publish(states, |s| { s.phase = Phase::Loading; s.error = None; if s.station != selected { s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); } s.station = selected.clone(); s.history.reset(selected.clone()); });
                         read = Some(match selected { Some(name) => weather(svc, name, generation, refresh), None => bootstrap(svc) });
@@ -352,11 +388,6 @@ async fn drive(
                         cancel(&mut search).await; search_generation += 1;
                         publish(states, |s| { s.query = query.clone(); s.search.clear(); s.searching = !query.trim().is_empty(); });
                         if !query.trim().is_empty() { let generation = search_generation; search = Some(tokio::spawn(async move { tokio::time::sleep(std::time::Duration::from_millis(220)).await; let stations = svc.search_stations(query.clone()).await?; Ok(Reply::Search { query, generation, stations }) })); }
-                    }
-                    Command::ClearSelection => {
-                        cancel(&mut read).await; cancel(&mut summaries).await; cancel(&mut history).await; generation += 1;
-                        if let Err(error) = svc.select_station_request(String::new(), generation).await { publish(states, |s| s.error = Some(error)); }
-                        publish(states, |s| { s.station = None; s.history.reset(None); s.weather = None; s.phase = Phase::Ready; s.source = "所有城市已隐藏，可恢复显示"; });
                     }
                     Command::Diagnostics => {
                         cancel(&mut diagnostics).await;
@@ -382,8 +413,8 @@ async fn drive(
                 match result {
                     Ok(Ok(Reply::Boot(data, debug))) => {
                         eprintln!("weather-gpui: bootstrap ready; configured_stations={}", data.config.stations.len());
-                        let selected = states.borrow().station.clone().filter(|name| data.config.stations.iter().any(|s| s.enabled && s.name == *name)).or_else(|| data.config.stations.iter().find(|s| s.enabled).map(|s| s.name.clone()));
-                        publish(states, |s| { s.phase = Phase::Ready; s.station = selected.clone(); s.config = Some(data.config); s.status = Some(data.status.clone()); s.ready = data.status.ready; s.debug = debug; s.summaries = data.cached_weather.into_iter().filter_map(|w| w.station.as_ref().map(|station| (station.name.clone(), w.clone()))).collect(); s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); s.source = if selected.is_some() { "GUI 当日缓存 · 正在查询引擎" } else { "没有启用站点；搜索城市以添加第一个城市" }; s.error = None; });
+                        let selected = visible_selection(&data.config, states.borrow().station.as_deref(), &hidden);
+                        publish(states, |s| { s.phase = Phase::Ready; s.station = selected.clone(); s.config = Some(data.config); s.status = Some(data.status.clone()); s.ready = data.status.ready; s.debug = debug; s.summaries = data.cached_weather.into_iter().filter_map(|w| w.station.as_ref().map(|station| (station.name.clone(), w.clone()))).collect(); s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); s.source = if selected.is_some() { "GUI 当日缓存 · 正在查询引擎" } else { "没有可见城市；可恢复隐藏城市或搜索添加" }; s.error = None; });
                         cancel(&mut history).await;
                         publish(states, |s| s.history.reset(s.station.clone()));
                         cancel(&mut summaries).await;
@@ -407,7 +438,7 @@ async fn drive(
             result = async { mutation.as_mut().expect("guarded").await }, if mutation.is_some() => {
                 mutation.take(); let mut reload = false;
                 publish(states, |s| reload = apply_mutation(s, result));
-                if reload { read = Some(bootstrap(service.clone())); }
+                if reload && pending_selection.is_none() { read = Some(bootstrap(service.clone())); }
             }
             result = async { diagnostics.as_mut().expect("guarded").await }, if diagnostics.is_some() => {
                 diagnostics.take(); publish(states, |s| match result {
@@ -840,3 +871,6 @@ mod operation_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod sequence_tests;
