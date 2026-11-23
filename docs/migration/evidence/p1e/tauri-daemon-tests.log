@@ -1,0 +1,11 @@
+   Compiling weather-engine v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/engine)
+   Compiling weather-daemon v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/daemon)
+   Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.59s
+     Running unittests src/lib.rs (target/debug/deps/weather_app_lib-02618bb50e4b860e)
+
+running 1 test
+test tests::gui_exit_preparation_finishes_shutdown_before_returning ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+

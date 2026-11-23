@@ -9,6 +9,8 @@ use weather_schema::{
 use zeromq::{PubSocket, RouterSocket, Socket, SocketRecv, SocketSend, ZmqMessage};
 
 struct MockEngine {
+    rpc_endpoint: String,
+    pub_endpoint: String,
     client: EngineClient,
     requests: mpsc::UnboundedReceiver<RpcRequest>,
     task: JoinHandle<()>,
@@ -25,7 +27,7 @@ impl MockEngine {
     async fn new<F, Fut>(mut respond: F) -> Self
     where
         F: FnMut(RpcRequest) -> Fut + Send + 'static,
-        Fut: Future<Output = RpcResponse> + Send,
+        Fut: Future<Output = RpcResponse> + Send + 'static,
     {
         let mut router = RouterSocket::new();
         let rpc = router.bind("tcp://127.0.0.1:0").await.unwrap();
@@ -36,21 +38,31 @@ impl MockEngine {
             .unwrap();
         let (tx, requests) = mpsc::unbounded_channel();
         let task = tokio::spawn(async move {
-            while let Ok(message) = router.recv().await {
-                let frames = message.into_vec();
-                let request = RpcRequest::decode(frames.last().unwrap().as_ref()).unwrap();
-                let _ = tx.send(request.clone());
-                let mut response = respond(request.clone()).await;
-                response.request_id = request.request_id;
-                let message =
-                    ZmqMessage::try_from(vec![frames[0].clone(), response.encode_to_vec().into()])
-                        .unwrap();
-                if router.send(message).await.is_err() {
-                    break;
+            let mut responses = tokio::task::JoinSet::new();
+            loop {
+                tokio::select! {
+                    message = router.recv() => {
+                        let Ok(message) = message else { break; };
+                        let frames = message.into_vec();
+                        let request = RpcRequest::decode(frames.last().unwrap().as_ref()).unwrap();
+                        let _ = tx.send(request.clone());
+                        let response = respond(request.clone());
+                        responses.spawn(async move {
+                            let mut response = response.await;
+                            response.request_id = request.request_id;
+                            ZmqMessage::try_from(vec![frames[0].clone(), response.encode_to_vec().into()]).unwrap()
+                        });
+                    }
+                    response = responses.join_next(), if !responses.is_empty() => {
+                        if let Some(Ok(message)) = response
+                            && router.send(message).await.is_err() { break; }
+                    }
                 }
             }
         });
         Self {
+            rpc_endpoint: rpc.to_string(),
+            pub_endpoint: publisher_endpoint.to_string(),
             client,
             requests,
             task,
@@ -753,4 +765,582 @@ async fn weather_cannot_be_published_while_the_cache_write_gate_is_held() {
     );
     publishing.await.unwrap();
     service.shutdown_owned().await;
+}
+
+#[tokio::test]
+async fn late_weather_is_rejected_after_selection_change_and_close() {
+    for close in [false, true] {
+        let (_temp, service) = service();
+        service.configure_cached_stations(&config(&["北京"])).await;
+        let release = Arc::new(tokio::sync::Notify::new());
+        let mut engine = MockEngine::new({
+            let release = release.clone();
+            move |_| {
+                let release = release.clone();
+                async move {
+                    release.notified().await;
+                    reply(snapshot("北京"))
+                }
+            }
+        })
+        .await;
+        attach(&service, engine.client.clone(), EngineOwnership::Direct).await;
+        let request = tokio::spawn({
+            let service = service.clone();
+            async move { service.weather("北京".into(), None, false).await }
+        });
+        engine.next().await;
+        if close {
+            service.shutdown_owned().await;
+        } else {
+            service.select_station("上海".into()).await.unwrap();
+        }
+        release.notify_one();
+        assert!(
+            timeout(Duration::from_secs(2), request)
+                .await
+                .unwrap()
+                .unwrap()
+                .is_err()
+        );
+        assert!(
+            service
+                .inner
+                .gui_weather_cache
+                .load_today(HashSet::from(["北京".into()]))
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        service.shutdown_owned().await;
+    }
+}
+
+#[tokio::test]
+async fn same_station_out_of_order_reply_cannot_replace_newer_weather() {
+    let (_temp, service) = service();
+    service.configure_cached_stations(&config(&["北京"])).await;
+    let release = Arc::new(tokio::sync::Notify::new());
+    let mut count = 0;
+    let mut engine = MockEngine::new({
+        let release = release.clone();
+        move |_| {
+            count += 1;
+            let first = count == 1;
+            let release = release.clone();
+            async move {
+                if first {
+                    release.notified().await;
+                }
+                let mut data = snapshot("北京");
+                data.real = Some(weather_schema::ObservedWeather {
+                    temperature: Some(if first { 1.0 } else { 2.0 }),
+                    ..Default::default()
+                });
+                reply(data)
+            }
+        }
+    })
+    .await;
+    attach(&service, engine.client.clone(), EngineOwnership::Direct).await;
+    let first = tokio::spawn({
+        let service = service.clone();
+        async move { service.weather("北京".into(), None, false).await }
+    });
+    engine.next().await;
+    let second = service.weather("北京".into(), None, false).await.unwrap();
+    assert_eq!(second.real.unwrap().temperature, Some(2.0));
+    release.notify_one();
+    assert_eq!(first.await.unwrap().unwrap_err(), "GUI 请求已过期");
+    let cached = service
+        .inner
+        .gui_weather_cache
+        .load_today(HashSet::from(["北京".into()]))
+        .await
+        .unwrap();
+    assert_eq!(cached[0].real.as_ref().unwrap().temperature, Some(2.0));
+    assert!(
+        service.inner.requests.lock().unwrap().is_empty(),
+        "request identity registry must not grow forever"
+    );
+    service.shutdown_owned().await;
+}
+
+#[tokio::test]
+async fn close_timeout_is_shared_but_closed_means_actual_cleanup_finished() {
+    let temp = tempfile::tempdir().unwrap();
+    let service = GuiService::with_shutdown_timeout(
+        GuiConfigStore::open(temp.path().join("config.toml")),
+        GuiWeatherCache::new(temp.path().join("cache.db")),
+        Duration::from_millis(40),
+    );
+    let held = service.inner.gui_cache_update.lock().await;
+    let start = std::time::Instant::now();
+    let first = tokio::spawn({
+        let service = service.clone();
+        async move { service.shutdown_owned().await }
+    });
+    let second = tokio::spawn({
+        let service = service.clone();
+        async move { service.shutdown_owned().await }
+    });
+    timeout(Duration::from_secs(1), async {
+        first.await.unwrap();
+        second.await.unwrap();
+    })
+    .await
+    .unwrap();
+    assert!(service.shutdown_timed_out());
+    assert!(!service.is_closed());
+    assert!(service.status().await.is_err());
+    println!(
+        "close timeout policy=40ms observed={:?}; cleanup remains Closing",
+        start.elapsed()
+    );
+    drop(held);
+    let mut closed = service.subscribe_closed();
+    timeout(Duration::from_secs(1), async {
+        while !*closed.borrow_and_update() {
+            closed.changed().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    assert!(service.is_closed());
+}
+
+#[tokio::test]
+async fn cancelled_cache_waiter_keeps_sqlite_work_owned_and_close_drains_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let started = Arc::new(tokio::sync::Notify::new());
+    let mut cache = GuiWeatherCache::new(temp.path().join("weather-gui.db"));
+    cache.store_started = Some(started.clone());
+    let service = GuiService::new(GuiConfigStore::open(temp.path().join("config.toml")), cache);
+    service.configure_cached_stations(&config(&["北京"])).await;
+    // Initialize schema, then hold a real SQLite writer to stop an in-flight store.
+    service
+        .inner
+        .gui_weather_cache
+        .load_today(HashSet::from(["北京".into()]))
+        .await
+        .unwrap();
+    let database = rusqlite::Connection::open(temp.path().join("weather-gui.db")).unwrap();
+    database.execute_batch("BEGIN IMMEDIATE;").unwrap();
+    let publishing = tokio::spawn({
+        let service = service.clone();
+        async move {
+            service
+                .publish_engine_event(GuiEngineEvent::Weather {
+                    snapshot: Box::new(snapshot("北京")),
+                })
+                .await;
+        }
+    });
+    // This signal originates inside spawn_blocking, not the async cache gate.
+    timeout(Duration::from_secs(1), started.notified())
+        .await
+        .unwrap();
+    publishing.abort();
+    let start = std::time::Instant::now();
+    let close = tokio::spawn({
+        let service = service.clone();
+        async move { service.shutdown_owned().await }
+    });
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    assert!(
+        !close.is_finished(),
+        "close must drain SQLite even after pump/caller cancellation"
+    );
+    database.execute_batch("COMMIT;").unwrap();
+    timeout(Duration::from_secs(2), close)
+        .await
+        .unwrap()
+        .unwrap();
+    println!(
+        "real SQLite blocked write drained on close in {:?}",
+        start.elapsed()
+    );
+    assert!(service.is_closed());
+    assert!(service.inner.gui_cache_update.try_lock().is_ok());
+    // New session/config pruning runs after the old blocking write has actually drained.
+    service
+        .inner
+        .gui_weather_cache
+        .load_today(HashSet::new())
+        .await
+        .unwrap();
+    let count: i64 = database
+        .query_row("SELECT count(*) FROM weather_snapshot_cache", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(count, 0, "old worker must not resurrect a pruned station");
+}
+
+#[tokio::test]
+async fn raw_lag_resynchronizes_config_selected_weather_and_status() {
+    let (_temp, service) = service();
+    let mut engine = MockEngine::new(|request| async move {
+        match RpcKind::try_from(request.kind).unwrap() {
+            RpcKind::GetConfig => reply(weather_schema::GetConfigResponse {
+                config: Some(config(&["北京", "上海"])),
+            }),
+            RpcKind::GetEngineStatus => reply(EngineStatus {
+                ready: true,
+                ..Default::default()
+            }),
+            RpcKind::GetWeather => {
+                let request = GetWeatherRequest::decode(request.payload.as_slice()).unwrap();
+                assert_eq!(request.unified_uuid, unified_station_uuid("上海"));
+                reply(snapshot("上海"))
+            }
+            kind => panic!("unexpected recovery request: {kind:?}"),
+        }
+    })
+    .await;
+    attach(&service, engine.client.clone(), EngineOwnership::Direct).await;
+    service.select_station("上海".into()).await.unwrap();
+    let mut notifications = service.subscribe();
+    let (sender, receiver) = broadcast::channel(1);
+    for _ in 0..4 {
+        sender
+            .send(EngineEvent {
+                topic: "overflow".into(),
+                envelope: EventEnvelope::default(),
+            })
+            .unwrap();
+    }
+    let epoch = service.inner.session_epoch.load(Ordering::Acquire);
+    let pump = spawn_event_pump(Arc::downgrade(&service.inner), receiver);
+    let mut got_weather = false;
+    let mut got_status = false;
+    timeout(Duration::from_secs(2), async {
+        loop {
+            match notifications.recv().await.unwrap() {
+                ServiceEvent::Engine(payload) => match *payload {
+                    GuiEngineEvent::Weather { snapshot } => {
+                        assert_eq!(snapshot.station.unwrap().name, "上海");
+                        got_weather = true;
+                    }
+                    GuiEngineEvent::Status { status } => {
+                        assert!(status.ready);
+                        got_status = true;
+                    }
+                    _ => {}
+                },
+                ServiceEvent::Connection("connected") if got_weather && got_status => break,
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(service.inner.session_epoch.load(Ordering::Acquire) > epoch);
+    for _ in 0..3 {
+        engine.next().await;
+    }
+    pump.abort();
+    service.shutdown_owned().await;
+}
+
+// The child fixture exercises resolve_direct_endpoints -> connect_client without mutating
+// process-global env in parallel tests or reading/writing the real user's configuration.
+#[tokio::test]
+async fn production_connect_fixture() {
+    let Ok(mode) = std::env::var("WEATHER_P1E_FIXTURE") else {
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let service = GuiService::with_shutdown_timeout(
+        GuiConfigStore::open(temp.path().join("config.toml")),
+        GuiWeatherCache::new(temp.path().join("cache.db")),
+        Duration::from_millis(50),
+    );
+    if mode == "concurrent" {
+        let mut notifications = service.subscribe();
+        let mut calls = tokio::task::JoinSet::new();
+        for _ in 0..8 {
+            let service = service.clone();
+            calls.spawn(async move { service.client().await });
+        }
+        // Real simultaneous production connect requests must all converge on one session.
+        while let Some(result) = calls.join_next().await {
+            result.unwrap().unwrap();
+        }
+        let mut connecting = 0;
+        let mut connected = 0;
+        while let Ok(event) = notifications.try_recv() {
+            match event {
+                ServiceEvent::Connection("connecting") => connecting += 1,
+                ServiceEvent::Connection("connected") => connected += 1,
+                _ => {}
+            }
+        }
+        assert_eq!((connecting, connected), (1, 1));
+        let client = service.client().await.unwrap();
+        let active = service.inner.session.lock().await;
+        assert!(active.is_some());
+        assert!(!active.as_ref().unwrap().events.is_finished());
+        drop(active);
+        assert!(client.status().await.unwrap().ready);
+        service.shutdown_owned().await;
+        assert!(service.is_closed());
+    } else {
+        let first = tokio::spawn({
+            let service = service.clone();
+            async move { service.client().await }
+        });
+        // connect_client holds the session lock while the socket handshake is stalled.
+        while service.inner.session.try_lock().is_ok() {
+            tokio::task::yield_now().await;
+        }
+        first.abort();
+        timeout(Duration::from_secs(1), service.shutdown_owned())
+            .await
+            .unwrap();
+        assert!(!service.shutdown_timed_out());
+        assert!(service.is_closed());
+        assert!(service.client().await.is_err());
+        assert!(
+            service.inner.session.lock().await.is_none(),
+            "cancelled connect must not reopen the session"
+        );
+    }
+}
+
+#[tokio::test]
+async fn production_direct_connection_and_cancelled_connect_close_are_isolated() {
+    let mut engine = MockEngine::new(|_| async {
+        reply(EngineStatus {
+            ready: true,
+            ..Default::default()
+        })
+    })
+    .await;
+    // A second endpoint pair for the actual service connection; MockEngine's existing
+    // publisher and ROUTER can accept multiple socket peers.
+    let rpc = engine.rpc_endpoint.clone();
+    let publisher = engine.pub_endpoint.clone();
+    async fn child(mode: &str, rpc: String, publisher: String) -> std::process::Output {
+        let mode = mode.to_string();
+        tokio::task::spawn_blocking(move || {
+            std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "service::tests::production_connect_fixture",
+                    "--nocapture",
+                ])
+                .env("WEATHER_P1E_FIXTURE", mode)
+                .env("WEATHER_RPC_ENDPOINT", rpc)
+                .env("WEATHER_PUB_ENDPOINT", publisher)
+                .env_remove("WEATHER_HMAC_KEY")
+                .env_remove("WEATHER_HMAC_ENV_KEY_NAME")
+                .output()
+                .unwrap()
+        })
+        .await
+        .unwrap()
+    }
+    let output = timeout(
+        Duration::from_secs(3),
+        child("concurrent", rpc, publisher.clone()),
+    )
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{} {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(engine.next().await.kind, RpcKind::GetEngineStatus as i32);
+    assert!(
+        engine.requests.try_recv().is_err(),
+        "normal close must not send shared shutdown"
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("tcp://{}", listener.local_addr().unwrap());
+    let output = timeout(
+        Duration::from_secs(3),
+        child("stalled", endpoint, publisher),
+    )
+    .await
+    .unwrap();
+    assert!(
+        output.status.success(),
+        "{} {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    println!(
+        "isolated production connect: concurrent/cancelled setup and Closing rejection verified"
+    );
+}
+
+#[tokio::test]
+async fn restart_invalidates_old_requests_and_replaces_only_the_event_pump() {
+    let (_temp, service) = service();
+    service.configure_cached_stations(&config(&["北京"])).await;
+    let release = Arc::new(tokio::sync::Notify::new());
+    let mut engine = MockEngine::new({
+        let release = release.clone();
+        move |request| {
+            let release = release.clone();
+            async move {
+                match RpcKind::try_from(request.kind).unwrap() {
+                    RpcKind::GetWeather => {
+                        release.notified().await;
+                        reply(snapshot("北京"))
+                    }
+                    RpcKind::RestartEngine => reply(Empty {}),
+                    kind => panic!("unexpected request: {kind:?}"),
+                }
+            }
+        }
+    })
+    .await;
+    attach(&service, engine.client.clone(), EngineOwnership::Direct).await;
+    let old_epoch = service.inner.session_epoch.load(Ordering::Acquire);
+    let weather = tokio::spawn({
+        let service = service.clone();
+        async move { service.weather("北京".into(), None, false).await }
+    });
+    engine.next().await;
+    service.restart_engine().await.unwrap();
+    assert!(service.inner.session_epoch.load(Ordering::Acquire) > old_epoch);
+    assert!(
+        service
+            .inner
+            .session
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|s| !s.events.is_finished())
+    );
+    release.notify_one();
+    assert_eq!(weather.await.unwrap().unwrap_err(), "GUI 请求已过期");
+    assert!(
+        service
+            .inner
+            .gui_weather_cache
+            .load_today(HashSet::from(["北京".into()]))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    service.shutdown_owned().await;
+}
+
+#[tokio::test]
+async fn old_epoch_event_cannot_cross_stop_or_station_prune_commit() {
+    let (_temp, service) = service();
+    service.configure_cached_stations(&config(&["旧站"])).await;
+    let engine = MockEngine::new(|_| async { reply(Empty {}) }).await;
+    attach(&service, engine.client.clone(), EngineOwnership::Adopted).await;
+    let epoch = service.inner.session_epoch.load(Ordering::Acquire);
+    service.stop_engine().await.unwrap();
+    service.configure_cached_stations(&config(&["新站"])).await;
+    let mut events = service.subscribe();
+    service
+        .publish_for_epoch(
+            GuiEngineEvent::Weather {
+                snapshot: Box::new(snapshot("旧站")),
+            },
+            epoch,
+        )
+        .await;
+    assert!(events.try_recv().is_err());
+    assert!(
+        service
+            .inner
+            .gui_weather_cache
+            .load_today(HashSet::from(["旧站".into(), "新站".into()]))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    service.shutdown_owned().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn owned_shutdown_timeout_keeps_guard_and_reaps_only_owned_child_in_background() {
+    use std::os::unix::fs::PermissionsExt as _;
+    use weather_renderer_common::{DaemonProbe, DaemonProbeState};
+    let temp = tempfile::tempdir().unwrap();
+    let script = temp.path().join("daemon");
+    let pid_file = temp.path().join("pid");
+    let token_file = temp.path().join("token");
+    let release_file = temp.path().join("release");
+    let exited_file = temp.path().join("exited");
+    std::fs::write(&script, format!(r#"#!/bin/sh
+if [ "$1" = run ]; then
+ echo "$4" > '{token}'; echo $$ > '{pid}'
+ while [ ! -f '{release}' ]; do sleep 0.01; done
+ echo exited > '{exited}'; exit 0
+fi
+if [ -f '{pid}' ]; then
+ printf '{{"state":"running","rpc_endpoint":"unused","pub_endpoint":"unused","startup_timeout_ms":2000,"lock_metadata":{{"version":1,"pid":%s,"instance_id":"mock","owner_token":"%s","started_at_unix_ms":0,"config_path":"mock"}}}}\n' "$(cat '{pid}')" "$(cat '{token}')"
+else
+ printf '{{"state":"starting","rpc_endpoint":"unused","pub_endpoint":"unused","startup_timeout_ms":2000}}\n'
+fi
+"#, token=token_file.display(), pid=pid_file.display(), release=release_file.display(), exited=exited_file.display())).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let ready = DaemonSupervisor::new(Some(script), None)
+        .unwrap()
+        .ensure_ready(DaemonProbe {
+            state: DaemonProbeState::NotRunning,
+            rpc_endpoint: "unused".into(),
+            pub_endpoint: "unused".into(),
+            lock_age_ms: None,
+            startup_timeout_ms: 2000,
+            lock_metadata: None,
+            message: None,
+        })
+        .await
+        .unwrap();
+    let service = GuiService::with_shutdown_timeout(
+        GuiConfigStore::open(temp.path().join("config.toml")),
+        GuiWeatherCache::new(temp.path().join("cache.db")),
+        Duration::from_millis(40),
+    );
+    let mut engine =
+        MockEngine::new(|_| async { std::future::pending::<RpcResponse>().await }).await;
+    attach(&service, engine.client.clone(), ready.ownership).await;
+    let start = std::time::Instant::now();
+    timeout(Duration::from_secs(1), service.shutdown_owned())
+        .await
+        .unwrap();
+    assert!(service.shutdown_timed_out());
+    assert!(
+        !service.is_closed(),
+        "guard's graceful wait must still be owned by cleanup"
+    );
+    let request = engine.next().await;
+    assert!(
+        ShutdownRequest::decode(request.payload.as_slice())
+            .unwrap()
+            .owner_token
+            .is_some()
+    );
+    assert!(!exited_file.exists());
+    println!(
+        "owned nonreply total GUI wait policy=40ms observed={:?}; background guard retained",
+        start.elapsed()
+    );
+    std::fs::write(release_file, "release").unwrap();
+    let mut closed = service.subscribe_closed();
+    timeout(Duration::from_secs(2), async {
+        while !*closed.borrow_and_update() {
+            closed.changed().await.unwrap();
+        }
+    })
+    .await
+    .unwrap();
+    assert!(exited_file.exists());
+    assert!(engine.requests.try_recv().is_err());
+    println!(
+        "owned timeout actual child exit/drain observed={:?}",
+        start.elapsed()
+    );
 }

@@ -21,11 +21,17 @@ const MAX_SNAPSHOT_BYTES: usize = 4 * 1024 * 1024;
 #[derive(Clone)]
 pub struct GuiWeatherCache {
     path: PathBuf,
+    #[cfg(test)]
+    pub(crate) store_started: Option<std::sync::Arc<tokio::sync::Notify>>,
 }
 
 impl GuiWeatherCache {
     pub fn new(path: PathBuf) -> Self {
-        Self { path }
+        Self {
+            path,
+            #[cfg(test)]
+            store_started: None,
+        }
     }
 
     pub async fn load_today(&self, station_names: HashSet<String>) -> Result<Vec<WeatherSnapshot>> {
@@ -40,12 +46,18 @@ impl GuiWeatherCache {
     }
 
     pub async fn store(&self, snapshot: WeatherSnapshot) -> Result<bool> {
+        #[cfg(test)]
+        let store_started = self.store_started.clone();
         let path = self.path.clone();
         let local_date = local_date();
         tokio::task::spawn_blocking(move || {
             let Some((station_name, snapshot)) = prepare_for_cache(snapshot)? else {
                 return Ok(false);
             };
+            #[cfg(test)]
+            if let Some(started) = store_started {
+                started.notify_one();
+            }
             let mut database = GuiCacheDatabase::open(&path)?;
             database.store(&local_date, &station_name, &snapshot)?;
             Ok(true)

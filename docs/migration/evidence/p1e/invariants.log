@@ -1,0 +1,8 @@
+PASS: 14 command handler names/order unchanged; no block_on in Tauri adapter; index initially empty; tracked changes restricted; common/schema/engine/lock/core exports/plan untouched.
+ M .gitignore
+ M weather-renderer/gui-core/src/cache.rs
+ M weather-renderer/gui-core/src/service.rs
+ M weather-renderer/gui-core/src/service/tests.rs
+ M weather-renderer/gui/src-tauri/src/lib.rs
+?? docs/migration/evidence/p1e/
+

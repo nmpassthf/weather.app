@@ -115,6 +115,7 @@ fn forward_service_events(
     app: AppHandle,
     mut events: tokio::sync::broadcast::Receiver<ServiceEvent>,
     mut closed: tokio::sync::watch::Receiver<bool>,
+    service: GuiService,
 ) {
     tauri::async_runtime::spawn(async move {
         loop {
@@ -122,11 +123,19 @@ fn forward_service_events(
                 break;
             }
             tokio::select! {
+                biased;
                 _ = closed.changed() => break,
                 event = events.recv() => match event {
                     Ok(ServiceEvent::Engine(payload)) => { let _ = app.emit("engine-event", payload); },
                     Ok(ServiceEvent::Connection(status)) => { let _ = app.emit("connection-status", status); },
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => { let _ = app.emit("engine-event", GuiEngineEvent::Log { level: "warning", message: format!("事件流过载，已跳过 {skipped} 条消息") }); },
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                        let _ = app.emit("engine-event", GuiEngineEvent::Log { level: "warning", message: format!("事件流过载，已跳过 {skipped} 条消息") });
+                        // Keep consuming while core recovery broadcasts authoritative state.
+                        let service = service.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Err(error) = service.resynchronize().await { eprintln!("事件重同步失败：{error}"); }
+                        });
+                    },
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
             }
@@ -153,11 +162,12 @@ pub fn run() {
 
     let service = GuiService::new(gui_config, gui_weather_cache);
     let events = service.subscribe();
-    let closed = service.subscribe_closed();
+    let closed = service.subscribe_closing();
+    let event_service = service.clone();
     let app = tauri::Builder::default()
         .manage(service)
         .setup(move |app| {
-            forward_service_events(app.handle().clone(), events, closed);
+            forward_service_events(app.handle().clone(), events, closed, event_service);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -197,9 +207,15 @@ pub fn run() {
                 app_handle.exit(0);
             });
         }
-        RunEvent::ExitRequested { .. } | RunEvent::Exit => {
-            let state = app_handle.state::<GuiService>();
-            tauri::async_runtime::block_on(state.shutdown_owned());
+        RunEvent::ExitRequested { api, .. }
+            if !app_handle.state::<GuiService>().shutdown_wait_finished() =>
+        {
+            api.prevent_exit();
+            let app_handle = app_handle.clone();
+            tauri::async_runtime::spawn(async move {
+                app_handle.state::<GuiService>().shutdown_owned().await;
+                app_handle.exit(0);
+            });
         }
         _ => {}
     });
