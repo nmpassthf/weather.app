@@ -90,8 +90,15 @@ impl Bridge {
             loop {
                 match open_service() {
                     Ok(service) => {
-                        drive(service, commands, closing, &states).await;
-                        break;
+                        if let Err(error) =
+                            drive(service, commands, closing, &states, &completion).await
+                        {
+                            publish(&states, |state| {
+                                state.phase = Phase::Closing;
+                                state.error = Some(format!("等待实际会话清理失败：{error}"));
+                            });
+                        }
+                        return;
                     }
                     Err(error) => {
                         publish(&states, |state| {
@@ -105,9 +112,8 @@ impl Bridge {
                     }
                 }
             }
-            completion.store(true, Ordering::Release);
-            publish(&states, |state| state.phase = Phase::Closed);
-            eprintln!("weather-gpui: Closed; core shutdown_owned completed");
+            // No service was opened, so there are no owned resources to drain.
+            mark_closed(&states, &completion);
         });
         (
             Self {
@@ -151,7 +157,8 @@ async fn drive(
     mut commands: mpsc::Receiver<()>,
     mut closing: watch::Receiver<bool>,
     states: &watch::Sender<DisplayState>,
-) {
+    completion: &AtomicBool,
+) -> Result<(), watch::error::RecvError> {
     let termination = termination_signal();
     tokio::pin!(termination);
     let mut events = service.subscribe();
@@ -192,6 +199,9 @@ async fn drive(
             }
             event = events.recv() => match event {
                 Ok(ServiceEvent::Connection(connection)) => publish(states, |state| state.connection = connection.into()),
+                Ok(ServiceEvent::Resynchronized(_)) => {
+                    if request.is_none() { request = Some(start_preview(service.clone(), states.clone())); }
+                },
                 Ok(ServiceEvent::Engine(event)) => match *event {
                     GuiEngineEvent::Weather { snapshot } => publish(states, |state| {
                         if matching_station(state.station.as_deref(), &snapshot) {
@@ -223,7 +233,35 @@ async fn drive(
     // Deliberately no 200ms GPUI quit hook, forced daemon stop, or optimistic timeout.
     // Core is the sole authority on whether this renderer owns a daemon.
     service.shutdown_owned().await;
+    if service.shutdown_timed_out() {
+        publish(states, |state| {
+            state.error = Some("GUI 退出等待超时；仍在等待实际会话清理完成".into());
+        });
+    }
+    // The GUI wait deadline is diagnostic, not permission to quit. Keep the
+    // service and actor alive until core has actually drained/reaped resources.
+    finish_close(service_closed, states, completion).await
 }
+
+async fn finish_close(
+    mut actual_closed: watch::Receiver<bool>,
+    states: &watch::Sender<DisplayState>,
+    completion: &AtomicBool,
+) -> Result<(), watch::error::RecvError> {
+    while !*actual_closed.borrow_and_update() {
+        // A lost signal is not successful cleanup or permission for AppKit YES.
+        actual_closed.changed().await?;
+    }
+    mark_closed(states, completion);
+    Ok(())
+}
+
+fn mark_closed(states: &watch::Sender<DisplayState>, completion: &AtomicBool) {
+    completion.store(true, Ordering::Release);
+    publish(states, |state| state.phase = Phase::Closed);
+    eprintln!("weather-gpui: Closed; actual core cleanup completed");
+}
+
 fn matching_station(selected: Option<&str>, snapshot: &WeatherSnapshot) -> bool {
     selected.is_some_and(|name| {
         snapshot
@@ -251,6 +289,10 @@ fn start_preview(
             .iter()
             .find(|station| station.enabled)
             .map(|station| station.name.clone());
+        // Core selection is explicit; bootstrap/sidebar reads do not select it.
+        if let Some(name) = station.as_ref() {
+            service.select_station(name.clone()).await?;
+        }
         let cached = bootstrap.initial_weather;
         publish(&states, |state| {
             state.station = station.clone();
@@ -323,6 +365,55 @@ async fn termination_signal() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Integration seam: core's GUI wait can finish before its Closed watch.
+    #[tokio::test]
+    async fn gui_wait_timeout_does_not_publish_closed_until_actual_cleanup() {
+        let (actual, closed) = watch::channel(false);
+        let (states, updates) = watch::channel(DisplayState {
+            phase: Phase::Closing,
+            ..Default::default()
+        });
+        let completion = Arc::new(AtomicBool::new(false));
+        let done = completion.clone();
+        let mut owner = tokio::spawn(async move { finish_close(closed, &states, &done).await });
+        // Simulate the bounded GUI wait returning a timeout while core retains
+        // the cleanup owner. That outcome must not open either quit gate.
+        let gui_wait = tokio::time::timeout(std::time::Duration::from_millis(20), &mut owner).await;
+        assert!(gui_wait.is_err());
+        assert_eq!(updates.borrow().phase, Phase::Closing);
+        assert!(!completion.load(Ordering::Acquire));
+        actual.send_replace(true);
+        owner.await.unwrap().unwrap();
+        assert_eq!(updates.borrow().phase, Phase::Closed);
+        assert!(completion.load(Ordering::Acquire));
+    }
+
+    #[tokio::test]
+    async fn actual_cleanup_success_publishes_closed_and_lost_watch_does_not() {
+        for actual_complete in [true, false] {
+            let (actual, closed) = watch::channel(actual_complete);
+            let (states, updates) = watch::channel(DisplayState {
+                phase: Phase::Closing,
+                ..Default::default()
+            });
+            let completion = AtomicBool::new(false);
+            drop(actual);
+            assert_eq!(
+                finish_close(closed, &states, &completion).await.is_ok(),
+                actual_complete
+            );
+            assert_eq!(completion.load(Ordering::Acquire), actual_complete);
+            assert_eq!(
+                updates.borrow().phase,
+                if actual_complete {
+                    Phase::Closed
+                } else {
+                    Phase::Closing
+                }
+            );
+        }
+    }
+
     #[test]
     fn events_only_update_the_selected_station() {
         let snapshot = WeatherSnapshot {
