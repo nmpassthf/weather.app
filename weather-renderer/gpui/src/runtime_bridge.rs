@@ -428,6 +428,7 @@ async fn drive(
                         cancel(&mut history).await;
                         cancel(&mut summaries).await;
                         let refresh = matches!(command, Command::Retry);
+                        let reconnect = refresh && states.borrow().connection == "failed";
                         if refresh { publish(states, |s| s.mutation_error = None); }
                         let selected = match command {
                             Command::Select(name) => Some(name).filter(|name| !hidden.contains(name)),
@@ -437,7 +438,12 @@ async fn drive(
                         };
                         generation += 1;
                         publish(states, |s| { s.phase = Phase::Loading; s.error = None; if s.station != selected { s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); } s.station = selected.clone(); s.history.reset(selected.clone()); });
-                        read = Some(match selected { Some(name) => weather(svc, name, generation, refresh), None => bootstrap(svc) });
+                        read = Some(if reconnect {
+                            tokio::spawn(async move {
+                                svc.reconnect().await?;
+                                bootstrap(svc).await.map_err(|e| e.to_string())?
+                            })
+                        } else { match selected { Some(name) => weather(svc, name, generation, refresh), None => bootstrap(svc) } });
                     }
                     Command::Search(query) => {
                         cancel(&mut search).await; search_generation += 1;

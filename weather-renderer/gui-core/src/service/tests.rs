@@ -100,6 +100,7 @@ async fn attach(service: &GuiService, client: EngineClient, ownership: EngineOwn
     *service.inner.session.lock().await = Some(RendererSession {
         client,
         ownership,
+        owner_identity: None,
         events,
     });
 }
@@ -312,6 +313,7 @@ async fn event_pump_is_joined_and_subscription_dropped_on_close() {
     *service.inner.session.lock().await = Some(RendererSession {
         client: engine.client.clone(),
         ownership: EngineOwnership::Direct,
+        owner_identity: None,
         events: pump,
     });
     assert_eq!(sender.receiver_count(), 1);
@@ -1737,4 +1739,397 @@ async fn compatibility_selection_ack_rejects_delayed_event_order() {
         Some("上海")
     );
     service.shutdown_and_wait_closed().await;
+}
+
+// Isolated child: all endpoint discovery and socket replacement go through production GuiService.
+#[cfg(unix)]
+#[tokio::test]
+async fn production_reconnect_process_fixture() {
+    let Ok(directory) = std::env::var("WEATHER_RECONNECT_DIR") else {
+        return;
+    };
+    let path = PathBuf::from(directory);
+    let mode = std::env::var("WEATHER_RECONNECT_MODE").unwrap();
+    let release = Arc::new(tokio::sync::Notify::new());
+    let mut a = MockEngine::new({
+        let release = release.clone();
+        let path = path.clone();
+        move |request| {
+            let release = release.clone();
+            let path = path.clone();
+            async move {
+                match RpcKind::try_from(request.kind).unwrap() {
+                    RpcKind::GetWeather => {
+                        release.notified().await;
+                        reply(snapshot("A"))
+                    }
+                    RpcKind::GetConfig => reply(weather_schema::GetConfigResponse {
+                        config: Some(config(&["A"])),
+                    }),
+                    RpcKind::GetEngineStatus => reply(EngineStatus {
+                        ready: true,
+                        ..Default::default()
+                    }),
+                    RpcKind::Shutdown => {
+                        let shutdown = ShutdownRequest::decode(request.payload.as_slice()).unwrap();
+                        assert_eq!(
+                            shutdown.owner_token.unwrap(),
+                            std::fs::read_to_string(path.join("token")).unwrap().trim()
+                        );
+                        std::fs::write(path.join("exit"), "old owned cleaned").unwrap();
+                        reply(Empty {})
+                    }
+                    kind => panic!("unexpected A request: {kind:?}"),
+                }
+            }
+        }
+    })
+    .await;
+    let mut b = MockEngine::new({
+        let path = path.clone();
+        move |request| {
+            let path = path.clone();
+            async move {
+                match RpcKind::try_from(request.kind).unwrap() {
+                    RpcKind::GetWeather => reply(snapshot("B")),
+                    RpcKind::GetConfig => reply(weather_schema::GetConfigResponse {
+                        config: Some(config(&["B"])),
+                    }),
+                    RpcKind::GetEngineStatus => reply(EngineStatus {
+                        ready: true,
+                        ..Default::default()
+                    }),
+                    RpcKind::Shutdown => {
+                        let shutdown = ShutdownRequest::decode(request.payload.as_slice()).unwrap();
+                        assert_eq!(
+                            shutdown.owner_token.unwrap(),
+                            std::fs::read_to_string(path.join("token")).unwrap().trim()
+                        );
+                        std::fs::write(path.join("exit"), "graceful").unwrap();
+                        reply(Empty {})
+                    }
+                    kind => panic!("unexpected B request: {kind:?}"),
+                }
+            }
+        }
+    })
+    .await;
+    let endpoints = |engine: &MockEngine| {
+        std::fs::write(path.join("rpc"), &engine.rpc_endpoint).unwrap();
+        std::fs::write(path.join("pub"), &engine.pub_endpoint).unwrap();
+    };
+    endpoints(&a);
+    let service = GuiService::with_shutdown_timeout(
+        GuiConfigStore::open(path.join("gui.toml")),
+        GuiWeatherCache::new(path.join("cache.db")),
+        Duration::from_secs(2),
+    );
+    assert_eq!(
+        service.bootstrap().await.unwrap().config.stations[0].name,
+        "A"
+    );
+    let old_epoch = service.inner.session_epoch.load(Ordering::Acquire);
+    let old_pump = service
+        .inner
+        .session
+        .lock()
+        .await
+        .as_ref()
+        .unwrap()
+        .events
+        .abort_handle();
+    let old = tokio::spawn({
+        let service = service.clone();
+        async move { service.weather("A".into(), None, false).await }
+    });
+    while a.next().await.kind != RpcKind::GetWeather as i32 {}
+    endpoints(&b);
+    if mode == "unrelated" {
+        std::fs::write(path.join("reported-token"), "foreign-owner").unwrap();
+    }
+    std::fs::write(path.join("hold"), "hold discovery").unwrap();
+    let reconnect = tokio::spawn({
+        let service = service.clone();
+        async move { service.reconnect().await }
+    });
+    timeout(Duration::from_secs(2), async {
+        while !path.join("probe-pid").exists() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    assert!(service.inner.session_epoch.load(Ordering::Acquire) > old_epoch);
+    release.notify_one();
+    assert_eq!(old.await.unwrap().unwrap_err(), "GUI 请求已过期");
+    assert!(
+        service
+            .inner
+            .gui_weather_cache
+            .load_today(HashSet::from(["A".into()]))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    std::fs::remove_file(path.join("hold")).unwrap();
+    reconnect.await.unwrap().unwrap();
+    assert!(
+        old_pump.is_finished(),
+        "old subscription must be joined before publishing B"
+    );
+    assert!(
+        !service
+            .inner
+            .session
+            .lock()
+            .await
+            .as_ref()
+            .unwrap()
+            .events
+            .is_finished()
+    );
+    assert_eq!(
+        service.bootstrap().await.unwrap().config.stations[0].name,
+        "B"
+    );
+    assert_eq!(
+        service
+            .weather("B".into(), None, false)
+            .await
+            .unwrap()
+            .station
+            .unwrap()
+            .name,
+        "B"
+    );
+    let owned = mode == "owned";
+    assert_eq!(
+        matches!(
+            &service
+                .inner
+                .session
+                .lock()
+                .await
+                .as_ref()
+                .unwrap()
+                .ownership,
+            EngineOwnership::Owned { .. }
+        ),
+        owned
+    );
+    let mut notifications = service.subscribe();
+    let old_event = EventEnvelope {
+        kind: EventKind::WeatherSnapshot as i32,
+        payload: WeatherSnapshotEvent {
+            snapshot: Some(snapshot("A")),
+        }
+        .encode_to_vec(),
+        ..Default::default()
+    };
+    // Old publisher remains live: only B may populate the current cache / event subscription.
+    a._publisher
+        .send(
+            ZmqMessage::try_from(vec![
+                prost::bytes::Bytes::from_static(b"weather"),
+                old_event.encode_to_vec().into(),
+            ])
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    let new_event = EventEnvelope {
+        kind: EventKind::WeatherSnapshot as i32,
+        payload: WeatherSnapshotEvent {
+            snapshot: Some(snapshot("B")),
+        }
+        .encode_to_vec(),
+        ..Default::default()
+    };
+    timeout(Duration::from_secs(2), async {
+        loop {
+            b._publisher.send(ZmqMessage::try_from(vec![prost::bytes::Bytes::from_static(b"weather"), new_event.encode_to_vec().into()]).unwrap()).await.unwrap();
+            tokio::select! {
+                event = notifications.recv() => if let ServiceEvent::Engine(payload) = event.unwrap()
+                    && let GuiEngineEvent::Weather { snapshot } = *payload { assert_eq!(snapshot.station.unwrap().name, "B"); break; },
+                _ = tokio::time::sleep(Duration::from_millis(10)) => {}
+            }
+        }
+    }).await.unwrap();
+    std::fs::remove_file(path.join("probe-pid")).unwrap();
+    std::fs::write(path.join("hold"), "cancel this probe").unwrap();
+    let reconnect = tokio::spawn({
+        let service = service.clone();
+        async move { service.reconnect().await }
+    });
+    timeout(Duration::from_secs(2), async {
+        while !path.join("probe-pid").exists() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    service.shutdown_and_wait_closed().await;
+    assert!(reconnect.await.unwrap().is_err());
+    assert!(service.is_closed());
+    assert!(service.reconnect().await.is_err());
+    assert!(service.inner.session.lock().await.is_none());
+    let probe_pid = std::fs::read_to_string(path.join("probe-pid")).unwrap();
+    // Tokio reaps kill_on_drop probe children asynchronously; do not race the reaper.
+    timeout(Duration::from_secs(2), async {
+        while std::process::Command::new("/bin/kill")
+            .args(["-0", probe_pid.trim()])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+            .success()
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let a_shutdowns = std::iter::from_fn(|| a.requests.try_recv().ok())
+        .filter(|r| r.kind == RpcKind::Shutdown as i32)
+        .count();
+    assert_eq!(a_shutdowns, usize::from(mode == "unrelated"));
+    if mode != "adopted" {
+        let pid = std::fs::read_to_string(path.join("pid")).unwrap();
+        assert!(
+            !std::process::Command::new("/bin/kill")
+                .args(["-0", pid.trim()])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(path.join("exit").exists());
+    }
+    if !owned {
+        assert!(
+            std::iter::from_fn(|| b.requests.try_recv().ok())
+                .all(|r| r.kind != RpcKind::Shutdown as i32)
+        );
+    }
+    println!(
+        "production A→B reconnect ({mode}): stale RPC rejected, B RPC/PUB active, Closing cancels probe, guard drained"
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn production_reconnect_rediscovery_and_close_are_process_isolated() {
+    use std::os::unix::fs::PermissionsExt as _;
+    for mode in ["adopted", "owned", "unrelated"] {
+        let temp = tempfile::tempdir().unwrap();
+        let script = temp.path().join("daemon");
+        std::fs::write(&script, r#"#!/bin/sh
+D="$WEATHER_RECONNECT_DIR"
+if [ "$1" = run ]; then
+ echo "$4" > "$D/token"; echo $$ > "$D/pid"
+ while [ ! -f "$D/exit" ]; do sleep 0.01; done
+ exit 0
+fi
+if [ -f "$D/hold" ]; then
+ echo $$ > "$D/probe-pid"
+ while [ -f "$D/hold" ]; do sleep 0.01; done
+fi
+if [ "$WEATHER_RECONNECT_MODE" != adopted ] && [ ! -f "$D/pid" ]; then
+ printf '{"state":"not_running","rpc_endpoint":"unused","pub_endpoint":"unused","startup_timeout_ms":2000}\n'
+else
+ printf '{"state":"running","rpc_endpoint":"%s","pub_endpoint":"%s","startup_timeout_ms":2000,"lock_metadata":{"version":1,"pid":%s,"instance_id":"fixture","owner_token":"%s","started_at_unix_ms":0,"config_path":"fixture"}}\n' "$(cat "$D/rpc")" "$(cat "$D/pub")" "$(cat "$D/pid" 2>/dev/null || echo 1)" "$(cat "$D/reported-token" 2>/dev/null || cat "$D/token" 2>/dev/null || echo adopted)"
+fi
+"#).unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let directory = temp.path().to_path_buf();
+        let output = timeout(
+            Duration::from_secs(12),
+            tokio::task::spawn_blocking(move || {
+                std::process::Command::new(std::env::current_exe().unwrap())
+                    .args([
+                        "--exact",
+                        "service::tests::production_reconnect_process_fixture",
+                        "--nocapture",
+                    ])
+                    .env("WEATHER_RECONNECT_DIR", directory)
+                    .env("WEATHER_RECONNECT_MODE", mode)
+                    .env("WEATHER_DAEMON_EXE", script)
+                    .env_remove("WEATHER_RPC_ENDPOINT")
+                    .env_remove("WEATHER_PUB_ENDPOINT")
+                    .env_remove("WEATHER_HMAC_KEY")
+                    .env_remove("WEATHER_HMAC_ENV_KEY_NAME")
+                    .env_remove("WEATHER_CONFIG")
+                    .output()
+                    .unwrap()
+            }),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(
+            output.status.success(),
+            "{mode}: {} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        println!("{}", String::from_utf8_lossy(&output.stdout));
+    }
+}
+
+#[tokio::test]
+async fn reconnect_waits_for_successful_remote_mutation_reconciliation() {
+    let (_temp, service) = service();
+    let committed = Arc::new(tokio::sync::Notify::new());
+    let mut engine = MockEngine::new({
+        let committed = committed.clone();
+        move |request| {
+            let committed = committed.clone();
+            async move {
+                match RpcKind::try_from(request.kind).unwrap() {
+                    RpcKind::GetConfig => reply(weather_schema::GetConfigResponse {
+                        config: Some(config(&["A"])),
+                    }),
+                    RpcKind::UpdateConfig => {
+                        committed.notify_one();
+                        reply(weather_schema::UpdateConfigResponse {
+                            config: Some(config(&["B"])),
+                        })
+                    }
+                    kind => panic!("unexpected mutation request: {kind:?}"),
+                }
+            }
+        }
+    })
+    .await;
+    attach(&service, engine.client.clone(), EngineOwnership::Direct).await;
+    let mutation = tokio::spawn({
+        let service = service.clone();
+        async move { service.update_stations(config(&["B"]).stations).await }
+    });
+    assert_eq!(engine.next().await.kind, RpcKind::GetConfig as i32);
+    let gate = service.inner.gui_cache_update.lock().await;
+    committed.notified().await;
+    let epoch = service.inner.session_epoch.load(Ordering::Acquire);
+    let reconnect = tokio::spawn({
+        let service = service.clone();
+        async move { service.reconnect().await }
+    });
+    tokio::task::yield_now().await;
+    assert_eq!(service.inner.session_epoch.load(Ordering::Acquire), epoch);
+    assert!(!reconnect.is_finished());
+    // Hold the transport handover until the real RPC reply has completed reconciliation.
+    // This avoids conflating remote reply delivery with a server-side send notification.
+    let session = service.inner.session.lock().await;
+    drop(gate);
+    assert_eq!(mutation.await.unwrap().unwrap().stations[0].name, "B");
+    let close = tokio::spawn({
+        let service = service.clone();
+        async move { service.shutdown_and_wait_closed().await }
+    });
+    while !service.inner.closing.load(Ordering::Acquire) {
+        tokio::task::yield_now().await;
+    }
+    drop(session);
+    assert!(reconnect.await.unwrap().is_err());
+    close.await.unwrap();
+    assert!(service.is_closed());
 }

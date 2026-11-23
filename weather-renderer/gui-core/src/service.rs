@@ -58,6 +58,7 @@ impl Drop for RequestIdentity {
 struct RendererSession {
     client: EngineClient,
     ownership: EngineOwnership,
+    owner_identity: Option<(u32, String)>,
     events: JoinHandle<()>,
 }
 
@@ -234,6 +235,18 @@ impl GuiService {
         })));
     }
 
+    fn rpc_error(&self, error: anyhow::Error, epoch: u64) -> String {
+        // Business failures keep the current transport. Only explicit Retry recovers I/O failure.
+        if self.epoch_current(epoch)
+            && error
+                .downcast_ref::<weather_renderer_common::RemoteRpcError>()
+                .is_none()
+        {
+            self.emit(ServiceEvent::Connection("failed"));
+        }
+        display_error(error)
+    }
+
     async fn client(&self) -> Result<EngineClient, String> {
         self.ensure_running()?;
         let service = self.clone();
@@ -253,21 +266,8 @@ impl GuiService {
         let connection_deadline = tokio::time::Instant::now() + self.inner.shutdown_timeout;
         let hmac_key = resolve_hmac_key()?;
         self.emit(ServiceEvent::Connection("connecting"));
-        let (rpc_endpoint, pub_endpoint, ownership) = match resolve_direct_endpoints()? {
-            Some((rpc, publisher)) => (rpc, publisher, EngineOwnership::Direct),
-            None => {
-                let daemon = resolve_daemon_supervisor().map_err(display_error)?;
-                let ready = daemon
-                    .ready_until(connection_deadline, self.subscribe_closing())
-                    .await
-                    .map_err(display_daemon_error)?;
-                (
-                    ready.probe.rpc_endpoint,
-                    ready.probe.pub_endpoint,
-                    ready.ownership,
-                )
-            }
-        };
+        let (rpc_endpoint, pub_endpoint, ownership, owner_identity) =
+            self.discover(connection_deadline).await?;
         let mut closing = self.inner.closing_started.subscribe();
         let connection = async {
             if *closing.borrow_and_update() { return Err("GUI 服务正在关闭".to_string()); }
@@ -296,6 +296,7 @@ impl GuiService {
         let active = RendererSession {
             client: client.clone(),
             ownership,
+            owner_identity,
             events,
         };
         if !self.epoch_current(epoch) {
@@ -305,6 +306,115 @@ impl GuiService {
         *session = Some(active);
         self.emit(ServiceEvent::Connection("connected"));
         Ok(client)
+    }
+
+    async fn discover(
+        &self,
+        deadline: tokio::time::Instant,
+    ) -> Result<(String, String, EngineOwnership, Option<(u32, String)>), String> {
+        self.ensure_running()?;
+        if let Some((rpc, publisher)) = resolve_direct_endpoints()? {
+            return Ok((rpc, publisher, EngineOwnership::Direct, None));
+        }
+        let ready = resolve_daemon_supervisor()
+            .map_err(display_error)?
+            .ready_until(deadline, self.subscribe_closing())
+            .await
+            .map_err(display_daemon_error)?;
+        let owner_identity = ready
+            .probe
+            .lock_metadata
+            .as_ref()
+            .and_then(|m| m.owner_token.clone().map(|token| (m.pid, token)));
+        Ok((
+            ready.probe.rpc_endpoint,
+            ready.probe.pub_endpoint,
+            ready.ownership,
+            owner_identity,
+        ))
+    }
+
+    /// Explicit recovery only: never replay failed commands or retry on a timer.
+    /// Serialize with config reconciliation and retain the original process guard until drained.
+    pub async fn reconnect(&self) -> Result<(), String> {
+        self.ensure_running()?;
+        let service = self.clone();
+        tokio::spawn(async move {
+            let _update = service.inner.config_update.lock().await;
+            let mut session = service.inner.session.lock().await;
+            service.ensure_running()?;
+            {
+                let _gate = service.inner.gui_cache_update.lock().await;
+                service.inner.session_epoch.fetch_add(1, Ordering::AcqRel);
+            }
+            if let Some(active) = session.as_mut() {
+                active.events.abort();
+            }
+            service.emit(ServiceEvent::Connection("connecting"));
+            let deadline = tokio::time::Instant::now() + service.inner.shutdown_timeout;
+            let discovery = service.discover(deadline).await;
+            let (rpc, publisher, mut ownership, owner_identity) = match discovery {
+                Ok(ready) => ready,
+                Err(error) => {
+                    if let Some(active) = session.as_mut()
+                        && service.ensure_running().is_ok()
+                    {
+                        let _ = (&mut active.events).await;
+                        active.events = spawn_event_pump(Arc::downgrade(&service.inner), active.client.subscribe_events());
+                    }
+                    if service.ensure_running().is_ok() { service.emit(ServiceEvent::Connection("failed")); }
+                    return Err(error);
+                }
+            };
+            if let Some(mut old) = session.take() {
+                // A running probe is Adopted; only its exact process/token can inherit our guard.
+                if matches!(&old.ownership, EngineOwnership::Owned { owner_token, .. } if owner_identity.as_ref().is_some_and(|(_, token)| owner_token == token)) && old.owner_identity == owner_identity {
+                    std::mem::swap(&mut old.ownership, &mut ownership);
+                }
+                if let Err(error) = close_session(old, false, service.inner.shutdown_timeout).await {
+                    service.log("warning", format!("旧引擎会话关闭失败：{error}"));
+                }
+            }
+            // This detached session owner retains the guard through setup and cleanup.
+            // Closing waits on the session lock until all ownership has actually drained.
+            let key = resolve_hmac_key();
+            let connection = async {
+                let key = key?;
+                service.ensure_running()?;
+                tokio::select! {
+                    result = tokio::time::timeout_at(deadline, EngineClient::connect(rpc, publisher, key)) =>
+                        result.map_err(|_| "引擎连接等待超时".to_string())?.map_err(display_error),
+                    _ = wait_for_closing(service.subscribe_closing()) => Err("GUI 服务正在关闭".into()),
+                }
+            }.await;
+            match connection {
+                Ok(client) => {
+                    let active = RendererSession {
+                        events: spawn_event_pump(Arc::downgrade(&service.inner), client.subscribe_events()),
+                        client,
+                        ownership,
+                        owner_identity,
+                    };
+                    if service.ensure_running().is_err() {
+                        let _ = close_session(active, false, service.inner.shutdown_timeout).await;
+                        return Err("GUI 服务正在关闭".into());
+                    }
+                    *session = Some(active);
+                    service.emit(ServiceEvent::Connection("connected"));
+                    Ok(())
+                }
+                Err(error) => {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        if let EngineOwnership::Owned { foreground, .. } = &mut ownership {
+                            foreground.mark_graceful_shutdown_requested();
+                        }
+                        drop(ownership);
+                    }).await;
+                    service.emit(ServiceEvent::Connection("failed"));
+                    Err(error)
+                }
+            }
+        }).await.map_err(display_error)?
     }
 
     /// One cleanup owns all resources; cancellation or a timeout never drops its guard.
@@ -445,7 +555,7 @@ impl GuiService {
         })?;
         let closing = self.subscribe_closing();
         let (config_response, status) = tokio::select! {
-            result = async { tokio::try_join!(client.get_config(false), client.status()) } => result.map_err(display_error)?,
+            result = async { tokio::try_join!(client.get_config(false), client.status()) } => result.map_err(|error| self.rpc_error(error, identity.epoch))?,
             _ = wait_for_closing(closing) => return Err("GUI 服务正在关闭".into()),
         };
         let config = require_config(config_response.config, "get-config").map_err(display_error)?;
@@ -503,7 +613,7 @@ impl GuiService {
         let client = self.client().await?;
         let snapshot = weather_for(&client, &station_name, Some(uuid.clone()), refresh)
             .await
-            .map_err(display_error)?;
+            .map_err(|error| self.rpc_error(error, identity.epoch))?;
         let service = self.clone();
         tokio::spawn(async move {
             let _gate = service.inner.gui_cache_update.lock().await;
@@ -679,7 +789,12 @@ impl GuiService {
     pub async fn status(&self) -> Result<EngineStatus, String> {
         self.ensure_running()?;
         let identity = self.identity("status".into()).await;
-        let result = self.client().await?.status().await.map_err(display_error)?;
+        let result = self
+            .client()
+            .await?
+            .status()
+            .await
+            .map_err(|error| self.rpc_error(error, identity.epoch))?;
         self.check(&identity)?;
         Ok(result)
     }

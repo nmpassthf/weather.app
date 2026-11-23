@@ -1,0 +1,8 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+    Checking libsqlite3-sys v0.30.1
+    Checking rusqlite v0.32.1
+    Checking weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
+    Checking weather-gpui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.32s
