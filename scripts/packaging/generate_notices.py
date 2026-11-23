@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Deliver cached license texts for a locked candidate closure; no legal assessment."""
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FEATURES = 'daemon,tui,gui-gpui'
+
+
+def cargo(*args):
+    return subprocess.check_output(['cargo', *args, '--locked', '--offline'], cwd=ROOT, text=True)
+
+
+def selected_packages(target, features):
+    selection = ['--no-default-features', '--features', features]
+    tree = cargo('tree', '-p', 'weather-app', *selection, '--target', target,
+                 '--edges', 'normal,build', '--prefix', 'none', '--format', '{p}')
+    keys = {tuple(m.groups()) for line in tree.splitlines()
+            if (m := re.match(r'^(\S+) v([^\s]+)', line))}
+    metadata = json.loads(cargo('metadata', '--format-version', '1', '--filter-platform', target,
+                               '--no-default-features', '--features',
+                               ','.join('weather-app/' + f for f in features.split(','))))
+    packages = [p for p in metadata['packages'] if (p['name'], p['version']) in keys]
+    if len(packages) != len(keys):
+        raise ValueError('closure identifiers do not uniquely match cached metadata')
+    return packages
+
+
+def license_files(directory, declared=None):
+    files = {p for p in directory.rglob('*') if p.is_file() and
+             re.match(r'^(licen[cs]e|copying|copyright|notice)([._-]|$)', p.name, re.I)}
+    if declared and (directory / declared).is_file():
+        files.add(directory / declared)
+    return sorted(files)
+
+
+def generate(packages, output, target, features):
+    output.mkdir(parents=True, exist_ok=False)
+    gaps = []
+    entries = []
+    resource_entries = []
+    for p in sorted(packages, key=lambda p: (p['name'], p['version'])):
+        source = Path(p['manifest_path']).parent
+        # Workspace code is covered by the repository LICENSE, not a third party.
+        if p['source'] is None:
+            continue
+        key = p['name'] + '-' + p['version']
+        texts = []
+        for file in license_files(source, p.get('license_file')):
+            relative = file.relative_to(source).as_posix()
+            destination = output / 'texts' / key / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            data = file.read_bytes()
+            # A notice payload must never leak a cached developer checkout path.
+            for private in (str(ROOT), str(Path.home())):
+                if private.encode() in data:
+                    raise ValueError(f'private path in {key}/{relative}')
+            destination.write_bytes(data)
+            texts.append({'path': destination.relative_to(output).as_posix(),
+                          'source_path': relative, 'sha256': hashlib.sha256(data).hexdigest()})
+        issues = []
+        if not texts:
+            issues.append('no original license/notice text in cached crate')
+        if not p.get('license'):
+            issues.append('SPDX expression unavailable; declared license_file requires review')
+        if p.get('license_file') and not (source / p['license_file']).is_file():
+            issues.append('declared license_file missing: ' + p['license_file'])
+        gaps.extend(key + ': ' + issue for issue in issues)
+        entries.append(dict(name=p['name'], version=p['version'], source=p['source'],
+                            upstream=p.get('repository'), spdx=p.get('license'), texts=texts, gaps=issues))
+        if p['name'] == 'gpui-kit-assets':
+            # Assets (not AllAssets) embeds exactly the component icon directory.
+            resource_entries.append(dict(owner=key, kind='embedded component SVG icons',
+                source='src/native_assets.rs; default-icons.txt; assets/icons', texts=texts,
+                files=[file_hash(source / 'assets' / icon, source) for icon in
+                       sorted((source / 'default-icons.txt').read_text().splitlines()) if icon]))
+        if p['name'] in ('gpui-pre-apple', 'gpui-pre-macos', 'gpui-pre') and 'apple-darwin' in target:
+            shaders = sorted(source.rglob('*.metal'))
+            if shaders:
+                resource_entries.append(dict(owner=key, kind='Metal shader sources compiled/embedded by dependency',
+                    texts=texts, files=[file_hash(f, source) for f in shaders]))
+    icons = ['weather-renderer/gui/assets/brand/app-icon.svg',
+             'weather-renderer/gui/src-tauri/icons/128x128.png',
+             'weather-renderer/gui/src-tauri/icons/128x128@2x.png',
+             'weather-renderer/gui/src-tauri/icons/icon.icns']
+    resource_entries.append(dict(owner='weather-app', kind='project icon source and platform bundle variants',
+        provenance='weather-renderer/gui/assets/README.md', license='LICENSE',
+        files=[file_hash(ROOT / f, ROOT) for f in icons]))
+    resource_entries.append(dict(kind='system fonts', distribution='not bundled; OS fallback runtime dependency'))
+    resource_entries.append(dict(kind='remote weather images', distribution='runtime provider data, not candidate payload'))
+    manifest = dict(schema=1, target=target, features=features.split(','),
+        selection='weather-app normal + build dependencies; excludes dev edges; locked offline Cargo tree',
+        cargo_lock_sha256=hashlib.sha256((ROOT / 'Cargo.lock').read_bytes()).hexdigest(),
+        packages=entries, resources=resource_entries, gaps=gaps,
+        assessment='Original texts inventory only; no legal conclusion or completeness certification.')
+    (output / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
+    (output / 'README.txt').write_text('Third-party original license/notice texts: see manifest.json and texts/.\n'
+        'Missing source texts/metadata (delivery remains OPEN):\n' + '\n'.join(gaps) + '\n')
+    return manifest
+
+
+def file_hash(file, base):
+    return dict(path=file.relative_to(base).as_posix(), sha256=hashlib.sha256(file.read_bytes()).hexdigest())
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--target', required=True)
+    parser.add_argument('--features', default=FEATURES)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--allow-incomplete', action='store_true', help='audit copies only; retains explicit gaps')
+    args = parser.parse_args()
+    manifest = generate(selected_packages(args.target, args.features), args.output, args.target, args.features)
+    print(f"{len(manifest['packages'])} third parties; {len(manifest['gaps'])} missing-text/metadata gaps")
+    if manifest['gaps'] and not args.allow_incomplete:
+        raise SystemExit('license delivery OPEN; see output manifest.json gaps (no network fallback)')
+
+
+if __name__ == '__main__':
+    main()

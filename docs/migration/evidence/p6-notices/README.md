@@ -1,0 +1,38 @@
+# P6 notices: delivery implementation, source gaps OPEN
+
+`python3 scripts/packaging/generate_notices.py --target aarch64-apple-darwin
+--output target/notices` selects weather-app normal/build edges with the candidate's
+`daemon,tui,gui-gpui` features, no defaults, locked/offline Cargo tree. Metadata only
+maps those selected exact names/versions to cached source, upstream and SPDX fields.
+No dev edges, optional Tauri closure, downloads, dependency or lock changes.
+Original LICENSE/COPYING/COPYRIGHT/NOTICE files are copied byte-for-byte with hashes;
+SPDX metadata is never substituted for text. Presence is not a legal completeness
+assessment. Custom/missing declarations and absent texts remain explicit diagnostics.
+
+Actual ARM64 audit: **530 third parties, 867 original text files, 48 missing-text
+gaps** (results.json identifies exact packages). Strict generation exits 1 with a
+manifest; package scripts retain that diagnostic outside temporary staging. Missing
+texts include gpui-kit, AccessKit and objc families. Do not publish as complete.
+`--allow-incomplete` is for clearly identified audit copies only.
+
+Resource inventory: 106 default Kit/Lucide SVGs (default-icons.txt), original
+LICENSE-LUCIDE, project-owned app icon source plus embedded PNG and platform icon
+variants, GPUI Apple Metal shader source. Fonts use OS fallback and are not bundled.
+Remote weather images are runtime provider data, not static package assets. Nested
+native crate notices are preserved; this inventory does not certify that every
+vendored subcomponent's attribution is sufficient.
+
+Entrypoints: macOS Resources → app/ZIP/DMG before signing; Linux doc directory →
+DEB/AppDir; Windows portable payload → tar. Universal inventories each real target.
+Linux AppImage additionally refuses copying native libraries without their original
+license sources. Windows NSIS stays OPEN. Other target source caches may be missing;
+o cross-platform compatibility or full license coverage is claimed.
+
+Validation: 2 generator tests, 5 controlled macOS layout/signing-order tests, shell
+syntax; two real offline generations byte-identical, strict missing-source failure,
+no Tauri/Wry closure, generated payload checkout/HOME literal scan. Injected notices
+into a **copy** of the existing P6b app and real ZIP; binary hash unchanged (results).
+Original P6b app remains untouched. Copy signature invalidated; it is an incomplete
+notice audit, not renewed release-integrity acceptance. DMG layout uses controlled
+host-tool tests; no actual new DMG, release rebuild, GUI or other-platform runtime.
+P6 remains OPEN; P7/defaults/old hooks unchanged.

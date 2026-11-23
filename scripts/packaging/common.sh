@@ -59,11 +59,22 @@ PYFLAGS
 }
 write_notices() {
   cp "$repository_root/LICENSE" "$1/LICENSE"
+  if [[ "$target" == universal-apple-darwin ]]; then
+    for notice_target in x86_64-apple-darwin aarch64-apple-darwin; do
+      python3 "$repository_root/scripts/packaging/generate_notices.py" \
+        --target "$notice_target" --output "$output/notices-$notice_target"
+      cp -R "$output/notices-$notice_target" "$1/THIRD_PARTY_NOTICES-$notice_target"
+    done
+  else
+    python3 "$repository_root/scripts/packaging/generate_notices.py" \
+      --target "$target" --output "$output/notices-$target"
+    cp -R "$output/notices-$target" "$1/THIRD_PARTY_NOTICES"
+  fi
   cat > "$1/CANDIDATE.txt" <<NOTICE
 Weather $version — GPUI local candidate; profile=$profile; target=$target
 Not a signed/notarized release. Native GUI, installer compatibility and old-system acceptance remain OPEN.
 Kit assets/icons and Metal shaders are embedded by the locked Rust dependencies.
 Text uses OS font fallback; no downloaded fonts or application-relative cwd resources.
-Dependency licenses: see Cargo.lock and the licenses in the locked crate sources.
+Dependency original license texts and source inventory: THIRD_PARTY_NOTICES* in this payload.
 NOTICE
 }

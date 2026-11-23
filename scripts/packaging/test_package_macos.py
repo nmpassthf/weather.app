@@ -17,7 +17,9 @@ with open(os.environ['TEST_CALLS'], 'a') as f:
     f.write(json.dumps([name, *args]) + '\n')
 if name == 'cargo':
     if args[0] == 'metadata':
-        print(json.dumps({'packages':[{'name':'weather-app','version':'0.1.4'}], 'target_directory':os.environ['TEST_TARGET']}))
+        print(json.dumps({'packages':[{'name':'weather-app','version':'0.1.4','source':None,'manifest_path':str(pathlib.Path.cwd()/'Cargo.toml')}], 'target_directory':os.environ['TEST_TARGET']}))
+    elif args[0] == 'tree':
+        print('weather-app v0.1.4')
     elif args[0] == 'build':
         assert '--locked' in args and '--offline' in args
         assert '--remap-path-prefix=' in os.environ['CARGO_ENCODED_RUSTFLAGS']
@@ -88,6 +90,7 @@ class PackageMacosTests(unittest.TestCase):
         self.assertEqual(info['LSMinimumSystemVersion'], '15.0')
         self.assertEqual([p.name for p in (app / 'MacOS').iterdir()], ['weather.app'])
         self.assertTrue((app / 'Resources' / 'icon.icns').is_file())
+        self.assertTrue((app / 'Resources' / 'THIRD_PARTY_NOTICES' / 'manifest.json').is_file())
         self.assertIn('notarized', (app / 'Resources' / 'CANDIDATE.txt').read_text())
         self.assertTrue((self.out / 'Weather.app.zip').is_file())
         self.assertTrue((self.out / 'Weather_0.1.4_aarch64-apple-darwin.dmg').is_file())

@@ -57,7 +57,8 @@ awk '/=> \// {print $3}' "$output/dependencies.txt" | while IFS= read -r library
   case "$(basename "$library")" in
     libc.so.*|libm.so.*|libdl.so.*|librt.so.*|libpthread.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|libnss_*|libvulkan.so.*|libGL*|libEGL*|libdrm*|libgbm*) continue;;
   esac
-  cp -L "$library" "$root/usr/lib/$(basename "$library")"
+  echo "AppImage native-library license source missing: $(basename "$library"); refusing unaccounted payload" >&2
+  exit 1
 done
 patchelf --set-rpath '$ORIGIN/../lib' "$root/usr/bin/weather.app"
 for library in "$root"/usr/lib/*; do
