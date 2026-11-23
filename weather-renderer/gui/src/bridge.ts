@@ -182,6 +182,12 @@ function demoWeather(name = "北京-北京市"): WeatherSnapshot {
   };
 }
 
+/** One-time migration only; native core never overwrites an existing preference file. */
+export async function exportLegacyTheme(theme: "system" | "light" | "dark"): Promise<void> {
+  if (demoMode) return;
+  await invoke<void>("export_legacy_theme", { theme });
+}
+
 export async function invokeCommand<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!demoMode) return invoke<T>(command, args);
   if (demoLatency > 0 && (command === "get_weather" || command === "search_stations")) {

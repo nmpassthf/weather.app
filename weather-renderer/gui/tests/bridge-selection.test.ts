@@ -6,9 +6,15 @@ type Registration = { handler: (event: Ack) => void; finish: () => void };
 const registrations: Registration[] = [];
 const active = new Set<Registration>();
 const emitted: { event: string; payload: Selection }[] = [];
+const themeExports: { command: string; args: Record<string, unknown> }[] = [];
+let themeExportError: string | null = null;
 
 mock.module("@tauri-apps/api/core", () => ({
-  invoke: async () => { throw new Error("selection uses events, not a new command"); },
+  invoke: async (command: string, args: Record<string, unknown>) => {
+    if (command !== "export_legacy_theme") throw new Error("selection uses events, not a new command");
+    themeExports.push({ command, args });
+    if (themeExportError) throw new Error(themeExportError);
+  },
 }));
 mock.module("@tauri-apps/api/event", () => ({
   listen: (event: string, handler: (event: Ack) => void) => {
@@ -33,7 +39,7 @@ Object.defineProperty(globalThis, "window", {
   configurable: true,
   value: { location: { search: "" } },
 });
-const { syncSelectedStation } = await import("../src/bridge");
+const { exportLegacyTheme, syncSelectedStation } = await import("../src/bridge");
 afterAll(() => {
   if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
   else Reflect.deleteProperty(globalThis, "window");
@@ -43,7 +49,32 @@ beforeEach(() => {
   expect(active.size).toBe(0);
   registrations.length = 0;
   emitted.length = 0;
+  themeExports.length = 0;
+  themeExportError = null;
 });
+test("legacy theme bridge sends only the theme to the registered export command", async () => {
+  for (const theme of ["system", "light", "dark"] as const) {
+    await exportLegacyTheme(theme);
+  }
+  expect(themeExports).toEqual([
+    { command: "export_legacy_theme", args: { theme: "system" } },
+    { command: "export_legacy_theme", args: { theme: "light" } },
+    { command: "export_legacy_theme", args: { theme: "dark" } },
+  ]);
+  expect(emitted).toEqual([]);
+});
+
+test("legacy theme bridge propagates native failure and does not mark migration done", async () => {
+  themeExportError = "legacy theme export failed: malformed preferences";
+  await expect(exportLegacyTheme("dark")).rejects.toThrow(themeExportError);
+  themeExportError = null;
+  await exportLegacyTheme("dark");
+  expect(themeExports).toEqual([
+    { command: "export_legacy_theme", args: { theme: "dark" } },
+    { command: "export_legacy_theme", args: { theme: "dark" } },
+  ]);
+});
+
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
 const acknowledge = (requestId: number, error: string | null = null) => {
   for (const registration of [...active]) registration.handler({ payload: [requestId, error] });

@@ -6,7 +6,7 @@ import {
 } from "./assets";
 import { recoveredSelection } from "./recovery";
 import { pollutantReadings } from "./air";
-import { invokeBinaryCommand, invokeCommand as invoke, listenEvent as listen, syncSelectedStation } from "./bridge";
+import { exportLegacyTheme, invokeBinaryCommand, invokeCommand as invoke, listenEvent as listen, syncSelectedStation } from "./bridge";
 import { calendarDateIso, multiDayDateLabel, multiDayDateTimeLabel } from "./date";
 import {
   recentTemperatureHistoryRows,
@@ -2773,8 +2773,17 @@ function toggleTheme(animate = true): void {
 }
 
 function restoreTheme(): void {
-  const theme = localStorage.getItem("weather-theme");
-  if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+  try {
+    const stored = localStorage.getItem("weather-theme");
+    const theme = stored === "dark" || stored === "light" ? stored : "system";
+    if (theme !== "system") document.documentElement.dataset.theme = theme;
+    // Keep WebView storage and its theme cycle independent of the one-way export.
+    void exportLegacyTheme(theme).catch((error) => {
+      log(`旧版主题导出失败：${errorMessage(error)}`, "error");
+    });
+  } catch (error) {
+    log(`旧版主题读取失败：${errorMessage(error)}`, "error");
+  }
 }
 
 async function bindEngineEvents(): Promise<void> {

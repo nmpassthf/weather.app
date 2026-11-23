@@ -1,4 +1,7 @@
 #![cfg(feature = "gui-tauri")]
+mod legacy_theme;
+
+use legacy_theme::LegacyThemeExporter;
 use std::{
     sync::{
         Arc,
@@ -75,6 +78,13 @@ async fn get_config_text(state: State<'_, GuiService>, defaults: bool) -> Result
 #[tauri::command]
 async fn get_gui_config(state: State<'_, GuiService>) -> Result<GuiConfigPayload, String> {
     state.gui_config().await
+}
+#[tauri::command]
+async fn export_legacy_theme(
+    state: State<'_, LegacyThemeExporter>,
+    theme: String,
+) -> Result<(), String> {
+    state.export(theme).await
 }
 #[tauri::command]
 async fn set_gui_debug(
@@ -176,6 +186,7 @@ pub fn run() {
         resolve_gui_config_path().expect("failed to resolve weather GUI config path");
     let gui_cache_path =
         resolve_gui_cache_path(&gui_config_path).expect("failed to resolve weather GUI cache path");
+    let legacy_theme_exporter = LegacyThemeExporter::new(gui_config_path.clone());
     let gui_config = GuiConfigStore::open(gui_config_path);
     let gui_weather_cache = GuiWeatherCache::new(gui_cache_path);
     let debug = gui_config.debug_for_launch();
@@ -195,6 +206,7 @@ pub fn run() {
     let event_service = service.clone();
     let app = tauri::Builder::default()
         .manage(service)
+        .manage(legacy_theme_exporter)
         .manage(ExitCoordinator(AtomicBool::new(false)))
         .setup(move |app| {
             let selection_service = event_service.clone();
@@ -235,6 +247,7 @@ pub fn run() {
             update_stations,
             get_config_text,
             get_gui_config,
+            export_legacy_theme,
             set_gui_debug,
             open_gui_devtools,
             exit_gui,
