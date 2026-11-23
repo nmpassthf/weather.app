@@ -1,0 +1,276 @@
+{
+  "identity": {
+    "base": "a65c29fce7d99626544ab344d6d94ab2249318e5",
+    "old_lock_sha256": "3fc557fb1d3b210ab0226faea590de5a64be32d6a1b46b0b2167e893b96fc5f8",
+    "current_lock_sha256": "10eb3522e5a07f50548d145e2586454d6a30df77595e0e19c93604738c9799ec",
+    "index_before_sha256": "47a5a2fc9cdbea00e085967f7ca00c4ca532b05f011a8ecc655dde3bc48b6cd3",
+    "snapshot": "P6b clean-release/lockfile-SHA256 documented source/Cargo.lock",
+    "lock_records": 1108,
+    "third_party_lock_records": 1094,
+    "lock_delta": "Only weather-gpui 0.1.4 dependencies adds already-locked serde_json; all other complete package records unchanged.",
+    "selected_packages_including_workspace": 544,
+    "overlay_packages": 28,
+    "unique_original_files": 25,
+    "overlay_document_copies": 50,
+    "identity_checks": [
+      {
+        "package": "accesskit-0.24.1",
+        "vcs_bytes_sha256": "daafa1d693ed173c378e2cfb0eb804955b9486e85d2bb7c6606cdc4b5a09dc22",
+        "original_manifest_sha256": "02750928b55d11d2110957ae426010243e5bd4a93e6453e2b0ebde1df1d87994"
+      },
+      {
+        "package": "accesskit_consumer-0.38.0",
+        "vcs_bytes_sha256": "3272bb704f4ccc9eda927d7b19878684fee12ada387116f5331d1c2e6e95e892",
+        "original_manifest_sha256": "4b531b28c87e4e0b463da36f5163318163a240611ca92c5f8d96aa74f6ce8646"
+      },
+      {
+        "package": "accesskit_macos-0.26.3",
+        "vcs_bytes_sha256": "a78a4422501108a7d1091ec6781c65b5a839a7035f18607a446ff2bf3fdce6e4",
+        "original_manifest_sha256": "70cde3ab1dd8d81531739be5a30efa30d0e80d2dbd4bc766e00d7f142b1314bd"
+      },
+      {
+        "package": "gpui-kit-0.10.0",
+        "vcs_bytes_sha256": "60bda484a2ebbfdeed6c9e5fe73f68a32cf37aaa7ebd2dc46c2270996e9d986f",
+        "original_manifest_sha256": "78e9a61c1d53173bfcd2f5216856db7517f83d0ad61d99ccf8d448bd7d4e73fc"
+      },
+      {
+        "package": "lyon-1.0.19",
+        "vcs_bytes_sha256": "0817d84704983bef636dae6a02068bf392a771d349ef4b74a6ea49cef106e526",
+        "original_manifest_sha256": "f0c70099d53a8e32cda8739e977576060b7e3852478a6081d27949d2f0013375"
+      },
+      {
+        "package": "lyon_algorithms-1.0.22",
+        "vcs_bytes_sha256": "b7a00c86b546ad8b4312a5f6ada1a04f44b805c9199061b4b1d9d92c1288c548",
+        "original_manifest_sha256": "9d1b1e0fc515c1e53a1d604252c6a45f62666ba769c87485b90b22a27ce8ce1d"
+      },
+      {
+        "package": "lyon_geom-1.0.20",
+        "vcs_bytes_sha256": "020cea44447d9d22bfd03a4fb7d6ea0de72b79b1905959290a44b65968bdec74",
+        "original_manifest_sha256": "7312cd6146fe6a06dbbb854078e5899fd0ed543f119727faf658057d65cc89b5"
+      },
+      {
+        "package": "lyon_path-1.0.19",
+        "vcs_bytes_sha256": "7332c8538553197480afd9a72955203fadc9ee52bf9103fbaed9b741a42b056d",
+        "original_manifest_sha256": "f32c18792650c570d5751f9a7b4748931aafa96b88c08565a9a5c23fa3bd73c5"
+      },
+      {
+        "package": "lyon_tessellation-1.0.23",
+        "vcs_bytes_sha256": "ecb0a28274db3cee6ecd563dcff69efd83c4046a86ee1da1194acc52f1d06416",
+        "original_manifest_sha256": "ac13277d6599cf98f73f0c5f78ecd783edd7e59ef21e9192e918437ca620fe02"
+      },
+      {
+        "package": "objc-sys-0.3.5",
+        "vcs_bytes_sha256": "e29ffefb7383547f359963a78b8b7edaffe36b4ac85b4fd7561e8f7bb976f53c",
+        "original_manifest_sha256": "74549438077d4118843db137dffd9ff97b7aa66064888e4802b59d417bad5a3d"
+      },
+      {
+        "package": "objc2-0.5.3",
+        "vcs_bytes_sha256": "e3b13b0418c8c874aa5d26218abc2b2642d76c37ec3984d749652c406f0720d1",
+        "original_manifest_sha256": "109beb28ac18968cdc895d0443d5cb423cebe3dab278ed5f4a9d4b747717ed50"
+      },
+      {
+        "package": "objc2-app-kit-0.2.2",
+        "vcs_bytes_sha256": "00c185f1f53bfb1ce12e84970c71060b2a14fded09d5a12d3c8dcb80a3ddc880",
+        "original_manifest_sha256": "c3eaa164165dbf92f9061727d8cb4eb25a3a88136161a1041d7cd9e8e731b0bd"
+      },
+      {
+        "package": "objc2-foundation-0.2.2",
+        "vcs_bytes_sha256": "7b719bdefdecba77a57c93b272ea0dff6e087bc3d2fa8576cd812d6c6af38c27",
+        "original_manifest_sha256": "c12fb6b79564b3fec289a1c72b17014be9c698126bfb65e26fc07084f712524b"
+      },
+      {
+        "package": "pathfinder_simd-0.5.6",
+        "vcs_bytes_sha256": "469961ff70bc7fc4f3b724386f38cd0719936e18aae4a44b6c7c469ba30228fc",
+        "original_manifest_sha256": "f21955090fa9ba7c8f7f9ffe01bc234f2804ffebba12d41f36e0bf74809bc002"
+      },
+      {
+        "package": "profiling-1.0.18",
+        "vcs_bytes_sha256": "15498e60d175e3e5a4a1c4d30a3a4c836c130c79a93b5dd27944d5ae9a3b3b82",
+        "original_manifest_sha256": "5c2cc51af406c9e636730400d7fd1293c3cc3ef294421113c6af826bb2d47c1b"
+      },
+      {
+        "package": "profiling-procmacros-1.0.18",
+        "vcs_bytes_sha256": "c12ac018384c3216963c746bd4078bc5c3e0371439b4192aded2f692f3ff11a5",
+        "original_manifest_sha256": "5e3aa7f36a75631b8bcb63c9344fd838993700de1f4099666619c2fa18d32aeb"
+      },
+      {
+        "package": "protoc-bin-vendored-3.0.0",
+        "vcs_bytes_sha256": "e1ffaf5ab9e21805d8ecc0dd41143c3f33d992089137a438b85a1df567808278",
+        "original_manifest_sha256": "7912c8f4158de5c0a589db6fd9314e640c314f5576b0c3e826595c73ee7f019c"
+      },
+      {
+        "package": "protoc-bin-vendored-linux-aarch_64-3.0.0",
+        "vcs_bytes_sha256": "06b7032a378f30d1b624dd202431a1404d79cc9536cbbeba21b634ad5dbef251",
+        "original_manifest_sha256": "141441087d822c1c77b8486f81e9c4bcf152db7d011fe6e128bf4c930884e0ce"
+      },
+      {
+        "package": "protoc-bin-vendored-linux-ppcle_64-3.0.0",
+        "vcs_bytes_sha256": "1943d35cd8732ddb39dfc400589796b05db8e2724440caec995f83eb53549283",
+        "original_manifest_sha256": "13e59e851776f945d4bdf002c7a81c071df6c9c58d8ace3a10884901d494d2aa"
+      },
+      {
+        "package": "protoc-bin-vendored-linux-x86_32-3.0.0",
+        "vcs_bytes_sha256": "9ce53efeb52e1089b08dbf3495d7411a22740298fbb2a8c96ca527eb08e4da6b",
+        "original_manifest_sha256": "d2a39c414c9dde1e02cfdf1061e7ee406c1ecb199a8aff75a1e18d63052c4e58"
+      },
+      {
+        "package": "protoc-bin-vendored-linux-x86_64-3.0.0",
+        "vcs_bytes_sha256": "89b019020e13807c24e7e5c3eaecfaded096263efd2953a719bd355f9b555329",
+        "original_manifest_sha256": "93a4fc94806c0e4cc2654559e4374d95353202cba1513cd33dbb50c8290c0065"
+      },
+      {
+        "package": "protoc-bin-vendored-macos-x86_64-3.0.0",
+        "vcs_bytes_sha256": "dd87f6477789f0933b780dd98f19e8f8212d46e654f0443dc0f5622e6d1b5ea7",
+        "original_manifest_sha256": "f4e987139cebc7f556a10df4c3001106b7e6ee37a798f079639c97acfd161127"
+      },
+      {
+        "package": "protoc-bin-vendored-win32-3.0.0",
+        "vcs_bytes_sha256": "8e13ce230ee7a28616f5f631e89b6aa39fc0f2b231f7fbb0ca70eb459557af5d",
+        "original_manifest_sha256": "ac7c6b858fa051cac720c685141ec8ab93fcd1783317a69deb7e19f8014e080f"
+      },
+      {
+        "package": "rust-i18n-macro-4.2.4",
+        "vcs_bytes_sha256": "4ea9ef121715adc33ce29b8d9eff89debe6117b1f2dd3e8bd8105be8c21b19c4",
+        "original_manifest_sha256": "4b7ab42b4ef4f33838ef8ee48896f14ac60926787126b32bc01af4ea9812c957"
+      },
+      {
+        "package": "rust-i18n-support-4.2.4",
+        "vcs_bytes_sha256": "5338c7f35da036c151c91c1bd3cc268a5c6259983e2062d5d347f0546fc3073a",
+        "original_manifest_sha256": "7d28b4d7f2bce915449059bb3a434210045460dda6d9418254063d981f0daef7"
+      },
+      {
+        "package": "svg_fmt-0.4.5",
+        "vcs_bytes_sha256": "559575e2ad0bb3d09cde0aac106e9ad2021efad87259da068bffe440e1b4138f",
+        "original_manifest_sha256": "1ec9c98196c4e873d78f2e07c0803679266835efb6ecd223f0bc67a4ae39ed29"
+      },
+      {
+        "package": "taffy-0.15.1",
+        "vcs_bytes_sha256": "316206e22d846242b8804c80e5bb1b901eb49e3b2b31b9bf3f1227667c0d4db0",
+        "original_manifest_sha256": "25c5112cdcd103b40b44a622edb12335991d5b110056be2f8a6d5680f66a3455"
+      },
+      {
+        "package": "zune-inflate-0.2.54",
+        "vcs_bytes_sha256": "1aa1fe13706244305622b464deb9216c9bd081ba93f6b43a97034b6d21db6273",
+        "original_manifest_sha256": "a7e3d8fd82218e7f9f2172d41a048e4879abc81228589539e1ec750d72811f90"
+      }
+    ],
+    "source_boundary": "Offline revalidation of retained exact-source provenance, not fresh upstream retrieval or legal completeness assessment."
+  },
+  "output": {
+    "packages": 530,
+    "original_text_files": 913,
+    "gaps": [
+      "block2-0.6.2: no original license/notice text in cached crate",
+      "dispatch2-0.3.1: no original license/notice text in cached crate",
+      "mac-0.1.1: no original license/notice text in cached crate",
+      "objc2-0.6.5: no original license/notice text in cached crate",
+      "objc2-app-kit-0.3.2: no original license/notice text in cached crate",
+      "objc2-cloud-kit-0.3.2: no original license/notice text in cached crate",
+      "objc2-core-data-0.3.2: no original license/notice text in cached crate",
+      "objc2-core-foundation-0.3.2: no original license/notice text in cached crate",
+      "objc2-core-graphics-0.3.2: no original license/notice text in cached crate",
+      "objc2-core-image-0.3.2: no original license/notice text in cached crate",
+      "objc2-core-services-0.3.2: no original license/notice text in cached crate",
+      "objc2-core-text-0.3.2: no original license/notice text in cached crate",
+      "objc2-core-video-0.3.2: no original license/notice text in cached crate",
+      "objc2-encode-4.1.0: no original license/notice text in cached crate",
+      "objc2-foundation-0.3.2: no original license/notice text in cached crate",
+      "objc2-metal-0.3.2: no original license/notice text in cached crate",
+      "objc2-quartz-core-0.3.2: no original license/notice text in cached crate",
+      "objc2-security-0.3.2: no original license/notice text in cached crate",
+      "objc2-uniform-type-identifiers-0.3.2: no original license/notice text in cached crate",
+      "objc2-user-notifications-0.3.2: no original license/notice text in cached crate",
+      "pathfinder_geometry-0.5.1: no original license/notice text in cached crate",
+      "seahash-4.1.0: no original license/notice text in cached crate"
+    ],
+    "overlay_packages": 28,
+    "overlay_documents": 50,
+    "resource_files_verified": 112,
+    "resources": [
+      {
+        "kind": "embedded component SVG icons",
+        "files": 106
+      },
+      {
+        "kind": "Metal shader sources compiled/embedded by dependency",
+        "files": 1
+      },
+      {
+        "kind": "project renderer artwork, icon source and platform bundle variants",
+        "files": 5
+      },
+      {
+        "kind": "system fonts",
+        "files": 0
+      },
+      {
+        "kind": "remote weather images",
+        "files": 0
+      }
+    ],
+    "manifest_sha256": "f2e6ff0531f5340970f55a2e09d9a05aca06cb4b8f96dac013c1444e861f7664",
+    "identical_audit_strict_files": 915,
+    "historical_package_and_gap_records_unchanged": true,
+    "negative_lock_bindings": [
+      {
+        "lock_sha256": "3fc557fb1d3b210ab0226faea590de5a64be32d6a1b46b0b2167e893b96fc5f8",
+        "rejected_packages": 28,
+        "error": "license overlay source identity mismatch"
+      },
+      {
+        "lock_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "rejected_packages": 28,
+        "error": "license overlay source identity mismatch"
+      }
+    ],
+    "positive_actual_overlay_controls": 28,
+    "checks": "All delivered body SHA256/bytes match originals; all 50 provenance objects exactly equal index-derived objects; normalized package-relative paths remain contained; no checkout/HOME literals.",
+    "strict_first_failure": "license delivery OPEN; see output manifest.json gaps (no network fallback)",
+    "strict_first_gap": "block2-0.6.2: no original license/notice text in cached crate"
+  },
+  "commands": [
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 scripts/packaging/generate_notices.py --target aarch64-apple-darwin --output target/p6-notices-lock-binding-20261123/before-strict",
+      "exit": 1,
+      "phase": "before change",
+      "result": "source identity mismatch; no manifest"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 /opt/homebrew/bin/python3.14 target/p6-notices-lock-binding-20261123/reverify.py",
+      "exit": 0,
+      "phase": "before change",
+      "result": "28 identities independently reverified"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 scripts/packaging/test_generate_notices.py",
+      "exit": 0,
+      "phase": "before and after change",
+      "result": "9 existing tests pass on each run"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 scripts/packaging/generate_notices.py --target aarch64-apple-darwin --output target/p6-notices-lock-binding-20261123/audit --allow-incomplete",
+      "exit": 0,
+      "phase": "after change",
+      "result": "530 packages / 913 texts / 22 gaps"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 scripts/packaging/generate_notices.py --target aarch64-apple-darwin --output target/p6-notices-lock-binding-20261123/strict",
+      "exit": 1,
+      "phase": "after change",
+      "result": "real missing-text gate; not complete delivery"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 target/p6-notices-lock-binding-20261123/verify-output.py",
+      "exit": 0,
+      "phase": "after change",
+      "result": "913 body hashes/bytes and paths, 50 provenance objects, 112 resource hashes, 915 identical audit/strict files, 56 negative binding refusals, 28 positive controls"
+    },
+    {
+      "command": "shasum -a 256 -c target/p6-notices-lock-binding-20261123/protected-before.sha256",
+      "exit": 0,
+      "phase": "after change",
+      "result": "Cargo.lock, plan.md, .gitignore, generator and existing tests unchanged"
+    }
+  ],
+  "index_after_sha256": "fd56c94655f48798a7fd9f857c7cae11970111a64677f5def4febc77fa29ff26"
+}

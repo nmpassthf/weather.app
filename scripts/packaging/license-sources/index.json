@@ -1,5 +1,5 @@
 {
-  "cargo_lock_sha256": "3fc557fb1d3b210ab0226faea590de5a64be32d6a1b46b0b2167e893b96fc5f8",
+  "cargo_lock_sha256": "10eb3522e5a07f50548d145e2586454d6a30df77595e0e19c93604738c9799ec",
   "identity": "Locked .crate checksum verified before retrieval; cached Cargo.toml SHA256 and .cargo_vcs_info bind exact package to official repository commit.",
   "packages": [
     {
