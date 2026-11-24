@@ -499,8 +499,10 @@ impl Charts {
                         ) {
                             window.paint_path(path, color);
                         }
-                        for dash in daily::guide_paths(&geometry, points.len(), selected, palette) {
-                            window.paint_path(dash.path, dash.color);
+                        for (path, color) in
+                            daily::inspector_paths(&geometry, &points, selected, extent, palette)
+                        {
+                            window.paint_path(path, color);
                         }
                     });
                 }

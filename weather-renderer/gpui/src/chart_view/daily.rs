@@ -111,6 +111,53 @@ pub(super) fn guide_paths(
         .unwrap_or_default()
 }
 
+/// Static SVG inspector order: guide, max halo/point, then min halo/point.
+/// The halo is a filled circle with a translucent 5px stroke, not a blur filter.
+pub(super) fn inspector_paths(
+    geometry: &super::PlotGeometry,
+    points: &[DailyTemperaturePoint],
+    selected: Option<usize>,
+    extent: Extent,
+    palette: Palette,
+) -> Vec<(Path<Pixels>, Hsla)> {
+    let mut paths: Vec<_> = guide_paths(geometry, points.len(), selected, palette)
+        .into_iter()
+        .map(|dash| (dash.path, dash.color))
+        .collect();
+    let Some((index, row)) = selected.and_then(|i| points.get(i).map(|row| (i, row))) else {
+        return paths;
+    };
+    for (high, color) in super::daily_series_colors(palette) {
+        let Some(value) = (if high {
+            row.max_temperature
+        } else {
+            row.min_temperature
+        }) else {
+            continue;
+        };
+        let center = point(
+            geometry.x(index as f32),
+            geometry.bounds.top() + y(extent, value),
+        );
+        for (radius, stroke, color) in [
+            (7., None, palette.solid.opacity(0.95)),
+            (7., Some(5.), color.opacity(0.32)),
+            (3.5, None, color),
+            (3.5, Some(1.5), gpui_kit::rgb(0xffffff).into()),
+        ] {
+            let mut builder = match stroke {
+                Some(width) => PathBuilder::stroke(px(width)),
+                None => PathBuilder::fill(),
+            };
+            circle(&mut builder, center, radius);
+            if let Ok(path) = builder.build() {
+                paths.push((path, color));
+            }
+        }
+    }
+    paths
+}
+
 fn axis_labels(extent: Extent, palette: Palette) -> Vec<Text> {
     let span = (extent.max - extent.min).max(1.);
     [0., 0.5, 1.]
@@ -441,6 +488,165 @@ mod tests {
             scene.insert_primitive(scaled);
         }
         assert_eq!(scene.paths.len(), if visible > 0. { count } else { 0 });
+    }
+
+    #[test]
+    fn daily_selected_inspector_has_both_real_markers_above_guide() {
+        let rows = [row(Some(20.), Some(-5.)), row(Some(20.), Some(-5.))];
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Rain);
+            let g = geometry(320., rows.len());
+            let output = inspector_paths(
+                &g,
+                &rows,
+                Some(1),
+                Extent {
+                    min: -10.,
+                    max: 30.,
+                },
+                p,
+            );
+            // Eighteen unchanged guide dashes, then each halo and point, max before min.
+            assert_eq!(output.len(), 18 + 8);
+            for ((path, color), dash) in output.iter().zip(guide_paths(&g, 2, Some(1), p)) {
+                assert_eq!(path.bounds, dash.path.bounds);
+                assert_eq!(path.vertices.len(), dash.path.vertices.len());
+                for (actual, expected) in path.vertices.iter().zip(&dash.path.vertices) {
+                    assert_eq!(actual.xy_position, expected.xy_position);
+                    assert_eq!(actual.st_position, expected.st_position);
+                }
+                assert_eq!(*color, dash.color);
+            }
+            for (series, value, color) in [(0, 20., p.warning), (1, -5., p.accent)] {
+                let center = project(&g, 1, value);
+                for (layer, radius, expected_color, expected_area) in [
+                    (0, 7., p.solid.opacity(0.95), std::f32::consts::PI * 49.),
+                    (
+                        1,
+                        9.5,
+                        color.opacity(0.32),
+                        std::f32::consts::PI * (9.5 * 9.5 - 4.5 * 4.5),
+                    ),
+                    (2, 3.5, color, std::f32::consts::PI * 3.5 * 3.5),
+                    (
+                        3,
+                        4.25,
+                        gpui_kit::rgb(0xffffff).into(),
+                        std::f32::consts::PI * (4.25 * 4.25 - 2.75 * 2.75),
+                    ),
+                ] {
+                    let (path, actual_color) = &output[18 + series * 4 + layer];
+                    assert_eq!(*actual_color, expected_color);
+                    close(path.bounds.left(), f32::from(center.x) - radius);
+                    close(path.bounds.right(), f32::from(center.x) + radius);
+                    close(path.bounds.top(), f32::from(center.y) - radius);
+                    close(path.bounds.bottom(), f32::from(center.y) + radius);
+                    assert!((area(path) - expected_area).abs() < 2.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn daily_selected_inspector_hides_missing_series_and_invalid_selection() {
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        let g = geometry(320., 1);
+        let extent = Extent { min: 5., max: 5. };
+        for (high, low, expected_color) in [
+            (Some(5.), None, Some(p.warning)),
+            (None, Some(5.), Some(p.accent)),
+            (None, None, None),
+        ] {
+            let rows = [row(high, low)];
+            let output = inspector_paths(&g, &rows, Some(0), extent, p);
+            assert_eq!(
+                output.len(),
+                18 + if expected_color.is_some() { 4 } else { 0 }
+            );
+            if let Some(color) = expected_color {
+                assert_eq!(output[20].1, color);
+                close(output[20].0.bounds.left(), f32::from(g.x(0.)) - 3.5);
+                close(
+                    output[20].0.bounds.top(),
+                    f32::from(g.bounds.top()) + 110. - 3.5,
+                );
+            }
+            for selected in [None, Some(1), Some(usize::MAX)] {
+                assert!(inspector_paths(&g, &rows, selected, extent, p).is_empty());
+            }
+        }
+        assert!(inspector_paths(&g, &[], Some(0), extent, p).is_empty());
+    }
+
+    #[test]
+    fn daily_selected_inspector_consumer_keeps_fractional_centers_mask_and_layering() {
+        let p = Palette::new(true, WeatherAtmosphere::Snow);
+        let rows = [row(Some(20.), Some(20.)), row(Some(20.), Some(20.))];
+        let extent = Extent {
+            min: -10.,
+            max: 30.,
+        };
+        for scale in [1., 2.] {
+            for intervals in [2., 4.5] {
+                for left_offset in [-20., -5., 0., 5., 160., 325., 340.] {
+                    let mut g = geometry(320., rows.len());
+                    g.bounds.origin = point(px(10.25), px(20.5));
+                    g.intervals = intervals;
+                    g.start = (30. - left_offset) * intervals / 260.;
+                    let center = project(&g, 0, 20.);
+                    close(center.x, 10.25 + left_offset);
+                    // Production paints ordinary geometry first, then this inspector adapter.
+                    let ordinary = paths(&rows, 0, 1, |i, v| project(&g, i, v), p);
+                    let ordinary_count = ordinary.len();
+                    let output =
+                        ordinary
+                            .into_iter()
+                            .chain(inspector_paths(&g, &rows, Some(0), extent, p));
+                    let mut scene = gpui_kit::Scene::default();
+                    let mut expected_colors = Vec::new();
+                    for (index, (mut path, color)) in output.enumerate() {
+                        if index >= ordinary_count + 18 {
+                            let radius = [7., 9.5, 3.5, 4.25][(index - ordinary_count - 18) % 4];
+                            close(path.bounds.left(), f32::from(center.x) - radius);
+                            close(path.bounds.right(), f32::from(center.x) + radius);
+                        }
+                        path.content_mask = g.mask();
+                        path.color = color.into();
+                        let scaled = path.scale(scale);
+                        assert_eq!(scaled.color, path.color);
+                        assert_eq!(scaled.content_mask.bounds, g.mask().bounds.scale(scale));
+                        assert_eq!(scaled.bounds, path.bounds.scale(scale));
+                        for (logical, device) in path.vertices.iter().zip(&scaled.vertices) {
+                            assert_eq!(device.xy_position, logical.xy_position.scale(scale));
+                        }
+                        if !scaled
+                            .bounds
+                            .intersect(&scaled.content_mask.bounds)
+                            .is_empty()
+                        {
+                            expected_colors.push(scaled.color);
+                        }
+                        scene.insert_primitive(scaled);
+                    }
+                    assert_eq!(scene.paths.len(), expected_colors.len());
+                    for (path, color) in scene.paths.iter().zip(expected_colors) {
+                        assert_eq!(path.color, color);
+                    }
+                    if left_offset == 160. {
+                        assert_eq!(scene.paths.len(), ordinary_count + 26);
+                        let markers = &scene.paths[ordinary_count + 18..];
+                        // Scene may reorder disjoint dashes; these coincident circles overlap.
+                        assert!(markers.windows(2).all(|pair| pair[0].order < pair[1].order));
+                        assert!(markers[0].order > scene.paths[2].order);
+                        assert!(markers[0].order > scene.paths[ordinary_count + 5].order);
+                    }
+                    if left_offset == -20. || left_offset == 340. {
+                        // All selected circles are wholly outside, never clamped to an edge.
+                        assert!(scene.paths.len() <= ordinary_count);
+                    }
+                }
+            }
+        }
     }
 
     #[test]
