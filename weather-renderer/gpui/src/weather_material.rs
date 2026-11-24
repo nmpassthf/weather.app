@@ -33,8 +33,50 @@ struct Cache {
     image: Option<(Key, Arc<RenderImage>)>,
 }
 
-/// One cached raster per mounted material. Replacement releases the old atlas
-/// entry; theme/weather/resize/scale changes invalidate exactly this decoration.
+impl Cache {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // The listener owns neither this entity nor the window. GPUI runs it
+        // after the keyed state loses its last reference. Closed windows are
+        // ignored by on_release_in; their atlas teardown belongs to GPUI.
+        cx.on_release_in(window, |cache, window, _| {
+            cache.release(|image| release_image(window, image));
+        })
+        .detach();
+        Self::default()
+    }
+
+    fn get(
+        &mut self,
+        key: Key,
+        release: impl FnOnce(Arc<RenderImage>),
+    ) -> Result<Arc<RenderImage>> {
+        if let Some((old, image)) = &self.image
+            && *old == key
+        {
+            return Ok(image.clone());
+        }
+        // Keep the last valid image owned if rasterization fails.
+        let image = raster(key)?;
+        self.release(release);
+        self.image = Some((key, image.clone()));
+        Ok(image)
+    }
+
+    fn release(&mut self, release: impl FnOnce(Arc<RenderImage>)) {
+        if let Some((_, image)) = self.image.take() {
+            release(image);
+        }
+    }
+}
+
+fn release_image(window: &mut Window, image: Arc<RenderImage>) {
+    if let Err(error) = window.drop_image(image) {
+        eprintln!("weather material atlas release: {error}");
+    }
+}
+
+/// One cached raster per mounted material. Replacement and unmount release the
+/// atlas entry; theme/weather/resize/scale changes invalidate this decoration.
 pub(crate) fn layer(material: Material, palette: Palette) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
@@ -50,22 +92,10 @@ pub(crate) fn layer(material: Material, palette: Palette) -> impl IntoElement {
                 scale: window.scale_factor(),
                 palette,
             };
-            let cache = window.use_keyed_state(material.key(), cx, |_, _| Cache::default());
+            let cache = window.use_keyed_state(material.key(), cx, Cache::new);
             cache.update(cx, |cache, _| {
-                if let Some((old, image)) = &cache.image
-                    && *old == key
-                {
-                    return Some(image.clone());
-                }
-                match raster(key) {
-                    Ok(image) => {
-                        if let Some((_, old)) = cache.image.replace((key, image.clone()))
-                            && let Err(error) = window.drop_image(old)
-                        {
-                            eprintln!("weather material atlas release: {error}");
-                        }
-                        Some(image)
-                    }
+                match cache.get(key, |image| release_image(window, image)) {
+                    Ok(image) => Some(image),
                     Err(error) => {
                         eprintln!("weather material {}: {error}", material.key());
                         None
@@ -249,9 +279,91 @@ fn raster(key: Key) -> Result<Arc<RenderImage>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Key, Material, linear_endpoints, raster, svg};
+    use super::{Cache, Key, Material, linear_endpoints, raster, svg};
     use crate::legacy_style::Palette;
     use weather_gui_core::presentation::weather::WeatherAtmosphere;
+
+    // CPU-only: exercise the production owner with real RenderImages. The sink
+    // records explicit atlas-release requests, not Arc drops or native GPU work.
+    #[test]
+    fn cache_replacement_unmount_and_remount_release_each_image_once() {
+        for material in [
+            Material::Shell,
+            Material::Hero { compact: false },
+            Material::WeatherRing,
+        ] {
+            let key = Key {
+                material,
+                width: 24.,
+                height: 24.,
+                scale: 1.,
+                palette: Palette::new(false, WeatherAtmosphere::Clear),
+            };
+            let mut released = Vec::new();
+            let mut cache = Cache::default();
+            cache.release(|image| released.push(image.id));
+            let first = cache.get(key, |image| released.push(image.id)).unwrap();
+            let hit = cache.get(key, |image| released.push(image.id)).unwrap();
+            assert_eq!(first.id, hit.id);
+            assert!(released.is_empty());
+
+            let changed = Key { scale: 2., ..key };
+            let second = cache.get(changed, |image| released.push(image.id)).unwrap();
+            assert_ne!(first.id, second.id);
+            assert_eq!(released, [first.id]);
+            cache.release(|image| released.push(image.id));
+            cache.release(|image| released.push(image.id));
+            assert!(cache.image.is_none());
+            assert_eq!(released, [first.id, second.id]);
+            drop(cache);
+
+            let mut remounted = Cache::default();
+            let third = remounted
+                .get(changed, |image| released.push(image.id))
+                .unwrap();
+            assert_ne!(third.id, first.id);
+            assert_ne!(third.id, second.id);
+            remounted.release(|image| released.push(image.id));
+            remounted.release(|image| released.push(image.id));
+            assert_eq!(released, [first.id, second.id, third.id]);
+            // Paint-time clones intentionally survive cleanup: Arc lifetime
+            // must not be used as the signal to return an atlas allocation.
+            assert!(first.as_bytes(0).is_some());
+            assert!(second.as_bytes(0).is_some());
+        }
+    }
+
+    #[test]
+    fn cache_failed_replacement_keeps_image_owned_until_release() {
+        let key = Key {
+            material: Material::Shell,
+            width: 24.,
+            height: 24.,
+            scale: 1.,
+            palette: Palette::new(false, WeatherAtmosphere::Clear),
+        };
+        let mut cache = Cache::default();
+        let mut released = Vec::new();
+        let image = cache.get(key, |image| released.push(image.id)).unwrap();
+        assert!(
+            cache
+                .get(
+                    Key {
+                        width: 100000.,
+                        ..key
+                    },
+                    |image| released.push(image.id)
+                )
+                .is_err()
+        );
+        assert!(released.is_empty());
+        assert_eq!(cache.image.as_ref().unwrap().1.id, image.id);
+        let hit = cache.get(key, |image| released.push(image.id)).unwrap();
+        assert_eq!(hit.id, image.id);
+        cache.release(|image| released.push(image.id));
+        cache.release(|image| released.push(image.id));
+        assert_eq!(released, [image.id]);
+    }
     #[test]
     fn css_gradient_projection_retains_three_stops_and_magic_corners() {
         let p = Palette::new(false, WeatherAtmosphere::Rain);
