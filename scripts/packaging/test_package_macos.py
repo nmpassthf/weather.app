@@ -90,7 +90,7 @@ class PackageMacosTests(unittest.TestCase):
         self.assertEqual(info['CFBundleIdentifier'], 'dev.weather.desktop')
         self.assertEqual(info['CFBundleExecutable'], 'weather.app')
         self.assertEqual(info['CFBundleShortVersionString'], '0.1.4')
-        self.assertEqual(info['LSMinimumSystemVersion'], '11.0')
+        self.assertEqual(info['LSMinimumSystemVersion'], '14.0')
         self.assertEqual([p.name for p in (app / 'MacOS').iterdir()], ['weather.app'])
         self.assertEqual((app / 'Resources' / 'icon.icns').read_bytes(),
                          (ROOT / 'weather-renderer/gui-assets/bundle-icons/icon.icns').read_bytes())
@@ -99,7 +99,7 @@ class PackageMacosTests(unittest.TestCase):
         self.assertTrue((self.out / 'Weather.app.zip').is_file())
         self.assertTrue((self.out / 'Weather_0.1.4_aarch64-apple-darwin.dmg').is_file())
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
-        self.assertEqual([c[1] for c in calls if c[0] == 'build-minimum'], ['11.0'])
+        self.assertEqual([c[1] for c in calls if c[0] == 'build-minimum'], ['14.0'])
         sign = next(i for i, c in enumerate(calls) if c[:2] == ['codesign', '--force'])
         archive = next(i for i, c in enumerate(calls) if c[:2] == ['ditto', '-c'])
         self.assertLess(sign, archive)
@@ -130,11 +130,11 @@ class PackageMacosTests(unittest.TestCase):
                'RUST_TARGET': 'aarch64-apple-darwin', 'MANIFEST_TARGET': 'fixture',
                'EXPECTED_ARCHS': 'arm64', 'EXPECTED_ARCH_COUNT': '1'}
         for overrides, expected in (
-            ({}, '11.0'),
+            ({}, '14.0'),
             ({'MACOSX_DEPLOYMENT_TARGET': '12.0'}, '12.0'),
             ({'GPUI_MACOSX_DEPLOYMENT_TARGET': '13.0'}, '13.0'),
             ({'MACOSX_DEPLOYMENT_TARGET': '12.0', 'GPUI_MACOSX_DEPLOYMENT_TARGET': '13.0'}, '13.0'),
-            ({'MACOSX_DEPLOYMENT_TARGET': '', 'GPUI_MACOSX_DEPLOYMENT_TARGET': ''}, '11.0'),
+            ({'MACOSX_DEPLOYMENT_TARGET': '', 'GPUI_MACOSX_DEPLOYMENT_TARGET': ''}, '14.0'),
         ):
             with self.subTest(overrides=overrides):
                 result = subprocess.run(['bash', str(wrapper)], cwd=self.base,
