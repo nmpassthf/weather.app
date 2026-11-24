@@ -644,7 +644,8 @@ impl Charts {
             })
             .track_focus(&self.focus[slot])
             .when(daily, |d| {
-                d.border_1()
+                d.hover_listener_mode(daily::Inspector::HOVER_MODE)
+                    .border_1()
                     .border_color(rgb(if self.focus[slot].is_focused(window) {
                         0xef7459
                     } else {
@@ -681,15 +682,15 @@ impl Charts {
                 this.pointer(daily, e.position, cx)
             }))
             .on_hover(cx.listener(move |this, hovered, window, cx| {
-                if !hovered
-                    && (!daily
-                        || (!window.last_input_was_keyboard() && !window.last_input_was_touch()))
-                {
-                    if daily {
-                        this.daily_inspector.hide();
-                    } else {
-                        this.recent_selected = None;
+                if daily {
+                    if this
+                        .daily_inspector
+                        .physical_hover_changed(*hovered, window.last_input_was_touch())
+                    {
+                        cx.notify();
                     }
+                } else if !hovered {
+                    this.recent_selected = None;
                     cx.notify();
                 }
             }))

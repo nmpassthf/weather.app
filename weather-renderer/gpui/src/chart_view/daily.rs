@@ -22,6 +22,17 @@ pub(super) struct Inspector {
     focused: bool,
 }
 impl Inspector {
+    // Keep GPUI's physical hover edge across keyboard frames, rather than
+    // ignoring a synthetic false after the backend has already stored it.
+    pub(super) const HOVER_MODE: gpui_kit::HoverListenerMode =
+        gpui_kit::HoverListenerMode::InputModalityIndependent;
+
+    pub(super) fn physical_hover_changed(&mut self, hovered: bool, touch_input: bool) -> bool {
+        // The hover listener also receives real MouseExit, which can retain
+        // Keyboard modality. Do not require Mouse modality to accept its false.
+        // Touch hover changes must not cancel the separate long-press inspector.
+        !hovered && !touch_input && self.hide()
+    }
     pub(super) fn sync(&mut self, rows: &[DailyTemperaturePoint]) {
         if self.active_index(rows).is_none() {
             self.active_date = rows
@@ -726,6 +737,66 @@ mod tests {
                 ..row(Some(day as f64), Some(-(day as f64)))
             })
             .collect()
+    }
+
+    #[test]
+    fn daily_physical_hover_preserves_keyboard_entry_then_hides_on_first_outside_move() {
+        // This is the exact mode supplied to the production daily Div. Its
+        // private backend hit-testing needs Window and is verified statically,
+        // not reimplemented here or claimed as native event dispatch coverage.
+        assert_eq!(
+            Inspector::HOVER_MODE,
+            gpui_kit::HoverListenerMode::InputModalityIndependent
+        );
+        let rows = inspection_rows();
+        let mut state = Inspector::default();
+        let mut viewport = crate::chart_model::Viewport {
+            intervals: 2.,
+            ..Default::default()
+        };
+        viewport.set(&rows, 1.25);
+        let anchor = viewport.clone();
+        state.sync(&rows);
+        state.show(&rows, 3);
+        assert!(!state.physical_hover_changed(true, false)); // mouse inside
+        assert!(state.keyboard_dispatched(&rows, true, false));
+        // Independent mode keeps the same physical true through the keyboard
+        // render; there is no synthetic false for the application to swallow.
+        assert!(!state.physical_hover_changed(true, false));
+        assert_eq!(state.visible_index(&rows), Some(3));
+        assert!(state.physical_hover_changed(false, false)); // first outside move
+        let selected = state.visible_index(&rows);
+        assert_eq!(selected, None);
+        assert_eq!(state.active_date.as_deref(), Some("2026-11-04"));
+        assert_eq!(viewport, anchor);
+        let g = geometry(320., rows.len());
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        assert!(inspector_paths(&g, &rows, selected, Extent::default(), p).is_empty());
+        assert!(TooltipContent::selected(&rows, selected, None).is_none());
+    }
+
+    #[test]
+    fn daily_physical_hover_accepts_mouse_exit_with_keyboard_modality_not_touch_hover() {
+        let rows = inspection_rows();
+        let mut state = Inspector::default();
+        state.sync(&rows);
+        state.physical_hover_changed(true, false);
+        state.keyboard_dispatched(&rows, true, false);
+        // Locked GPUI's hover MouseExit listener calls update_hover(false)
+        // even while last_input_was_keyboard remains true. The production
+        // handler only asks last_input_was_touch, which is false for Keyboard.
+        assert!(state.physical_hover_changed(false, false));
+        assert_eq!(state.visible_index(&rows), None);
+        assert_eq!(state.active_index(&rows), Some(2));
+        let mut touch = super::super::ChartTouch::default();
+        let serial = touch.start(true, 20., 30.);
+        assert!(touch.activate(true, serial).is_some());
+        state.show(&rows, 3);
+        assert!(!state.physical_hover_changed(false, true));
+        assert_eq!(state.visible_index(&rows), Some(3));
+        assert!(touch.active(true));
+        assert!(!state.focus_changed(&rows, false, false, touch.active(true)));
+        assert_eq!(state.visible_index(&rows), Some(3));
     }
 
     #[test]
