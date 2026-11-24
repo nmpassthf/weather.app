@@ -1091,12 +1091,6 @@ pub(crate) fn render(
                 .id("daily-chart-slot")
                 .min_w_0()
                 .mt(px(14.))
-                .p(px(22.))
-                .border_1()
-                .border_color(p.line)
-                .bg(p.solid)
-                .rounded(px(22.))
-                .rounded_tr(px(8.))
                 .child(charts),
         )
 }

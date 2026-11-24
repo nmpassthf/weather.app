@@ -2,8 +2,8 @@
 mod recent;
 
 use chrono::{Datelike, Local};
-use gpui_kit::{base::Disableable, component::button::Button, prelude::*, *};
 use gpui_kit::{base::plot::PathCache, component::ActiveTheme};
+use gpui_kit::{prelude::*, *};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -898,25 +898,141 @@ impl Charts {
             )
     }
 }
+// Daily card surface only: legacy styles.css .daily-temperature-* (3e9ba8c).
+// The enclosing weather slot owns placement, not another card border/fill.
+fn daily_card_surface(p: crate::legacy_style::Palette) -> Div {
+    div()
+        .min_w_0()
+        .p(px(16.))
+        .border_1()
+        .border_color(p.line)
+        .bg(p.surface_muted.opacity(0.80))
+        .text_color(p.text)
+        .rounded(px(16.))
+        .rounded_br(px(5.))
+}
+
+fn daily_source(history: &History) -> &'static str {
+    if let Some(request) = &history.pending {
+        if request.before.is_some() {
+            "正在加载更早历史…"
+        } else {
+            "正在读取历史…"
+        }
+    } else if history.error.is_some() {
+        if history.points.is_empty() {
+            // Legacy leaves the first-request source unchanged on failure.
+            "正在读取历史…"
+        } else {
+            "历史分段加载失败 · 可重试滑动"
+        }
+    } else if history.initialized {
+        if history.more {
+            "DB 历史分段加载 · 最新预报"
+        } else {
+            "DB 全部历史 · 最新预报"
+        }
+    } else {
+        "DB 历史 · 最新预报"
+    }
+}
+
+fn daily_header(source: &'static str, p: crate::legacy_style::Palette) -> Div {
+    use crate::legacy_style::{kicker, label};
+    div()
+        .flex()
+        .min_w_0()
+        .items_end()
+        .justify_between()
+        .gap(px(16.))
+        .mb(px(10.))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(kicker("历史与预测", p))
+                .child(label("每日最高 / 最低气温", 13., 700.)),
+        )
+        .child(
+            label(source, 9., 400.)
+                .id("daily-source")
+                .role(Role::Status)
+                .flex_shrink_0()
+                .text_color(p.muted),
+        )
+}
+
+fn daily_empty_state(history: &History) -> (bool, String) {
+    if let Some(error) = &history.error {
+        (false, format!("气温历史读取失败：{error}"))
+    } else if history.pending.is_some() {
+        (true, "—".into())
+    } else {
+        (false, "暂无历史/预报气温数据".into())
+    }
+}
+
+fn daily_placeholder(loading: bool, text: String, p: crate::legacy_style::Palette) -> Div {
+    div()
+        .text_color(p.muted)
+        .when(loading, |d| {
+            d.h(px(108.)).flex().items_center().justify_center()
+        })
+        .when(!loading, |d| d.my(px(20.)).text_size(px(11.)).text_center())
+        .child(text)
+}
+
+fn daily_legend(p: crate::legacy_style::Palette) -> Div {
+    div()
+        .flex()
+        .gap(px(12.))
+        .mt(px(6.))
+        .pl(px(28.))
+        .text_size(px(10.))
+        .text_color(p.muted)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(5.))
+                .child(daily_swatch(p.warning))
+                .child("最高温")
+                .child(daily_swatch(p.accent).ml(px(5.)))
+                .child("最低温"),
+        )
+        .child(div().opacity(0.78).child("左右滑动 · 悬停 / 长按查看"))
+}
+
+fn daily_swatch(color: Hsla) -> Div {
+    div()
+        .w(px(13.))
+        .h(px(3.))
+        .flex_shrink_0()
+        .rounded_full()
+        .bg(color)
+}
+
 impl Render for Charts {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use crate::legacy_style::{Palette, ShellControl, shell_button};
         let daily_empty = self.daily_extent.is_none();
-        div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                div()
-                    .text_xl()
-                    .child("每日最高 / 最低温度 · 橙色最高 / 蓝色最低"),
-            )
+        let p = Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
+        let (loading, empty_text) = daily_empty_state(&self.history);
+        daily_card_surface(p)
+            .child(daily_header(daily_source(&self.history), p))
+            // Migration controls have no legacy daily DOM counterparts. Retain
+            // their callbacks/guards, with the existing legacy quiet-button skin
+            // and reviewed keyboard-visible focus policy, not Kit defaults.
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap_2()
+                    .mb(px(10.))
                     .child(
-                        Button::new("history-load")
-                            .label(if self.history.error.is_some() {
+                        shell_button("history-load", p, ShellControl::Quiet, window, cx)
+                            .child(if self.history.error.is_some() {
                                 "历史加载失败 · 重试"
                             } else if self.history.pending.is_some() {
                                 "正在加载历史…"
@@ -935,8 +1051,8 @@ impl Render for Charts {
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(LoadHistory))),
                     )
                     .child(
-                        Button::new("chart-zoom-in")
-                            .label("放大")
+                        shell_button("chart-zoom-in", p, ShellControl::Quiet, window, cx)
+                            .child("放大")
                             .disabled(daily_empty)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.viewport.intervals = (this.viewport.intervals / 1.25).max(1.);
@@ -944,8 +1060,8 @@ impl Render for Charts {
                             })),
                     )
                     .child(
-                        Button::new("chart-zoom-out")
-                            .label("缩小")
+                        shell_button("chart-zoom-out", p, ShellControl::Quiet, window, cx)
+                            .child("缩小")
                             .disabled(daily_empty)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.viewport.intervals = (this.viewport.intervals * 1.25).min(60.);
@@ -953,17 +1069,28 @@ impl Render for Charts {
                             })),
                     ),
             )
-            .when_some(self.history.error.clone(), |d, e| {
-                d.child(format!("历史读取失败，保留已有数据：{e}"))
-            })
-            .when(daily_empty, |d| {
-                d.child(if self.history.pending.is_some() {
-                    "正在读取历史与预报…"
-                } else {
-                    "暂无历史 / 预报温度数据"
-                })
-            })
-            .when(!daily_empty, |d| d.child(self.plot(true, window, cx)))
+            .child(
+                div()
+                    .relative()
+                    .min_w_0()
+                    .min_h(px(184.))
+                    .when(daily_empty, |d| {
+                        d.child(daily_placeholder(loading, empty_text, p))
+                    })
+                    .when(!daily_empty, |d| {
+                        d.child(self.plot(true, window, cx))
+                            .child(daily_legend(p))
+                            .when_some(self.history.error.clone(), |d, error| {
+                                // Preserve the existing visible error detail;
+                                // legacy used a toast, outside this surface batch.
+                                d.child(daily_placeholder(
+                                    false,
+                                    format!("更早气温历史加载失败：{error}"),
+                                    p,
+                                ))
+                            })
+                    }),
+            )
             .child(
                 div()
                     .id("daily-inspector")
@@ -984,6 +1111,116 @@ mod tests {
     use std::sync::Arc;
     use weather_gui_core::GuiEngineEvent;
     use weather_schema::{PassedWeatherChart, StationRef, WeatherSnapshot};
+
+    // Ordinary CPU tests of the same builders consumed by Charts::render.
+    // No App, Window, platform, runtime bridge or graphical harness is created.
+    #[test]
+    fn daily_surface_legacy_card_header_legend_and_state_styles() {
+        use crate::legacy_style::Palette;
+        use gpui_kit::Styled;
+        use weather_gui_core::presentation::weather::WeatherAtmosphere;
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Rain);
+            let mut card = super::daily_card_surface(p);
+            let style = card.style();
+            assert_eq!(style.padding.top, Some(px(16.).into()));
+            assert_eq!(style.padding.right, Some(px(16.).into()));
+            assert_eq!(style.border_widths.top, Some(px(1.).into()));
+            assert_eq!(style.border_color, Some(p.line));
+            assert_eq!(style.background, Some(p.surface_muted.opacity(0.80).into()));
+            assert_eq!(style.text.color, Some(p.text));
+            assert_eq!(style.corner_radii.top_left, Some(px(16.).into()));
+            assert_eq!(style.corner_radii.top_right, Some(px(16.).into()));
+            assert_eq!(style.corner_radii.bottom_left, Some(px(16.).into()));
+            assert_eq!(style.corner_radii.bottom_right, Some(px(5.).into()));
+            assert!(
+                style.box_shadow.is_none(),
+                "legacy daily block has no shadow"
+            );
+
+            let mut header = super::daily_header(super::daily_source(&History::default()), p);
+            assert_eq!(header.style().gap.width, Some(px(16.).into()));
+            assert_eq!(header.style().margin.bottom, Some(px(10.).into()));
+            let mut legend = super::daily_legend(p);
+            assert_eq!(legend.style().gap.width, Some(px(12.).into()));
+            assert_eq!(legend.style().margin.top, Some(px(6.).into()));
+            assert_eq!(legend.style().padding.left, Some(px(28.).into()));
+            assert_eq!(legend.style().text.color, Some(p.muted));
+            for color in [p.warning, p.accent] {
+                let mut swatch = super::daily_swatch(color);
+                assert_eq!(swatch.style().size.width, Some(px(13.).into()));
+                assert_eq!(swatch.style().size.height, Some(px(3.).into()));
+                assert_eq!(swatch.style().background, Some(color.into()));
+            }
+            let mut loading = super::daily_placeholder(true, "—".into(), p);
+            assert_eq!(loading.style().size.height, Some(px(108.).into()));
+            assert_eq!(loading.style().text.color, Some(p.muted));
+            let mut empty = super::daily_placeholder(false, "empty".into(), p);
+            assert_eq!(empty.style().margin.top, Some(px(20.).into()));
+            assert_eq!(empty.style().margin.bottom, Some(px(20.).into()));
+            assert_eq!(empty.style().text.color, Some(p.muted));
+        }
+    }
+
+    #[test]
+    fn daily_surface_source_and_empty_copy_follow_real_history_transitions() {
+        use super::{daily_empty_state, daily_source};
+        use weather_schema::{DailyTemperaturePoint, GetTemperatureHistoryResponse};
+        let mut h = History::default();
+        h.reset(Some("北京".into()));
+        assert_eq!(daily_source(&h), "DB 历史 · 最新预报");
+        assert_eq!(
+            daily_empty_state(&h),
+            (false, "暂无历史/预报气温数据".into())
+        );
+        let request = h.begin().unwrap();
+        assert_eq!(daily_source(&h), "正在读取历史…");
+        assert_eq!(daily_empty_state(&h), (true, "—".into()));
+        h.complete(&request, Err("timeout".into()));
+        assert_eq!(daily_source(&h), "正在读取历史…");
+        assert_eq!(
+            daily_empty_state(&h),
+            (false, "气温历史读取失败：timeout".into())
+        );
+        let retry = h.begin().unwrap();
+        assert_eq!(daily_empty_state(&h), (true, "—".into()));
+        h.complete(
+            &retry,
+            Ok(GetTemperatureHistoryResponse {
+                points: vec![DailyTemperaturePoint {
+                    date: "2026-11-10".into(),
+                    max_temperature: Some(10.),
+                    min_temperature: Some(0.),
+                    forecast: false,
+                }],
+                has_more_history: true,
+                next_before_date: Some("2026-11-09".into()),
+            }),
+        );
+        assert_eq!(daily_source(&h), "DB 历史分段加载 · 最新预报");
+        let next = h.begin().unwrap();
+        assert_eq!(daily_source(&h), "正在加载更早历史…");
+        h.complete(&next, Err("timeout".into()));
+        assert_eq!(daily_source(&h), "历史分段加载失败 · 可重试滑动");
+        assert_eq!(
+            h.points.len(),
+            1,
+            "presentation cannot discard loaded points"
+        );
+        let retry = h.begin().unwrap();
+        assert_eq!(retry.before, next.before);
+        h.complete(&retry, Ok(GetTemperatureHistoryResponse::default()));
+        assert_eq!(daily_source(&h), "DB 全部历史 · 最新预报");
+        assert_eq!(h.points.len(), 1);
+        h.reset(Some("上海".into()));
+        let request = h.begin().unwrap();
+        h.complete(&request, Ok(GetTemperatureHistoryResponse::default()));
+        assert_eq!(daily_source(&h), "DB 全部历史 · 最新预报");
+        assert_eq!(
+            daily_empty_state(&h),
+            (false, "暂无历史/预报气温数据".into())
+        );
+    }
 
     fn weather_event_fixture() -> (DisplayState, WeatherSnapshot, RecentState, Option<String>) {
         let snapshot = WeatherSnapshot {
