@@ -74,10 +74,16 @@ impl Entrance {
             self.cancel();
             return EntranceFrame::finished();
         }
-        let spacing = geometry.metrics().spacing;
-        if self.metrics.as_ref().is_none_or(|m| m.spacing != spacing) {
+        let coordinates = PaintCoordinates::new(geometry);
+        if self
+            .metrics
+            .as_ref()
+            .is_none_or(|m| m.coordinates != coordinates)
+        {
             self.metrics = Some(std::rc::Rc::new(EntranceMetrics::new(
-                rows, spacing, extent,
+                rows,
+                coordinates,
+                extent,
             )));
         }
         let metrics = self.metrics.as_ref().unwrap().clone();
@@ -108,41 +114,48 @@ impl Entrance {
 /// One length per genuine M/L subpath; dash phase restarts at every M. The
 /// dasharray length is the SUM of all subpath lengths, never viewport width.
 struct EntranceMetrics {
-    spacing: f32,
+    coordinates: PaintCoordinates,
+    points: Vec<[Option<Point<Pixels>>; 2]>,
     distances: Vec<[Option<f32>; 2]>,
     total: [f32; 2],
 }
 impl EntranceMetrics {
-    fn new(rows: &[DailyTemperaturePoint], spacing: f32, extent: Extent) -> Self {
+    fn new(rows: &[DailyTemperaturePoint], coordinates: PaintCoordinates, extent: Extent) -> Self {
+        // Cache the full serialized M/L endpoints once, not once per animation frame.
+        let points: Vec<_> = rows
+            .iter()
+            .enumerate()
+            .map(|(i, row)| {
+                let x = px(coordinates.x(i));
+                [row.max_temperature, row.min_temperature]
+                    .map(|v| v.map(|v| point(x, px(paint_y(extent, v)))))
+            })
+            .collect();
         let mut distances = vec![[None; 2]; rows.len()];
         let mut total = [0.; 2];
         for series in 0..2 {
-            let mut previous = None;
+            let mut previous: Option<Point<Pixels>> = None;
             let mut distance = 0.;
-            for (i, row) in rows.iter().enumerate() {
-                let value = if series == 0 {
-                    row.max_temperature
-                } else {
-                    row.min_temperature
-                };
-                if let Some(value) = value {
-                    let next_y = f32::from(y(extent, value));
-                    if let Some(previous_y) = previous {
-                        let length = spacing.hypot(next_y - previous_y);
+            for (i, pair) in points.iter().enumerate() {
+                if let Some(next) = pair[series] {
+                    if let Some(previous) = previous {
+                        let length =
+                            f32::from(next.x - previous.x).hypot(f32::from(next.y - previous.y));
                         distance += length;
                         total[series] += length;
                     } else {
                         distance = 0.;
                     }
                     distances[i][series] = Some(distance);
-                    previous = Some(next_y);
+                    previous = Some(next);
                 } else {
                     previous = None;
                 }
             }
         }
         Self {
-            spacing,
+            coordinates,
+            points,
             distances,
             total,
         }
@@ -161,6 +174,27 @@ impl EntranceFrame {
             metrics: None,
             running: false,
         }
+    }
+    /// Production lines and ordinary circles share the cached serialized endpoints.
+    /// Translation remains raw; revealed partial endpoints are never serialized again.
+    pub(super) fn project(
+        &self,
+        geometry: &super::PlotGeometry,
+        rows: &[DailyTemperaturePoint],
+        extent: Extent,
+        index: usize,
+        value: f64,
+    ) -> Point<Pixels> {
+        let content = if let Some(metrics) = &self.metrics {
+            let series = usize::from(rows[index].max_temperature != Some(value));
+            metrics.points[index][series].expect("genuine series point")
+        } else {
+            point(
+                px(PaintCoordinates::new(geometry).x(index)),
+                px(paint_y(extent, value)),
+            )
+        };
+        paint_screen(geometry, content)
     }
     fn line_opacity(&self, series: usize) -> f32 {
         0.45 + 0.55 * self.progress[series]
@@ -341,8 +375,8 @@ impl InspectorFade {
         // Never reinterpret a retained index after history is prepended.
         let index = rows.binary_search_by(|p| p.date.cmp(&row.date)).ok()?;
         Some((
-            point(geometry.x(index as f32), geometry.bounds.top()),
-            [row.max_temperature, row.min_temperature].map(|v| v.map(|v| f32::from(y(extent, v)))),
+            point(paint_x(geometry, index), geometry.bounds.top()),
+            [row.max_temperature, row.min_temperature].map(|v| v.map(|v| paint_y(extent, v))),
         ))
     }
 }
@@ -415,6 +449,8 @@ fn inspector_raster(key: InspectorKey) -> anyhow::Result<std::sync::Arc<RenderIm
         format!("rgb({}%,{}%,{}%)", c.r * 100., c.g * 100., c.b * 100.)
     };
     let x = INSPECTOR_WIDTH / 2.;
+    // The strip stays at local cx=10.5; image_bounds puts that center at the
+    // content-serialized anchor. Key ys are already serialized, before DPI.
     let p = key.palette;
     let mut svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{INSPECTOR_WIDTH}" height="{HEIGHT}"><path d="M{x} 8V116" fill="none" stroke="{}" stroke-opacity="{}" stroke-dasharray="3 3"/>"#,
@@ -607,6 +643,57 @@ const GRID_Y: [f32; 3] = [110., 63., 16.];
 /// Legacy scaleY: constant data sits on the bottom, not the midpoint.
 pub(super) fn y(extent: Extent, value: f64) -> Pixels {
     px((110. - (value - extent.min) / (extent.max - extent.min).max(1.) * 94.) as f32)
+}
+
+/// Paint-only legacy binary64 expressions for the current logical width/intervals.
+/// Never derive these from rounded f32 spacing, or feed them back into controls.
+#[derive(Clone, Copy, PartialEq)]
+struct PaintCoordinates {
+    spacing: f64,
+    width: f64,
+    len: usize,
+}
+impl PaintCoordinates {
+    fn new(geometry: &super::PlotGeometry) -> Self {
+        let width = f64::from(f32::from(geometry.bounds.size.width))
+            .max(1.)
+            .max(320.);
+        let spacing = (width - 60.).max(1.) / f64::from(geometry.intervals).max(1.);
+        Self {
+            spacing,
+            width: width.max(60. + geometry.len.saturating_sub(1) as f64 * spacing),
+            len: geometry.len,
+        }
+    }
+    fn raw_x(self, index: usize) -> f64 {
+        if self.len == 1 {
+            self.width / 2.
+        } else {
+            30. + index as f64 * self.spacing
+        }
+    }
+    fn x(self, index: usize) -> f32 {
+        paint_decimal(self.raw_x(index))
+    }
+}
+fn paint_decimal(value: f64) -> f32 {
+    crate::weather_view::value(Some(value), "", 1)
+        .parse()
+        .expect("finite daily SVG coordinate")
+}
+fn paint_y(extent: Extent, value: f64) -> f32 {
+    paint_decimal(110. - (value - extent.min) / (extent.max - extent.min).max(1.) * 94.)
+}
+fn paint_screen(geometry: &super::PlotGeometry, content: Point<Pixels>) -> Point<Pixels> {
+    geometry.bounds.origin
+        + (content - point(px(geometry.metrics().scroll(geometry.start)), px(0.)))
+}
+fn paint_x(geometry: &super::PlotGeometry, index: usize) -> Pixels {
+    paint_screen(
+        geometry,
+        point(px(PaintCoordinates::new(geometry).x(index)), px(0.)),
+    )
+    .x
 }
 
 /// The old showIndex reads the real selected row, never a projected/interpolated value.
@@ -813,17 +900,21 @@ pub(super) fn forecast_annotation(
     let Some(index) = first_forecast.filter(|&i| i < len) else {
         return None;
     };
-    let content = grid_bounds(geometry, len);
-    let boundary = if index == 0 {
-        content.left() - px(25.)
+    let coordinates = PaintCoordinates::new(geometry);
+    let raw_boundary = if index == 0 {
+        0.
     } else {
-        (geometry.x(index as f32 - 1.) + geometry.x(index as f32)) / 2.
+        (coordinates.raw_x(index - 1) + coordinates.raw_x(index)) / 2.
     };
+    let boundary = paint_screen(geometry, point(px(paint_decimal(raw_boundary)), px(0.))).x;
     let annotation = annotation_bounds(geometry.bounds);
     let region = fill(
-        Bounds::from_corners(
+        Bounds::new(
             point(boundary, annotation.top()),
-            point(content.right() + px(12.), annotation.bottom()),
+            size(
+                px(paint_decimal(coordinates.width - raw_boundary)),
+                annotation.size.height,
+            ),
         ),
         palette.accent.opacity(0.06),
     );
@@ -844,7 +935,7 @@ pub(super) fn guide_paths(
         .map(|i| {
             annotation_dashes(
                 annotation_bounds(geometry.bounds),
-                geometry.x(i as f32),
+                paint_x(geometry, i),
                 3.,
                 palette.accent.opacity(0.58),
             )
@@ -878,8 +969,8 @@ pub(super) fn inspector_paths(
             continue;
         };
         let center = point(
-            geometry.x(index as f32),
-            geometry.bounds.top() + y(extent, value),
+            paint_x(geometry, index),
+            geometry.bounds.top() + px(paint_y(extent, value)),
         );
         for (radius, stroke, color) in [
             (7., None, palette.solid.opacity(0.95)),
@@ -978,7 +1069,11 @@ fn date_labels(
         .map(|(i, row)| {
             Text::new(
                 multi_day_date_label(Some(&row.date), today),
-                point(geometry.x(i as f32) - geometry.bounds.left(), px(137.)),
+                point(
+                    px(PaintCoordinates::new(geometry).x(i)
+                        - geometry.metrics().scroll(geometry.start)),
+                    px(137.),
+                ),
                 palette.muted,
             )
             .font_size(px(8.))
@@ -1316,7 +1411,7 @@ mod tests {
                 rows.len() - 1,
                 |i, v| {
                     projected.borrow_mut().push((rows[i].date.clone(), v));
-                    point(g.x(i as f32), y(extent, v))
+                    EntranceFrame::finished().project(&g, rows, extent, i, v)
                 },
                 palette,
             );
@@ -1705,8 +1800,12 @@ mod tests {
             row(Some(30.), None),
         ];
         let g = geometry(320., rows.len());
-        let spacing = 65.;
-        let metrics = std::rc::Rc::new(EntranceMetrics::new(&rows, spacing, entrance_extent()));
+        let spacing: f32 = 65.;
+        let metrics = std::rc::Rc::new(EntranceMetrics::new(
+            &rows,
+            PaintCoordinates::new(&g),
+            entrance_extent(),
+        ));
         let segment_length = spacing.hypot(23.5);
         assert!((metrics.total[0] - segment_length * 2.).abs() < 0.001);
         assert_eq!(metrics.total[1], 130.);
@@ -1760,10 +1859,13 @@ mod tests {
         ];
         let p = Palette::new(false, WeatherAtmosphere::Unknown);
         for width in [61., 320.] {
-            let g = geometry(width, rows.len());
+            let mut g = geometry(width, rows.len());
+            if width == 61. {
+                g.intervals = 1040.;
+            } // actual 0.25px spacing below the design floor
             let metrics = std::rc::Rc::new(EntranceMetrics::new(
                 &rows,
-                (width - 60.) / 4.,
+                PaintCoordinates::new(&g),
                 entrance_extent(),
             ));
             let frame = EntranceFrame {
@@ -2441,6 +2543,227 @@ mod tests {
         assert_eq!(state.visible_index(&rows), Some(0));
     }
 
+    #[test]
+    fn daily_coordinate_precision_real_consumers() {
+        let rows: Vec<_> = [3., 1., 2., 3.]
+            .into_iter()
+            .enumerate()
+            .map(|(i, high)| DailyTemperaturePoint {
+                date: format!("2026-11-{:02}", i + 1),
+                max_temperature: Some(high),
+                min_temperature: Some(0.),
+                forecast: i > 0,
+            })
+            .collect();
+        let mut g = geometry(640., rows.len());
+        g.bounds.origin = point(px(0.), px(0.));
+        let extent = Extent { min: 0., max: 3. };
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        let mut fade = InspectorFade::default();
+        fade.sample(Some(&rows[1]), std::time::Instant::now(), false);
+        let (anchor, ys) = fade.geometry(&g, &rows, extent).unwrap();
+        assert_eq!(anchor.x, px("223.3".parse().unwrap()));
+        assert_eq!(ys, [Some("78.7".parse().unwrap()), Some(110.)]);
+        let labels = date_labels(&g, &rows, 0, 3, None, p);
+        assert_eq!(labels[1].origin, point(px(223.3), px(137.)));
+        let forecast = forecast_annotation(&g, rows.len(), Some(1), p).unwrap();
+        assert_eq!(forecast.region.bounds.left(), px(126.7));
+        assert_eq!(forecast.region.bounds.size.width, px(513.3));
+        let frame = EntranceFrame::finished();
+        let painted = frame.project(&g, &rows, extent, 1, 1.);
+        assert_eq!(painted, point(px(223.3), px(78.7)));
+        let recorded = std::cell::RefCell::new(Vec::new());
+        let output = animated_paths(
+            &rows,
+            0,
+            3,
+            |i, v| {
+                let at = frame.project(&g, &rows, extent, i, v);
+                recorded.borrow_mut().push(at);
+                at
+            },
+            p,
+            &frame,
+        );
+        assert_eq!(
+            recorded
+                .borrow()
+                .iter()
+                .filter(|&&at| at == painted)
+                .count(),
+            2
+        );
+        assert_eq!(output.len(), 18); // two lines, sixteen ordinary marker primitives
+        assert_eq!(output[6].0.bounds.center(), painted); // row1 high fill
+        for scale in [1., 2.] {
+            assert_eq!(
+                output[6].0.scale(scale).bounds.center(),
+                painted.scale(scale)
+            );
+            let key = InspectorKey {
+                ys,
+                scale,
+                palette: p,
+            };
+            let image = inspector_raster(key).unwrap();
+            let bounds = key.image_bounds(anchor, image.size(0));
+            assert_eq!(bounds.left() + px(INSPECTOR_WIDTH / 2.), anchor.x);
+            assert_eq!(ys[0].unwrap() * scale / scale, 78.7);
+            let _consumer = inspector_image(image, bounds, 0.5);
+        }
+    }
+
+    #[test]
+    fn daily_coordinate_precision_translation_raw_controls_and_forecast_width() {
+        let rows: Vec<_> = [3., 1., 2., 3.]
+            .into_iter()
+            .enumerate()
+            .map(|(i, high)| DailyTemperaturePoint {
+                date: format!("2026-11-{:02}", i + 1),
+                max_temperature: Some(high),
+                min_temperature: Some(0.),
+                forecast: i > 0,
+            })
+            .collect();
+        let mut g = geometry(640., rows.len());
+        g.bounds.origin = point(px(10.257), px(20.513));
+        g.start = 0.0017;
+        let metrics = g.metrics();
+        let extent = Extent { min: 0., max: 3. };
+        let frame = EntranceFrame::finished();
+        let at = frame.project(&g, &rows, extent, 1, 1.);
+        let expected = g.bounds.origin + point(px(223.3 - metrics.scroll(g.start)), px(78.7));
+        assert_eq!(at, expected);
+        assert_ne!(at.x, px(paint_decimal(f64::from(f32::from(g.x(1.))))));
+        let raw = tooltip_anchor(&g, &rows, Some(1), extent).unwrap();
+        assert_eq!(raw, point(g.x(1.), g.bounds.top() + y(extent, 1.)));
+        assert_ne!(raw, at);
+        assert_eq!(
+            metrics.hit(f32::from(raw.x - g.bounds.left()), g.start),
+            Some(1)
+        );
+        assert_eq!(metrics.reveal(0., 1), 0.);
+        assert_eq!(metrics.spacing, 580_f32 / 3.);
+        assert_eq!(metrics.content_width, 640.);
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        let labels = date_labels(&g, &rows, 0, 3, None, p);
+        assert_eq!(labels[1].origin.x + g.bounds.left(), at.x);
+        assert_eq!(
+            label_origin(&labels[1], px(23.417), px(6.137), px(1.829)),
+            labels[1].origin - point(px(23.417 / 2.), px((8. - 6.137 - 1.829) / 2. + 6.137))
+        );
+        let mut fade = InspectorFade::default();
+        fade.sample(Some(&rows[1]), std::time::Instant::now(), false);
+        let (anchor, ys) = fade.geometry(&g, &rows, extent).unwrap();
+        assert_eq!(anchor.x, at.x);
+        assert_eq!(ys[0], Some(78.7));
+        let mut cache = InspectorCache::default();
+        for scale in [1., 2.] {
+            let key = InspectorKey {
+                ys,
+                scale,
+                palette: p,
+            };
+            let image = cache.get(key, |_| {}).unwrap();
+            assert!(std::sync::Arc::ptr_eq(
+                &image,
+                &cache.get(key, |_| panic!("same paint key")).unwrap()
+            ));
+            let layout = key.image_bounds(anchor, image.size(0));
+            let shown = INSPECTOR_OBJECT_FIT.get_bounds(layout, image.size(0));
+            assert_eq!(shown.left() + px(10.5), at.x);
+            assert_eq!(shown.top() + px(ys[0].unwrap()), at.y);
+        }
+        g.bounds.size.width = px(640.25);
+        g.bounds.origin = point(px(0.), px(0.));
+        g.start = 0.;
+        let forecast = forecast_annotation(&g, 4, Some(1), p).unwrap();
+        assert_eq!(forecast.region.bounds.left(), px(126.7));
+        assert_eq!(forecast.region.bounds.size.width, px(513.5));
+        assert_ne!(forecast.region.bounds.right(), px(640.3));
+        assert_eq!(forecast.boundary[0].path.bounds.left() + px(0.5), px(126.7));
+        g.len = 1;
+        let single = frame.project(&g, &rows[..1], extent, 0, 3.);
+        assert_eq!(single.x, px(320.1)); // 640.25 / 2, then serialize
+    }
+
+    #[test]
+    fn daily_coordinate_precision_binary64_and_entrance_endpoints() {
+        for (raw, expected) in [
+            (1.25_f64.next_down(), 1.2_f32),
+            (1.25, 1.3),
+            (1.25_f64.next_up(), 1.3),
+            (-1.25, -1.3),
+            (2.55, 2.5),
+            (f64::from_bits(1), 0.),
+            (-f64::from_bits(1), -0.),
+            (-0., 0.),
+        ] {
+            assert_eq!(paint_decimal(raw).to_bits(), expected.to_bits());
+        }
+        let extent = Extent { min: 0., max: 3. };
+        let value = 1.000531914893617_f64.next_up().next_up();
+        assert_eq!(paint_y(extent, value), 78.6);
+        assert_eq!(paint_decimal(f64::from(f32::from(y(extent, value)))), 78.7);
+        let mut g = geometry(640.25, 6);
+        assert_eq!(PaintCoordinates::new(&g).x(3), 378.1);
+        assert_eq!(paint_decimal(f64::from(g.metrics().content_x(3.))), 378.2);
+        g = geometry(640., 4);
+        g.bounds.origin = point(px(0.), px(0.));
+        let rows = [
+            row(Some(3.), Some(0.)),
+            row(Some(1.), Some(0.)),
+            row(None, Some(0.)),
+            row(Some(3.), Some(0.)),
+        ];
+        let metrics = std::rc::Rc::new(EntranceMetrics::new(
+            &rows,
+            PaintCoordinates::new(&g),
+            extent,
+        ));
+        assert_eq!(metrics.points[1][0], Some(point(px(223.3), px(78.7))));
+        assert_eq!(metrics.distances[2][0], None);
+        assert_eq!(metrics.distances[3][0], Some(0.));
+        let length = (223.3_f32 - 30.).hypot(78.7 - 16.);
+        assert_eq!(metrics.total[0], length);
+        assert_eq!(
+            metrics.total[1],
+            (223.3_f32 - 30.) + (416.7_f32 - 223.3) + (610. - 416.7_f32)
+        );
+        assert_ne!(
+            metrics.points[1][1].unwrap().x - metrics.points[0][1].unwrap().x,
+            metrics.points[2][1].unwrap().x - metrics.points[1][1].unwrap().x
+        );
+        let frame = EntranceFrame {
+            progress: [0.137, 0.137],
+            metrics: Some(metrics.clone()),
+            running: true,
+        };
+        let line = [
+            frame.project(&g, &rows, extent, 0, 3.),
+            frame.project(&g, &rows, extent, 1, 1.),
+        ];
+        let partial = frame.revealed_segment(0, 0, &line);
+        let fraction = (length * 0.137) / length;
+        assert_eq!(partial[1], line[0] + (line[1] - line[0]) * fraction);
+        assert_ne!(
+            partial[1].x,
+            px(paint_decimal(f64::from(f32::from(partial[1].x))))
+        );
+        let finished = EntranceFrame::finished();
+        for (i, row) in rows.iter().enumerate() {
+            for v in [row.max_temperature, row.min_temperature]
+                .into_iter()
+                .flatten()
+            {
+                assert_eq!(
+                    frame.project(&g, &rows, extent, i, v),
+                    finished.project(&g, &rows, extent, i, v)
+                );
+            }
+        }
+    }
+
     fn geometry(width: f32, len: usize) -> PlotGeometry {
         PlotGeometry {
             bounds: Bounds::new(point(px(10.), px(20.)), size(px(width), px(HEIGHT))),
@@ -2452,17 +2775,7 @@ mod tests {
 
     fn project(g: &PlotGeometry, i: usize, value: f64) -> Point<Pixels> {
         // Same production projection, with a fixed [-10, 30] extent.
-        point(
-            g.x(i as f32),
-            g.bounds.top()
-                + y(
-                    Extent {
-                        min: -10.,
-                        max: 30.,
-                    },
-                    value,
-                ),
-        )
+        EntranceFrame::finished().project(g, &[], entrance_extent(), i, value)
     }
 
     fn close(actual: Pixels, expected: f32) {
@@ -3260,11 +3573,18 @@ mod tests {
         let labels = date_labels(&g, rows, first, last, None, p);
         let mut fade = InspectorFade::default();
         fade.sample(Some(&rows[6]), std::time::Instant::now(), true);
-        let center = g.x(6.);
-        close(center - g.bounds.left(), 51.666667);
+        let center = paint_x(&g, 6);
+        assert_eq!(
+            center,
+            g.bounds.left() + px(203.3 - g.metrics().scroll(g.start))
+        );
         assert_eq!(labels[6 - first].origin.x + g.bounds.left(), center);
         assert_eq!(fade.geometry(&g, rows, extent).unwrap().0.x, center);
-        assert_eq!(tooltip_anchor(&g, rows, Some(6), extent).unwrap().x, center);
+        assert_eq!(
+            tooltip_anchor(&g, rows, Some(6), extent).unwrap().x,
+            g.x(6.)
+        );
+        assert_ne!(center, g.x(6.));
         let series = paths(rows, first, last, |i, v| project(&g, i, v), p);
         assert!(!series.is_empty());
         let markers = paths(&rows[6..7], 0, 0, |_, v| project(&g, 6, v), p);
@@ -3276,8 +3596,11 @@ mod tests {
             580. - 12. - 5.25 * 260. / 9.,
         );
         let forecast = forecast_annotation(&g, rows.len(), Some(11), p).unwrap();
-        assert_eq!(forecast.region.bounds.left(), (g.x(10.) + g.x(11.)) / 2.);
-        assert_eq!(forecast.region.bounds.right(), grid.right() + px(12.));
+        assert_eq!(
+            forecast.region.bounds.left(),
+            g.bounds.left() + px(333.3 - g.metrics().scroll(g.start))
+        );
+        assert_eq!(forecast.region.bounds.size.width, px(246.7));
         assert_eq!(g.mask().bounds.size.width, px(200.));
         assert_eq!(tooltip_bounds(g.bounds).size.width, px(236.));
         for scale in [1., 2.] {
@@ -3364,7 +3687,7 @@ mod tests {
             false,
         );
         assert!(first.running);
-        assert_eq!(first.metrics.as_ref().unwrap().spacing, 130.);
+        assert_eq!(first.metrics.as_ref().unwrap().coordinates.spacing, 130.);
         let next = effect.sample(
             &geometry(200.5, 3),
             &history.points,
@@ -3477,7 +3800,7 @@ mod tests {
                     label.text.as_ref(),
                     multi_day_date_label(Some(&rows[i].date), today)
                 );
-                assert_eq!(label.origin.x + g.bounds.left(), g.x(i as f32));
+                assert_eq!(label.origin.x + g.bounds.left(), paint_x(&g, i));
                 assert_eq!(label.origin.y, px(137.));
                 assert_eq!(label.font_size, px(8.));
                 assert_eq!(label.color, p.muted);
@@ -3558,7 +3881,7 @@ mod tests {
                 let i = 5 + offset;
                 for value in [-5., -2.5] {
                     let at = point(g.x(i as f32), g.bounds.top() + y(extent, value));
-                    assert_eq!(label.origin.x + g.bounds.left(), at.x);
+                    assert_eq!(label.origin.x + g.bounds.left(), paint_x(&g, i));
                     if g.bounds.contains(&at) {
                         let selected = pointer_selection_rows(
                             at,

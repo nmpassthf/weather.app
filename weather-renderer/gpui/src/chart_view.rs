@@ -633,8 +633,9 @@ impl Charts {
                     );
                 } else {
                     window.with_content_mask(Some(geometry.mask()), |window| {
-                        let x = |index| geometry.x(index);
-                        let y = |v: f64| bounds.top() + daily::y(extent, v);
+                        let entrance = daily_entrance
+                            .as_ref()
+                            .expect("daily prepaint samples entrance");
                         let (first, last) = geometry.metrics().visible_range(geometry.start);
                         if let Some(forecast) = daily::forecast_annotation(
                             &geometry,
@@ -653,11 +654,9 @@ impl Charts {
                             &points,
                             first,
                             last,
-                            |i, v| point(x(i as f32), y(v)),
+                            |i, v| entrance.project(&geometry, &points, extent, i, v),
                             palette,
-                            daily_entrance
-                                .as_ref()
-                                .expect("daily prepaint samples entrance"),
+                            entrance,
                         ) {
                             window.paint_path(path, color);
                         }
