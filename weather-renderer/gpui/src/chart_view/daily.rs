@@ -74,7 +74,7 @@ impl Entrance {
             self.cancel();
             return EntranceFrame::finished();
         }
-        let spacing = (width - 60.).max(1.) / geometry.intervals;
+        let spacing = geometry.metrics().spacing;
         if self.metrics.as_ref().is_none_or(|m| m.spacing != spacing) {
             self.metrics = Some(std::rc::Rc::new(EntranceMetrics::new(
                 rows, spacing, extent,
@@ -941,19 +941,12 @@ pub(super) fn axis(extent: Extent, palette: Palette) -> impl IntoElement {
 }
 
 /// Content-space grid ends scroll with the same spacing as the real points.
-/// The existing sub-320px horizontal model is intentionally not changed here.
 fn grid_bounds(geometry: &super::PlotGeometry, len: usize) -> Bounds<Pixels> {
-    let width = f32::from(geometry.bounds.size.width);
-    let spacing = (width - 60.).max(1.) / geometry.intervals;
-    let scroll = if geometry.singleton {
-        0.
-    } else {
-        geometry.start * spacing
-    };
-    let content_width = width.max(60. + len.saturating_sub(1) as f32 * spacing);
+    debug_assert_eq!(geometry.len, len);
+    let metrics = geometry.metrics();
     Bounds::new(
-        geometry.bounds.origin + point(px(25. - scroll), px(0.)),
-        size(px(content_width - 37.), px(HEIGHT)),
+        geometry.bounds.origin + point(px(25. - metrics.scroll(geometry.start)), px(0.)),
+        size(px(metrics.content_width - 37.), px(HEIGHT)),
     )
 }
 
@@ -2009,7 +2002,7 @@ mod tests {
             intervals: 2.,
             ..Default::default()
         };
-        viewport.set(&rows, 1.25);
+        viewport.set(&rows, 1.25, 320.);
         let anchor = viewport.clone();
         state.sync(&rows);
         state.show(&rows, 3);
@@ -2133,7 +2126,7 @@ mod tests {
             intervals: 2.,
             ..Default::default()
         };
-        viewport.set(&rows, 1.25);
+        viewport.set(&rows, 1.25, 320.);
         let saved = viewport.clone();
         let mut state = Inspector::default();
         state.sync(&rows);
@@ -2170,7 +2163,7 @@ mod tests {
             intervals: 2.,
             ..Default::default()
         };
-        viewport.set(&rows, 1.25);
+        viewport.set(&rows, 1.25, 320.);
         let anchor = viewport.clone();
         rows.insert(
             0,
@@ -2241,7 +2234,7 @@ mod tests {
             bounds: Bounds::new(point(px(10.), px(20.)), size(px(width), px(HEIGHT))),
             start: 0.,
             intervals: len.saturating_sub(1).max(1) as f32,
-            singleton: len == 1,
+            len,
         }
     }
 
@@ -2362,7 +2355,7 @@ mod tests {
                 bounds: Bounds::new(point(px(80.), px(plot_top)), size(px(360.), px(HEIGHT))),
                 start: 0.,
                 intervals: 1.,
-                singleton: true,
+                len: 1,
             };
             let anchor = tooltip_anchor(&g, &rows, Some(0), extent).unwrap();
             let measured = size(px(178.), px(40.));
@@ -2414,7 +2407,7 @@ mod tests {
             bounds: Bounds::new(point(px(100.), px(150.)), size(px(360.), px(HEIGHT))),
             start: 0.,
             intervals: 1.,
-            singleton: false,
+            len: 3,
         };
         let local_mask = effective.intersect(&g.mask());
         assert_ne!(canvas_consumer.get(), local_mask);
@@ -2575,7 +2568,7 @@ mod tests {
                 bounds: Bounds::new(point(px(81.25), px(42.75)), size(px(width), px(HEIGHT))),
                 start: 0.375,
                 intervals: 2.,
-                singleton: false,
+                len: 3,
             };
             let target = tooltip_bounds(g.bounds);
             assert_eq!(target.left(), g.bounds.left() - px(36.));
@@ -2912,7 +2905,7 @@ mod tests {
                 let mut g = geometry(width, 20);
                 g.intervals = 4.;
                 g.start = start;
-                let spacing = (width - 60.) / 4.;
+                let spacing = (width.max(320.) - 60.) / 4.;
                 let all = forecast_annotation(&g, 20, Some(0), p).unwrap();
                 assert_eq!(
                     all.region.bounds.left(),
@@ -3032,6 +3025,198 @@ mod tests {
     }
 
     #[test]
+    fn daily_narrow_metrics_consumers_share_content_x_and_physical_clip() {
+        use crate::chart_model::Viewport;
+        use crate::chart_view::pointer_selection;
+        let (_, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 19]);
+        let rows = &history.points;
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        let extent = entrance_extent();
+        let mut v = Viewport {
+            intervals: 9.,
+            ..Default::default()
+        };
+        v.set(rows, 5.25, 200.);
+        let saved = v.clone();
+        let g = PlotGeometry {
+            start: v.start(rows),
+            intervals: v.intervals,
+            ..geometry(200., rows.len())
+        };
+        let (first, last) = g.metrics().visible_range(g.start);
+        assert_eq!((first, last), (4, 12));
+        let labels = date_labels(&g, rows, first, last, None, p);
+        let mut fade = InspectorFade::default();
+        fade.sample(Some(&rows[6]), std::time::Instant::now(), true);
+        let center = g.x(6.);
+        close(center - g.bounds.left(), 51.666667);
+        assert_eq!(labels[6 - first].origin.x + g.bounds.left(), center);
+        assert_eq!(fade.geometry(&g, rows, extent).unwrap().0.x, center);
+        assert_eq!(tooltip_anchor(&g, rows, Some(6), extent).unwrap().x, center);
+        let series = paths(rows, first, last, |i, v| project(&g, i, v), p);
+        assert!(!series.is_empty());
+        let markers = paths(&rows[6..7], 0, 0, |_, v| project(&g, 6, v), p);
+        close(markers[0].0.bounds.left(), f32::from(center) - 2.5);
+        let grid = grid_bounds(&g, rows.len());
+        close(grid.left() - g.bounds.left(), 25. - 5.25 * 260. / 9.);
+        close(
+            grid.right() - g.bounds.left(),
+            580. - 12. - 5.25 * 260. / 9.,
+        );
+        let forecast = forecast_annotation(&g, rows.len(), Some(11), p).unwrap();
+        assert_eq!(forecast.region.bounds.left(), (g.x(10.) + g.x(11.)) / 2.);
+        assert_eq!(forecast.region.bounds.right(), grid.right() + px(12.));
+        assert_eq!(g.mask().bounds.size.width, px(200.));
+        assert_eq!(tooltip_bounds(g.bounds).size.width, px(236.));
+        for scale in [1., 2.] {
+            let at = point(
+                px(f32::from(center) * scale / scale),
+                g.bounds.top() + px(50.),
+            );
+            assert_eq!(
+                pointer_selection(at, g.bounds, true, &v, &history, 0),
+                Some(rows[6].date.clone())
+            );
+            for x in [
+                g.bounds.left() - px(1.),
+                g.bounds.right() + px(1.),
+                g.bounds.left(),
+            ] {
+                assert_eq!(
+                    pointer_selection(point(x, at.y), g.bounds, true, &v, &history, 0),
+                    None
+                );
+            }
+            assert_eq!(v, saved);
+            assert!(history.pending.is_none());
+        }
+    }
+
+    #[test]
+    fn daily_narrow_metrics_singleton_pointer_resize_and_reveal_adapter() {
+        use crate::chart_model::Viewport;
+        use crate::chart_view::pointer_selection;
+        let (_, history) = entrance_history(vec![row(Some(20.), Some(-5.))]);
+        let mut v = Viewport::default();
+        v.initialize(&history.points, 60.);
+        v.pan(&history.points, -260., 60.);
+        let mut g = geometry(60., 1);
+        g.start = v.start(&history.points);
+        assert_eq!(g.start, 1.);
+        assert_eq!(
+            pointer_selection(g.bounds.center(), g.bounds, true, &v, &history, 0),
+            None
+        );
+        let grid = grid_bounds(&g, 1);
+        close(grid.left() - g.bounds.left(), -235.);
+        assert_eq!(
+            date_labels(
+                &g,
+                &history.points,
+                0,
+                0,
+                None,
+                Palette::new(false, WeatherAtmosphere::Unknown)
+            )
+            .len(),
+            1
+        );
+        v.reveal(&history.points, 0, 60.);
+        assert_eq!(
+            pointer_selection(g.bounds.center(), g.bounds, true, &v, &history, 0),
+            Some(history.points[0].date.clone())
+        );
+        v.pan(&history.points, -1000., 60.);
+        v.clamp(&history.points, 640.);
+        g = geometry(640., 1);
+        g.start = v.start(&history.points);
+        assert_eq!(g.start, 0.);
+        assert_eq!(g.x(0.), g.bounds.center().x);
+        assert_eq!(
+            pointer_selection(g.bounds.center(), g.bounds, true, &v, &history, 0),
+            Some(history.points[0].date.clone())
+        );
+    }
+
+    #[test]
+    fn daily_narrow_metrics_entrance_cancels_on_real_width_not_design_floor() {
+        let (before, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 3]);
+        let mut effect = Entrance::default();
+        let now = std::time::Instant::now();
+        effect.sync(&before, &history);
+        let first = effect.sample(
+            &geometry(200., 3),
+            &history.points,
+            entrance_extent(),
+            now,
+            false,
+        );
+        assert!(first.running);
+        assert_eq!(first.metrics.as_ref().unwrap().spacing, 130.);
+        let next = effect.sample(
+            &geometry(200.5, 3),
+            &history.points,
+            entrance_extent(),
+            now,
+            false,
+        );
+        assert!(next.running);
+        assert!(std::rc::Rc::ptr_eq(
+            first.metrics.as_ref().unwrap(),
+            next.metrics.as_ref().unwrap()
+        ));
+        assert!(
+            !effect
+                .sample(
+                    &geometry(201., 3),
+                    &history.points,
+                    entrance_extent(),
+                    now,
+                    false
+                )
+                .running
+        );
+        effect.sync(&history, &history);
+        assert!(
+            !effect
+                .sample(
+                    &geometry(200., 3),
+                    &history.points,
+                    entrance_extent(),
+                    now,
+                    false
+                )
+                .running
+        );
+    }
+
+    #[test]
+    fn daily_narrow_metrics_projection_matches_physical_content_contract() {
+        for (len, intervals, width, spacing, content, max_start) in [
+            (1, 1., 200., 260., 320., 120. / 260.),
+            (3, 2., 200., 130., 320., 120. / 130.),
+            (19, 9., 200., 260. / 9., 580., 380. / (260. / 9.)),
+            (19, 9., 320., 260. / 9., 580., 9.),
+            (19, 9., 640., 580. / 9., 1220., 9.),
+        ] {
+            let mut g = geometry(width, len);
+            g.intervals = intervals;
+            let first_x = if len == 1 { content / 2. } else { 30. };
+            close(g.x(0.) - g.bounds.left(), first_x);
+            if len > 1 {
+                close(g.x(1.) - g.x(0.), spacing);
+            }
+            let grid = grid_bounds(&g, len);
+            close(grid.right() - g.bounds.left(), content - 12.);
+            g.start = max_start;
+            close(
+                g.x((len - 1) as f32) - g.bounds.left(),
+                if len == 1 { 40. } else { width - 30. },
+            );
+        }
+    }
+
+    #[test]
     fn daily_grid_keeps_fixed_axis_and_scroll_content_endpoints() {
         for width in [59., 60., 61., 319., 320., 321., 640.] {
             let mut g = geometry(width, 28);
@@ -3143,7 +3328,7 @@ mod tests {
             intervals: 9.,
             ..Default::default()
         };
-        viewport.set(&history.points, 5.25);
+        viewport.set(&history.points, 5.25, 320.);
         let anchor = viewport.clone();
         let extent = Extent {
             min: -5.,
@@ -3154,7 +3339,7 @@ mod tests {
                 bounds: Bounds::new(point(px(46.), px(20.)), size(px(width), px(HEIGHT))),
                 start: viewport.start(&history.points),
                 intervals: viewport.intervals,
-                singleton: false,
+                len: history.points.len(),
             };
             let labels = date_labels(&g, &history.points, 5, 16, None, p);
             for (offset, label) in labels.iter().enumerate() {

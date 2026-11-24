@@ -195,8 +195,8 @@ fn viewport_prepend_resize_zoom_preserves_date_and_fraction_not_index() {
         .map(|d| point(&format!("2026-11-{d}"), Some(5.), Some(-1.), d >= 21))
         .collect::<Vec<_>>();
     let mut v = Viewport::default();
-    v.initialize(&points);
-    v.set(&points, 5.25);
+    v.initialize(&points, 320.);
+    v.set(&points, 5.25, 320.);
     let anchor = v.clone();
     let all = merge(
         &points,
@@ -230,10 +230,10 @@ fn keyboard_original_point_selection_bounds_and_reveal() {
         intervals: 5.,
         ..Default::default()
     };
-    v.set(&points, 10.);
-    v.reveal(&points, 1);
+    v.set(&points, 10., 320.);
+    v.reveal(&points, 1, 320.);
     assert_eq!(v.start(&points), 1.);
-    v.reveal(&points, 18);
+    v.reveal(&points, 18, 320.);
     assert_eq!(v.start(&points), 13.);
 }
 #[test]
@@ -316,4 +316,179 @@ fn scale_extent_does_not_forge_zero_and_rejects_nonfinite() {
         Extent::from_values([-8., -3., -5.].into_iter()),
         Some(Extent { min: -8., max: -3. })
     );
+}
+
+fn daily_rows(len: usize, forecast: usize) -> Vec<DailyTemperaturePoint> {
+    (0..len)
+        .map(|i| {
+            point(
+                &format!("2026-11-{:02}", i + 1),
+                Some(10.),
+                Some(-2.),
+                i >= forecast,
+            )
+        })
+        .collect()
+}
+fn near(actual: f32, expected: f32) {
+    assert!((actual - expected).abs() < 0.0001, "{actual} != {expected}");
+}
+#[test]
+fn daily_narrow_metrics_extent_initial_restore_and_reveal() {
+    for (len, anchor, width, intervals, spacing, content, max_start) in [
+        (1, 0, 200., 1., 260., 320., 120. / 260.),
+        (3, 0, 200., 2., 130., 320., 120. / 130.),
+        (19, 11, 200., 9., 260. / 9., 580., 380. / (260. / 9.)),
+        (19, 11, 320., 9., 260. / 9., 580., 9.),
+        (19, 11, 640., 9., 580. / 9., 1220., 9.),
+    ] {
+        let rows = daily_rows(len, anchor);
+        let mut v = Viewport::default();
+        v.initialize(&rows, width);
+        assert_eq!(v.intervals, intervals);
+        let m = v.metrics(&rows, width);
+        near(m.spacing, spacing);
+        near(m.content_width, content);
+        near(m.max_start(), max_start);
+        if len == 19 && width == 200. {
+            assert_eq!(v.start(&rows), 9.);
+            near(m.x(11., v.start(&rows)), 87.777778);
+        }
+        v.set(&rows, max_start, width);
+        near(v.start(&rows), max_start);
+        near(
+            m.x((len - 1) as f32, v.start(&rows)),
+            if len == 1 { 40. } else { width - 30. },
+        );
+        if len == 3 {
+            v.set(&rows, 0., width);
+            for (i, x) in [30., 160., 290.].into_iter().enumerate() {
+                near(m.x(i as f32, 0.), x);
+            }
+            v.reveal(&rows, 2, width);
+            near(m.scroll(v.start(&rows)), 120.);
+        }
+    }
+}
+#[test]
+fn daily_narrow_metrics_stable_i_prepend_resize_and_extent_clamped_exception() {
+    let rows = (10..=28)
+        .map(|d| point(&format!("2026-11-{d}"), Some(5.), Some(-1.), d >= 21))
+        .collect::<Vec<_>>();
+    let mut v = Viewport::default();
+    v.initialize(&rows, 200.);
+    v.set(&rows, 5.25, 200.);
+    let saved = v.clone();
+    v.reveal(&rows, 6, 200.);
+    assert_eq!(v, saved); // Revealing an already visible point is a true anchor no-op.
+    near(v.metrics(&rows, 200.).x(6., v.start(&rows)), 51.666667);
+    let prepended = merge(
+        &rows,
+        (7..=9)
+            .map(|d| point(&format!("2026-11-{d:02}"), Some(4.), None, false))
+            .collect(),
+    );
+    v.initialize(&prepended, 200.);
+    v.clamp(&prepended, 200.);
+    assert_eq!(v, saved);
+    assert_eq!(v.start(&prepended), 8.25);
+    near(
+        v.metrics(&prepended, 200.).x(9., v.start(&prepended)),
+        51.666667,
+    );
+    v.clamp(&rows, 640.);
+    assert_eq!(v, saved);
+    near(v.metrics(&rows, 640.).x(6., v.start(&rows)), 78.333333);
+    v.set(&rows, v.metrics(&rows, 200.).max_start(), 200.);
+    v.clamp(&rows, 640.); // Extent-clamped exception: narrow right edge is not admissible at W640.
+    near(v.start(&rows), 9.);
+    assert_eq!(v.intervals, 9.);
+    v.intervals = (v.intervals * 1.25).min(60.);
+    v.clamp(&rows, 640.);
+    near(v.start(&rows), 6.75);
+    v.initialize(&prepended, 640.);
+    assert_eq!(v.intervals, 11.25); // Explicit zoom is not recomputed on prepend.
+}
+#[test]
+fn daily_narrow_metrics_singleton_boundary_keeps_real_date_fraction_and_reset() {
+    let rows = daily_rows(1, 0);
+    let mut v = Viewport::default();
+    v.initialize(&rows, 60.);
+    v.pan(&rows, -260., 60.);
+    assert_eq!(v.start(&rows), 1.);
+    assert_eq!(v.trailing_intervals, 1);
+    assert_eq!(v.fraction, 0.);
+    assert_eq!(v.date.as_deref(), Some(rows[0].date.as_str()));
+    assert_eq!(hit(30., 60., v.start(&rows), v.intervals, 1), Some(0));
+    assert!(v.metrics(&rows, 60.).x(0., v.start(&rows)) < 0.);
+    v.clamp(&rows, 59.);
+    assert_eq!(v.trailing_intervals, 1); // Still valid: do not discard legitimate offset.
+    v.reveal(&rows, 0, 60.);
+    near(v.start(&rows), 0.5);
+    assert_eq!(v.trailing_intervals, 0);
+    assert_eq!(hit(30., 60., v.start(&rows), v.intervals, 1), Some(0));
+    assert_eq!(v.metrics(&rows, 60.).visible_range(v.start(&rows)), (0, 0));
+    v.pan(&rows, -1000., 60.);
+    v.clamp(&rows, 200.);
+    near(v.start(&rows), 120. / 260.);
+    assert_eq!(v.trailing_intervals, 0);
+    assert_eq!(v.date.as_deref(), Some(rows[0].date.as_str()));
+    v.clamp(&rows, 640.);
+    assert_eq!(v.start(&rows), 0.);
+    v.pan(&rows, -1000., 60.);
+    v.clamp(&daily_rows(2, 0), 60.);
+    assert_eq!(v.trailing_intervals, 0); // A real second date now represents the interval.
+    assert_eq!(v.date.as_deref(), Some("2026-11-02"));
+    v.initialize(&[], 60.);
+    assert_eq!(v.date, None);
+    assert_eq!(v.start(&[]), 0.);
+    assert_eq!(v.trailing_intervals, 0);
+    assert_eq!(Viewport::default().trailing_intervals, 0);
+    v.initialize(&rows, 200.);
+    assert_eq!(v.start(&rows), 0.);
+}
+#[test]
+fn daily_narrow_metrics_shared_pan_hit_culling_and_physical_reveal() {
+    let rows = daily_rows(19, 11);
+    let mut wheel = Viewport::default();
+    wheel.initialize(&rows, 200.);
+    wheel.set(&rows, 5.25, 200.);
+    let mut touch = wheel.clone();
+    let m = wheel.metrics(&rows, 200.);
+    wheel.pan(&rows, -m.spacing, 200.);
+    touch.pan(&rows, -m.spacing, 200.);
+    assert_eq!(wheel, touch);
+    near(wheel.start(&rows), 6.25);
+    let saved = wheel.clone();
+    for dx in [0., f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        wheel.pan(&rows, dx, 200.);
+        assert_eq!(wheel, saved);
+    }
+    for scale in [1., 2.] {
+        for i in 0..rows.len() {
+            let x = m.x(i as f32, wheel.start(&rows));
+            if (0. ..=200.).contains(&x) {
+                assert_eq!(
+                    hit(
+                        x * scale / scale,
+                        200. * scale / scale,
+                        wheel.start(&rows),
+                        wheel.intervals,
+                        rows.len()
+                    ),
+                    Some(i)
+                );
+                let (first, last) = m.visible_range(wheel.start(&rows));
+                assert!((first..=last).contains(&i));
+            }
+        }
+    }
+    assert_eq!(hit(-1., 200., 6.25, 9., 19), None);
+    assert_eq!(hit(201., 200., 6.25, 9., 19), None);
+    assert_eq!(hit(0., 200., 6.25, 9., 19), Some(5)); // candidate is rejected by pointer_selection behind physical clip
+    assert!(m.x(5., 6.25) < 0.);
+    wheel.reveal(&rows, 18, 200.);
+    near(m.x(18., wheel.start(&rows)), 170.);
+    wheel.reveal(&rows, 0, 200.);
+    assert_eq!(wheel.start(&rows), 0.);
 }

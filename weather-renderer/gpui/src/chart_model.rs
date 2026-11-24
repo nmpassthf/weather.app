@@ -145,11 +145,97 @@ impl History {
         }
     }
 }
+/// Daily content coordinates use a design-width floor, but scrolling, clipping
+/// and reveal always use the actual physical plot width (excluding the axis).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DailyMetrics {
+    pub width: f32,
+    pub spacing: f32,
+    pub content_width: f32,
+    len: usize,
+}
+impl DailyMetrics {
+    pub fn new(width: f32, intervals: f32, len: usize) -> Self {
+        let width = width.max(1.);
+        let design_width = width.max(320.);
+        let spacing = (design_width - 60.).max(1.) / intervals.max(1.);
+        Self {
+            width,
+            spacing,
+            content_width: design_width.max(60. + len.saturating_sub(1) as f32 * spacing),
+            len,
+        }
+    }
+    pub fn max_start(self) -> f32 {
+        (self.content_width - self.width).max(0.) / self.spacing
+    }
+    pub fn clamp_start(self, start: f32) -> f32 {
+        start.clamp(0., self.max_start())
+    }
+    /// Project an already extent-clamped interval into content pixels.
+    pub fn scroll(self, start: f32) -> f32 {
+        start * self.spacing
+    }
+    pub fn content_x(self, index: f32) -> f32 {
+        if self.len == 1 {
+            self.content_width / 2.
+        } else {
+            30. + index * self.spacing
+        }
+    }
+    pub fn x(self, index: f32, start: f32) -> f32 {
+        self.content_x(index) - self.scroll(start)
+    }
+    pub fn pan(self, start: f32, delta: f32) -> f32 {
+        if delta.is_finite() && delta != 0. {
+            self.clamp_start(self.clamp_start(start) - delta / self.spacing)
+        } else {
+            self.clamp_start(start)
+        }
+    }
+    pub fn reveal(self, start: f32, index: usize) -> f32 {
+        let scroll = self.scroll(self.clamp_start(start));
+        let x = self.content_x(index as f32);
+        let next = if x < scroll + 30. {
+            x - 30.
+        } else if x > scroll + self.width - 30. {
+            x - self.width + 30.
+        } else {
+            return self.clamp_start(start);
+        };
+        self.clamp_start(next / self.spacing)
+    }
+    /// Original-point inverse candidate, not the legacy SVG-wide ratio.
+    /// The pointer adapter additionally rejects candidates behind the physical clip.
+    pub fn hit(self, x: f32, start: f32) -> Option<usize> {
+        if self.len == 0 || !x.is_finite() || x < 0. || x > self.width {
+            return None;
+        }
+        let start = self.clamp_start(start);
+        let index = ((x + self.scroll(start) - 30.) / self.spacing)
+            .round()
+            .clamp(0., self.len.saturating_sub(1) as f32) as usize;
+        Some(index)
+    }
+    pub fn visible_range(self, start: f32) -> (usize, usize) {
+        if self.len <= 1 {
+            return (0, 0);
+        }
+        let scroll = self.scroll(start);
+        let end = self.len - 1;
+        let first = ((scroll - 30.) / self.spacing).floor().max(0.) as usize;
+        let last = ((scroll + self.width - 30.) / self.spacing).ceil().max(0.) as usize;
+        (first.min(end), last.min(end))
+    }
+}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Viewport {
     pub date: Option<String>,
     pub fraction: f32,
     pub intervals: f32,
+    /// Whole intervals beyond the last real date, separate from the [0, 1)
+    /// fraction. Narrow singleton content can scroll as far as T=1 (W=60).
+    pub trailing_intervals: usize,
 }
 impl Viewport {
     pub fn start(&self, points: &[DailyTemperaturePoint]) -> f32 {
@@ -157,18 +243,49 @@ impl Viewport {
             .as_ref()
             .and_then(|d| points.binary_search_by(|p| p.date.cmp(d)).ok())
             .unwrap_or(0) as f32
+            + self.trailing_intervals as f32
             + self.fraction
     }
-    pub fn set(&mut self, points: &[DailyTemperaturePoint], start: f32) {
+    pub fn metrics(&self, points: &[DailyTemperaturePoint], width: f32) -> DailyMetrics {
+        DailyMetrics::new(width, self.intervals, points.len())
+    }
+    pub fn set(&mut self, points: &[DailyTemperaturePoint], start: f32, width: f32) {
         if points.is_empty() {
+            self.date = None;
+            self.fraction = 0.;
+            self.trailing_intervals = 0;
             return;
         }
-        let start = start.clamp(0., (points.len() as f32 - 1. - self.intervals).max(0.));
-        self.date = Some(points[start.floor() as usize].date.clone());
+        if !start.is_finite() {
+            return;
+        }
+        let start = self.metrics(points, width).clamp_start(start);
+        let whole = start.floor() as usize;
+        let index = whole.min(points.len() - 1);
+        self.date = Some(points[index].date.clone());
+        self.trailing_intervals = whole - index;
         self.fraction = start.fract();
     }
-    pub fn initialize(&mut self, points: &[DailyTemperaturePoint]) {
-        if self.date.is_some() || points.is_empty() {
+    pub fn clamp(&mut self, points: &[DailyTemperaturePoint], width: f32) {
+        let start = self.start(points);
+        let clamped = self.metrics(points, width).clamp_start(start);
+        let trailing = (clamped.floor() as usize).saturating_sub(points.len().saturating_sub(1));
+        if points.is_empty() || clamped != start || trailing != self.trailing_intervals {
+            self.set(points, clamped, width);
+        }
+    }
+    pub fn pan(&mut self, points: &[DailyTemperaturePoint], delta: f32, width: f32) {
+        if delta.is_finite() && delta != 0. {
+            let start = self.metrics(points, width).pan(self.start(points), delta);
+            self.set(points, start, width);
+        }
+    }
+    pub fn initialize(&mut self, points: &[DailyTemperaturePoint], width: f32) {
+        if points.is_empty() {
+            self.set(points, 0., width);
+            return;
+        }
+        if self.date.is_some() {
             return;
         }
         let anchor = points
@@ -177,15 +294,16 @@ impl Viewport {
             .unwrap_or(points.len() - 1);
         let start = anchor.saturating_sub(2);
         self.intervals = ((anchor + 7).min(points.len() - 1) - start).max(1) as f32;
-        self.set(points, start as f32);
+        self.set(points, start as f32, width);
     }
-    pub fn reveal(&mut self, points: &[DailyTemperaturePoint], index: usize) {
+    pub fn reveal(&mut self, points: &[DailyTemperaturePoint], index: usize, width: f32) {
+        if index >= points.len() {
+            return;
+        }
         let start = self.start(points);
-        let index = index as f32;
-        if index < start {
-            self.set(points, index);
-        } else if index > start + self.intervals {
-            self.set(points, index - self.intervals);
+        let revealed = self.metrics(points, width).reveal(start, index);
+        if revealed != start {
+            self.set(points, revealed, width);
         }
     }
 }
@@ -205,14 +323,7 @@ pub(crate) fn key_index(key: &str, selected: Option<usize>, len: usize) -> Optio
 }
 /// All hit testing uses logical pixels (GPUI already applies device scale).
 pub(crate) fn hit(x: f32, width: f32, start: f32, intervals: f32, len: usize) -> Option<usize> {
-    if len == 0 {
-        return None;
-    }
-    Some(
-        (start + ((x - 30.) / (width - 60.).max(1.)) * intervals)
-            .round()
-            .clamp(0., (len - 1) as f32) as usize,
-    )
+    DailyMetrics::new(width, intervals, len).hit(x, start)
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Extent {

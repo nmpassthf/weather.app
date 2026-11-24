@@ -16,7 +16,7 @@ use weather_gui_core::presentation::{
 use weather_schema::PassedWeatherChart;
 
 use crate::{
-    chart_model::{self, History, Observation, Viewport, hit, key_index},
+    chart_model::{self, DailyMetrics, History, Observation, Viewport, hit, key_index},
     runtime_bridge::{DisplayState, Phase},
 };
 
@@ -206,7 +206,8 @@ impl Charts {
             .sync(&self.history, &display.history);
         self.daily_inspector.sync(&display.history.points);
         self.history = display.history.clone();
-        self.viewport.initialize(&self.history.points);
+        self.viewport
+            .initialize(&self.history.points, self.daily_width());
         let (rows_changed, cancel_hold) = self.recent_state.sync_inspection(
             display,
             history_changed,
@@ -310,11 +311,21 @@ impl Charts {
             }),
         ];
     }
+    fn daily_width(&self) -> f32 {
+        let width = f32::from(self.bounds[1].get().size.width);
+        if width > 0. { width } else { 320. }
+    }
+    fn clamp_daily_viewport(&mut self) {
+        self.viewport
+            .clamp(&self.history.points, self.daily_width());
+    }
     fn reach_past(&self, horizontal_input: Option<f32>, cx: &mut Context<Self>) {
         if history_boundary_request(
             &self.history,
             self.closed,
-            self.viewport.start(&self.history.points),
+            self.viewport
+                .metrics(&self.history.points, self.daily_width())
+                .clamp_start(self.viewport.start(&self.history.points)),
             horizontal_input,
         ) {
             cx.emit(LoadHistory);
@@ -373,11 +384,9 @@ impl Charts {
                         self.hold = None;
                         if dy.abs() > dx.abs() {
                             cx.emit(ScrollPage(dy));
-                        } else if daily {
+                        } else if daily && dx.is_finite() && dx != 0. {
                             let width = f32::from(self.bounds[1].get().size.width);
-                            let start = self.viewport.start(&self.history.points)
-                                - dx / (width - 60.).max(1.) * self.viewport.intervals;
-                            self.viewport.set(&self.history.points, start);
+                            self.viewport.pan(&self.history.points, dx, width);
                             self.reach_past(Some(dx), cx);
                             cx.notify();
                         }
@@ -445,7 +454,7 @@ impl Charts {
             self.recent_extent
         }
         .unwrap_or_default();
-        let singleton = self.len(daily) == 1;
+        let len = self.len(daily);
         let forecast_boundary = self.forecast_boundary;
         let palette = crate::legacy_style::Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
         let cache = self.recent_path.clone();
@@ -471,9 +480,29 @@ impl Charts {
         let daily_entrance = self.daily_entrance.clone();
         let recent_len = recent.len();
         let view = cx.entity().downgrade();
+        let measure_view = view.clone();
         let drawing = canvas(
             move |bounds, window, cx| {
                 bounds_cell.set(bounds);
+                let geometry = PlotGeometry {
+                    bounds,
+                    start: if daily {
+                        DailyMetrics::new(f32::from(bounds.size.width), intervals, len)
+                            .clamp_start(start)
+                    } else {
+                        start
+                    },
+                    intervals,
+                    len,
+                };
+                if daily {
+                    // Normalize only the extent-clamped anchor at the actual measured
+                    // width. No notify, history request, or render/resize retry loop.
+                    let _ = measure_view.update(cx, |this, _| {
+                        this.viewport
+                            .clamp(&this.history.points, f32::from(bounds.size.width));
+                    });
+                }
                 let effects = (!daily).then(|| {
                     window.use_keyed_state(effects_key, cx, |_, _| recent::Effects::default())
                 });
@@ -486,12 +515,6 @@ impl Charts {
                     window.request_animation_frame();
                 }
                 if let Some(content) = daily_tooltip {
-                    let geometry = PlotGeometry {
-                        bounds,
-                        start,
-                        intervals,
-                        singleton,
-                    };
                     if let Some(anchor) =
                         daily::tooltip_anchor(&geometry, &tooltip_rows, selected, extent)
                     {
@@ -555,12 +578,7 @@ impl Charts {
                 });
                 let daily_entrance = daily.then(|| {
                     let frame = daily_entrance.borrow_mut().sample(
-                        &PlotGeometry {
-                            bounds,
-                            start,
-                            intervals,
-                            singleton,
-                        },
+                        &geometry,
                         &daily_rows,
                         extent,
                         cx.background_executor().now(),
@@ -574,12 +592,7 @@ impl Charts {
                 let daily_inspector = daily
                     .then(|| {
                         daily::inspector(
-                            &PlotGeometry {
-                                bounds,
-                                start,
-                                intervals,
-                                singleton,
-                            },
+                            &geometry,
                             &daily_rows,
                             selected,
                             &mut daily_fade.borrow_mut(),
@@ -591,6 +604,7 @@ impl Charts {
                     })
                     .flatten();
                 (
+                    geometry,
                     entrance,
                     tooltip,
                     inspector,
@@ -599,15 +613,9 @@ impl Charts {
                 )
             },
             move |bounds,
-                  (entrance, tooltip, inspector, daily_inspector, daily_entrance),
+                  (geometry, entrance, tooltip, inspector, daily_inspector, daily_entrance),
                   window,
                   cx| {
-                let geometry = PlotGeometry {
-                    bounds,
-                    start,
-                    intervals,
-                    singleton,
-                };
                 if !daily {
                     recent::paint(
                         &recent::Geometry {
@@ -627,8 +635,7 @@ impl Charts {
                     window.with_content_mask(Some(geometry.mask()), |window| {
                         let x = |index| geometry.x(index);
                         let y = |v: f64| bounds.top() + daily::y(extent, v);
-                        let first = start.floor().max(0.) as usize;
-                        let last = (start + intervals).ceil() as usize + 1;
+                        let (first, last) = geometry.metrics().visible_range(geometry.start);
                         if let Some(forecast) = daily::forecast_annotation(
                             &geometry,
                             points.len(),
@@ -765,7 +772,8 @@ impl Charts {
                 if let Some(i) = key_index(&e.keystroke.key, active, this.len(daily)) {
                     this.select(daily, i, cx);
                     if daily {
-                        this.viewport.reveal(&this.history.points, i);
+                        this.viewport
+                            .reveal(&this.history.points, i, this.daily_width());
                         this.reach_past(None, cx);
                     }
                     cx.stop_propagation();
@@ -775,6 +783,7 @@ impl Charts {
                 if daily && e.delta.is_finite() {
                     this.viewport.intervals =
                         (this.viewport.intervals / (1. + e.delta).max(0.1)).clamp(1., 60.);
+                    this.clamp_daily_viewport();
                     cx.notify();
                     cx.stop_propagation();
                 }
@@ -784,10 +793,8 @@ impl Charts {
                     let delta = e.delta.pixel_delta(px(30.));
                     let width = f32::from(this.bounds[slot].get().size.width);
                     let dx = f32::from(delta.x);
-                    if dx.abs() > 0. {
-                        let start = this.viewport.start(&this.history.points)
-                            - dx / (width - 60.).max(1.) * this.viewport.intervals;
-                        this.viewport.set(&this.history.points, start);
+                    if dx.is_finite() && dx != 0. {
+                        this.viewport.pan(&this.history.points, dx, width);
                         this.reach_past(Some(dx), cx);
                         cx.notify();
                         cx.stop_propagation();
@@ -833,7 +840,9 @@ fn pointer_selection(
         .map(|i| i.to_string());
     }
     let (start, intervals, len) = (
-        viewport.start(&history.points),
+        viewport
+            .metrics(&history.points, f32::from(bounds.size.width))
+            .clamp_start(viewport.start(&history.points)),
         viewport.intervals,
         history.points.len(),
     );
@@ -848,7 +857,7 @@ fn pointer_selection(
         bounds,
         start,
         intervals,
-        singleton: len == 1,
+        len,
     };
     let point_x = geometry.x(index as f32);
     if point_x < bounds.left() || point_x > bounds.right() {
@@ -861,18 +870,14 @@ struct PlotGeometry {
     bounds: Bounds<Pixels>,
     start: f32,
     intervals: f32,
-    singleton: bool,
+    len: usize,
 }
 impl PlotGeometry {
+    fn metrics(&self) -> DailyMetrics {
+        DailyMetrics::new(f32::from(self.bounds.size.width), self.intervals, self.len)
+    }
     fn x(&self, index: f32) -> Pixels {
-        if self.singleton {
-            self.bounds.left() + self.bounds.size.width / 2.
-        } else {
-            self.bounds.left()
-                + px(30.
-                    + (index - self.start) * (f32::from(self.bounds.size.width) - 60.).max(1.)
-                        / self.intervals)
-        }
+        self.bounds.left() + px(self.metrics().x(index, self.start))
     }
     fn mask(&self) -> ContentMask<Pixels> {
         ContentMask {
@@ -1183,6 +1188,7 @@ impl Render for Charts {
                             .disabled(daily_empty)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.viewport.intervals = (this.viewport.intervals / 1.25).max(1.);
+                                this.clamp_daily_viewport();
                                 cx.notify();
                             })),
                     )
@@ -1192,6 +1198,7 @@ impl Render for Charts {
                             .disabled(daily_empty)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.viewport.intervals = (this.viewport.intervals * 1.25).min(60.);
+                                this.clamp_daily_viewport();
                                 cx.notify();
                             })),
                     ),
@@ -1434,7 +1441,7 @@ mod tests {
             intervals: 1.,
             ..Default::default()
         };
-        viewport.set(&h.points, 0.25);
+        viewport.set(&h.points, 0.25, 320.);
         let anchor = viewport.clone();
         for _ in 0..3 {
             // sync and keyboard have no horizontal input; render never calls this.
@@ -1495,6 +1502,42 @@ mod tests {
         assert!(h.error.is_none());
         assert!(h.points.is_empty());
         assert!(!history_boundary_request(&h, false, 0., Some(12.)));
+    }
+
+    #[test]
+    fn daily_narrow_metrics_extent_clamp_never_retries_failed_history() {
+        let h = failed_daily_page();
+        let mut v = Viewport {
+            intervals: 2.,
+            ..Default::default()
+        };
+        v.set(&h.points, 0.9, 200.);
+        v.clamp(&h.points, 640.);
+        assert_eq!(v.start(&h.points), 0.);
+        let saved = v.clone();
+        // The measured-frame clamp and zoom clamp have no horizontal input.
+        for _ in 0..3 {
+            assert!(!super::history_boundary_request(
+                &h,
+                false,
+                v.start(&h.points),
+                None
+            ));
+            v.clamp(&h.points, 640.);
+            assert_eq!(v, saved);
+        }
+        for dx in [-12., 12.] {
+            let mut input = v.clone();
+            input.pan(&h.points, dx, 200.);
+            assert!(super::history_boundary_request(
+                &h,
+                false,
+                input.start(&h.points),
+                Some(dx)
+            ));
+        }
+        assert_eq!(h.error.as_deref(), Some("timeout"));
+        assert!(h.pending.is_none());
     }
 
     #[test]
@@ -1836,7 +1879,7 @@ mod tests {
             intervals,
             ..Default::default()
         };
-        viewport.set(&history.points, start);
+        viewport.set(&history.points, start, 320.);
         (
             history,
             viewport,
@@ -1890,10 +1933,10 @@ mod tests {
         // The keyboard path retains explicit reveal and reaches the history edge.
         let mut keyboard = viewport;
         let i = key_index("home", Some(5), history.points.len()).unwrap();
-        keyboard.reveal(&history.points, i);
+        keyboard.reveal(&history.points, i, 320.);
         assert_eq!(keyboard.start(&history.points), 0.);
         let i = key_index("end", Some(i), history.points.len()).unwrap();
-        keyboard.reveal(&history.points, i);
+        keyboard.reveal(&history.points, i, 320.);
         assert_eq!(keyboard.start(&history.points), 18.);
     }
     #[test]
@@ -1903,7 +1946,7 @@ mod tests {
             bounds,
             start: 5.9,
             intervals: 1.,
-            singleton: false,
+            len: 28,
         };
         assert!((f32::from(geometry.x(5.) - bounds.left()) + 240.).abs() < 0.001);
         assert!((f32::from(geometry.x(6.) - bounds.left()) - 60.).abs() < 0.001);
