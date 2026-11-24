@@ -135,9 +135,19 @@ struct InspectorKey {
     y: f32,
     palette: Palette,
 }
+const INSPECTOR_OBJECT_FIT: ObjectFit = ObjectFit::Fill;
 impl InspectorKey {
     fn width(self) -> f32 {
         2. * (7. * self.scale_x + 3.5)
+    }
+    fn image_bounds(self, anchor: Point<Pixels>, image_size: Size<DevicePixels>) -> Bounds<Pixels> {
+        // resvg draws at `scale` into ceil-sized backing storage. Keep that
+        // storage's extra right/bottom pixels as padding, not a second fit or
+        // centering transform. The SVG center remains width()/2, not bitmap/2.
+        Bounds::new(
+            anchor - point(px(self.width() / 2.), px(0.)),
+            image_size.map(|v| px(u32::from(v) as f32 / self.scale)),
+        )
     }
 }
 #[derive(Default)]
@@ -269,9 +279,14 @@ pub(super) fn inspector(
             return None;
         }
     };
+    let image_bounds = key.image_bounds(
+        geometry.bounds.origin + point(marker.x, px(0.)),
+        image.size(0),
+    );
     let mut element = img(image)
-        .w(px(key.width()))
-        .h(px(HEIGHT))
+        .w(image_bounds.size.width)
+        .h(image_bounds.size.height)
+        .object_fit(INSPECTOR_OBJECT_FIT)
         .opacity(opacity)
         .into_any_element();
     element.layout_as_root(
@@ -279,11 +294,7 @@ pub(super) fn inspector(
         window,
         cx,
     );
-    element.prepaint_at(
-        geometry.bounds.origin + point(marker.x - px(key.width() / 2.), px(0.)),
-        window,
-        cx,
-    );
+    element.prepaint_at(image_bounds.origin, window, cx);
     Some(element)
 }
 
@@ -629,6 +640,64 @@ mod tests {
             reduced.sample(Some(0), now + Duration::from_micros(10), true),
             (1., false)
         );
+    }
+
+    #[test]
+    fn recent_inspector_bitmap_display_preserves_serialized_marker_and_guide() {
+        use crate::legacy_style::Palette;
+        use weather_gui_core::presentation::WeatherAtmosphere;
+        // Includes the review's 400/1 and 380/2 counterexamples, adjacent widths
+        // straddling ceil boundaries, and fractional DPI with vertical padding.
+        for (width, dpi) in [
+            (400., 1.),
+            (380., 2.),
+            (411.42, 1.),
+            (411.44, 1.),
+            (388.57, 2.),
+            (388.58, 2.),
+            (380., 1.3),
+        ] {
+            let geometry = Geometry {
+                bounds: Bounds::new(point(px(37.25), px(19.5)), size(px(width), px(HEIGHT))),
+                len: 2,
+                extent: Extent { min: 10., max: 30. },
+            };
+            for (index, temperature) in [(0, 30.), (1, 10.)] {
+                let marker = geometry.serialized_point(index as f32, temperature);
+                let key = super::InspectorKey {
+                    scale_x: width / 320.,
+                    scale: dpi,
+                    y: f32::from(marker.y),
+                    palette: Palette::new(false, WeatherAtmosphere::Unknown),
+                };
+                let image = super::inspector_raster(key).unwrap();
+                let physical = image.size(0);
+                let layout =
+                    key.image_bounds(geometry.bounds.origin + point(marker.x, px(0.)), physical);
+                // Use the production fit policy and the locked backend's actual
+                // CPU get_bounds implementation, not a second fit algorithm.
+                let displayed = super::INSPECTOR_OBJECT_FIT.get_bounds(layout, physical);
+                let scale_x = f32::from(displayed.size.width) / u32::from(physical.width) as f32;
+                let scale_y = f32::from(displayed.size.height) / u32::from(physical.height) as f32;
+                let project = |x: f32, y: f32| {
+                    displayed.origin + point(px(x * dpi * scale_x), px(y * dpi * scale_y))
+                };
+                for y in [key.y, 12., 82.] {
+                    let actual = project(key.width() / 2., y);
+                    let expected = geometry.bounds.origin + point(marker.x, px(y));
+                    assert!(
+                        f32::from(actual.x - expected.x).abs() < 0.00005
+                            && f32::from(actual.y - expected.y).abs() < 0.00005,
+                        "width={width}, dpi={dpi}, y={y}: actual={actual:?}, expected={expected:?}"
+                    );
+                }
+                // Both axes preserve the logical non-scaling border widths.
+                for border in [1., 1.5, 5.] {
+                    assert!((border * dpi * scale_x - border).abs() < 0.00001);
+                    assert!((border * dpi * scale_y - border).abs() < 0.00001);
+                }
+            }
+        }
     }
 
     #[test]
