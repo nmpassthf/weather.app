@@ -240,9 +240,53 @@ pub(crate) fn description(snapshot: Option<&WeatherSnapshot>) -> Option<&str> {
         first.and_then(|d| d.night_info.as_deref()),
     ])
 }
+/// Old main.ts toFixed projection, scoped to this view's 0–2 decimal places.
+/// Round the exact binary64 rational with integers: multiplying the f64 by
+/// 10^digits first would incorrectly move 2.55 / 1.005 onto a midpoint.
+fn fixed_weather_number(n: f64, digits: usize) -> String {
+    assert!(digits <= 2, "weather precision is limited to 0–2 decimals");
+    debug_assert!(n.is_finite());
+    if n.abs() >= 1e21 {
+        // JS toFixed delegates to Number::toString at this threshold.
+        let scientific = format!("{n:e}");
+        let (coefficient, exponent) = scientific.split_once('e').expect("scientific notation");
+        return format!("{coefficient}e+{exponent}");
+    }
+    let bits = n.abs().to_bits();
+    let biased_exponent = ((bits >> 52) & 0x7ff) as i32;
+    let fraction = bits & ((1_u64 << 52) - 1);
+    let (significand, exponent) = if biased_exponent == 0 {
+        (fraction, -1074)
+    } else {
+        (fraction | (1_u64 << 52), biased_exponent - 1023 - 52)
+    };
+    // n * 10^digits = (significand * 5^digits) * 2^(exponent + digits).
+    // The numerator fits 58 bits; the result below 1e21 fits u128 at 0–2 dp.
+    let numerator = u128::from(significand) * 5_u128.pow(digits as u32);
+    let shift = exponent + digits as i32;
+    let rounded = if shift >= 0 {
+        numerator << shift
+    } else if shift <= -128 {
+        0
+    } else {
+        let right = (-shift) as u32;
+        let integral = numerator >> right;
+        let remainder = numerator & ((1_u128 << right) - 1);
+        integral + u128::from(remainder >= (1_u128 << (right - 1)))
+    };
+    let mut result = format!("{rounded:0width$}", width = digits + 1);
+    if digits > 0 {
+        result.insert(result.len() - digits, '.');
+    }
+    // JS treats -0 as +0, but retains the sign of a negative value rounded to 0.
+    if n < 0. {
+        result.insert(0, '-');
+    }
+    result
+}
 pub(crate) fn value(n: Option<f64>, suffix: &str, digits: usize) -> String {
     n.filter(|n| n.is_finite())
-        .map(|n| format!("{n:.digits$}{suffix}"))
+        .map(|n| format!("{}{suffix}", fixed_weather_number(n, digits)))
         .unwrap_or_else(|| "—".into())
 }
 fn plain(value: Option<&str>) -> String {
@@ -286,6 +330,43 @@ fn joined(values: impl IntoIterator<Item = Option<impl AsRef<str>>>) -> String {
     } else {
         parts.join(" ")
     }
+}
+fn alert_title(alert: &weather_schema::WeatherAlert) -> String {
+    let title = [alert.alert.as_deref(), alert.signal_level.as_deref()]
+        .into_iter()
+        .flatten()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
+    if title.is_empty() {
+        "天气预警".into()
+    } else {
+        title
+    }
+}
+fn forecast_wind(day: Option<&weather_schema::ForecastDay>) -> String {
+    // JS || falls back for an empty string, not only for an absent field.
+    // Unlike the metric joiner, filter(Boolean) must not trim whitespace.
+    let wind = [
+        day.and_then(|d| {
+            d.day_wind_direct
+                .as_deref()
+                .filter(|s| !s.is_empty())
+                .or(d.wind_direct.as_deref())
+        }),
+        day.and_then(|d| {
+            d.day_wind_power
+                .as_deref()
+                .filter(|s| !s.is_empty())
+                .or(d.wind_power.as_deref())
+        }),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|s| !s.is_empty())
+    .collect::<Vec<_>>()
+    .join(" ");
+    if wind.is_empty() { "—".into() } else { wind }
 }
 fn clock_time(value: Option<&str>) -> String {
     let bytes = value.unwrap_or_default().as_bytes();
@@ -434,7 +515,7 @@ fn aqi_presentation(reading: Option<f64>, p: Palette) -> (String, Hsla) {
     };
     (
         reading
-            .map(|n| format!("{n:.0}"))
+            .map(|n| fixed_weather_number(n, 0))
             .unwrap_or_else(|| "-".into()),
         color,
     )
@@ -828,15 +909,7 @@ pub(crate) fn render(
                                     .flex()
                                     .items_center()
                                     .gap(px(10.))
-                                    .child(label(
-                                        [a.alert.as_deref(), a.signal_level.as_deref()]
-                                            .into_iter()
-                                            .flatten()
-                                            .collect::<Vec<_>>()
-                                            .join(" · "),
-                                        13.,
-                                        700.,
-                                    ))
+                                    .child(label(alert_title(a), 13., 700.))
                                     .child(
                                         label(
                                             if a.inherited {
@@ -964,25 +1037,7 @@ pub(crate) fn render(
                                     12.,
                                     700.,
                                 ))
-                                .child(
-                                    label(
-                                        joined([
-                                            day.and_then(|d| {
-                                                d.day_wind_direct
-                                                    .as_deref()
-                                                    .or(d.wind_direct.as_deref())
-                                            }),
-                                            day.and_then(|d| {
-                                                d.day_wind_power
-                                                    .as_deref()
-                                                    .or(d.wind_power.as_deref())
-                                            }),
-                                        ]),
-                                        10.,
-                                        400.,
-                                    )
-                                    .text_color(p.muted),
-                                )
+                                .child(label(forecast_wind(day), 10., 400.).text_color(p.muted))
                         })),
                 ),
         )
@@ -1272,5 +1327,137 @@ mod parity_tests {
         assert_eq!(pollutant_text(readings[1]), "PM10 -");
         assert_eq!(pollutant_text(readings[4]), "CO 1.3 mg/m³");
         assert_eq!(pollutant_text(readings[5]), "O₃ 1,234.5 µg/m³");
+    }
+}
+
+#[cfg(test)]
+mod projection_fix_tests {
+    use super::{alert_title, aqi_presentation, forecast_wind, metrics, value};
+    use crate::legacy_style::Palette;
+    use weather_gui_core::presentation::weather::WeatherAtmosphere;
+    use weather_schema::{ForecastDay, ObservedWeather, WeatherAlert, WeatherSnapshot};
+
+    #[test]
+    fn value_matches_legacy_to_fixed_midpoints_and_binary64_edges() {
+        // Golden strings from O main.ts's value expression executed in Node;
+        // inputs are binary64 numbers, not rounded decimal intermediates.
+        for (number, digits, expected) in [
+            (2.25, 1, "2.3°"),
+            (-2.25, 1, "-2.3°"),
+            (60.5, 0, "61°"),
+            (-60.5, 0, "-61°"),
+            (2.55, 1, "2.5°"),
+            (1.005, 2, "1.00°"),
+            (2.675, 2, "2.67°"),
+            (1.25, 1, "1.3°"),
+            (0., 1, "0.0°"),
+            (-0., 1, "0.0°"),
+            (-0.001, 1, "-0.0°"),
+            (f64::MIN_POSITIVE, 1, "0.0°"),
+            (f64::from_bits(1), 1, "0.0°"),
+            (999999999999999900000., 1, "999999999999999868928.0°"),
+            (1e21, 1, "1e+21°"),
+            (1e23, 2, "1e+23°"),
+            (-1e21, 0, "-1e+21°"),
+            (f64::MAX, 0, "1.7976931348623157e+308°"),
+        ] {
+            assert_eq!(
+                value(Some(number), "°", digits),
+                expected,
+                "n={number:?}, digits={digits}"
+            );
+        }
+        for n in [
+            None,
+            Some(f64::NAN),
+            Some(f64::INFINITY),
+            Some(f64::NEG_INFINITY),
+        ] {
+            assert_eq!(value(n, "°", 1), "—");
+        }
+    }
+
+    #[test]
+    fn actual_metrics_and_aqi_share_the_legacy_rounding_path() {
+        let snapshot = WeatherSnapshot {
+            real: Some(ObservedWeather {
+                feel_temperature: Some(-2.25),
+                humidity: Some(60.5),
+                rain: Some(2.25),
+                air_pressure: Some(1000.5),
+                wind_speed: Some(2.55),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let m = metrics(Some(&snapshot));
+        assert_eq!(m[0].1, "-2.3°");
+        assert_eq!(m[1].1, "61%");
+        assert_eq!(m[2].1, "2.3 mm");
+        assert_eq!(m[3].1, "1001 hPa");
+        assert_eq!(m[5].1, "2.5 m/s");
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        assert_eq!(aqi_presentation(Some(50.5), p), ("51".into(), p.warning));
+        assert_eq!(aqi_presentation(Some(-0.), p), ("0".into(), p.success));
+        for n in [
+            None,
+            Some(f64::NAN),
+            Some(f64::INFINITY),
+            Some(f64::NEG_INFINITY),
+        ] {
+            assert_eq!(aqi_presentation(n, p), ("-".into(), p.muted));
+        }
+    }
+
+    #[test]
+    fn forecast_wind_empty_day_override_does_not_hide_general_wind() {
+        for override_value in [None, Some("")] {
+            let day = ForecastDay {
+                day_wind_direct: override_value.map(str::to_owned),
+                day_wind_power: override_value.map(str::to_owned),
+                wind_direct: Some("北风".into()),
+                wind_power: Some("3级".into()),
+                ..Default::default()
+            };
+            assert_eq!(forecast_wind(Some(&day)), "北风 3级");
+        }
+        let day = ForecastDay {
+            day_wind_direct: Some("南风".into()),
+            wind_direct: Some("北风".into()),
+            day_wind_power: Some("2级".into()),
+            wind_power: Some("3级".into()),
+            ..Default::default()
+        };
+        assert_eq!(forecast_wind(Some(&day)), "南风 2级");
+        assert_eq!(forecast_wind(None), "—");
+        assert_eq!(forecast_wind(Some(&ForecastDay::default())), "—");
+        // JS || and filter(Boolean) preserve whitespace-only strings.
+        let day = ForecastDay {
+            day_wind_direct: Some(" ".into()),
+            wind_direct: Some("北风".into()),
+            wind_power: Some("3级".into()),
+            ..Default::default()
+        };
+        assert_eq!(forecast_wind(Some(&day)), "  3级");
+    }
+
+    #[test]
+    fn alert_title_filters_empty_fields_and_restores_identifiable_fallback() {
+        for (name, level, expected) in [
+            (None, None, "天气预警"),
+            (Some(""), Some(""), "天气预警"),
+            (Some(""), Some("黄色"), "黄色"),
+            (None, Some("黄色"), "黄色"),
+            (Some("大风"), None, "大风"),
+            (Some("大风"), Some("黄色"), "大风 · 黄色"),
+            (Some(" "), None, " "),
+        ] {
+            let alert = WeatherAlert {
+                alert: name.map(str::to_owned),
+                signal_level: level.map(str::to_owned),
+                ..Default::default()
+            };
+            assert_eq!(alert_title(&alert), expected);
+        }
     }
 }

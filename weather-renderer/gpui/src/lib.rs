@@ -262,6 +262,20 @@ impl Preview {
         cx.refresh_windows();
     }
 }
+/// Presentation only: the engine connection and readiness are independent.
+fn connection_pill(display: &DisplayState, p: legacy_style::Palette) -> (&'static str, Hsla) {
+    match display.phase {
+        Phase::Closing => ("正在关闭", p.muted),
+        Phase::Closed => ("已关闭", p.muted),
+        _ => match display.connection.as_str() {
+            "connected" => ("已连接", p.success),
+            "failed" => ("连接失败", p.danger),
+            // DisplayState starts with this localized value before the first event.
+            "connecting" | "连接中" => ("连接中", p.warning),
+            _ => ("连接中", p.warning),
+        },
+    }
+}
 impl Render for Preview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if trace_ui() {
@@ -288,20 +302,7 @@ impl Render for Preview {
             )),
         );
         let empty = self.visible_stations().next().is_none();
-        let status_color = if self.display.connection == "failed" {
-            p.danger
-        } else if self.display.ready {
-            p.success
-        } else {
-            p.warning
-        };
-        let status_text = if self.display.connection == "failed" {
-            "连接失败"
-        } else if self.display.ready {
-            "已连接"
-        } else {
-            "连接中"
-        };
+        let (status_text, status_color) = connection_pill(&self.display, p);
         let refresh = button("retry", p, cx)
             .disabled(closing || loading)
             .rounded_full()
@@ -474,4 +475,55 @@ pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
             }
         });
     Ok(())
+}
+
+#[cfg(test)]
+mod projection_fix_tests {
+    use super::{DisplayState, Phase, connection_pill};
+    use crate::legacy_style::Palette;
+    use weather_gui_core::presentation::weather::WeatherAtmosphere;
+
+    #[test]
+    fn connection_pill_tracks_connection_events_not_engine_readiness() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Unknown);
+            for ready in [false, true] {
+                for (connection, text, color) in [
+                    ("connecting", "连接中", p.warning),
+                    ("connected", "已连接", p.success),
+                    ("failed", "连接失败", p.danger),
+                ] {
+                    let state = DisplayState {
+                        connection: connection.into(),
+                        ready,
+                        phase: Phase::Ready,
+                        ..Default::default()
+                    };
+                    assert_eq!(
+                        connection_pill(&state, p),
+                        (text, color),
+                        "connection={connection}, ready={ready}, dark={dark}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn connection_pill_handles_initial_and_closing_states_without_stale_success() {
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        assert_eq!(
+            connection_pill(&DisplayState::default(), p),
+            ("连接中", p.warning)
+        );
+        for (phase, text) in [(Phase::Closing, "正在关闭"), (Phase::Closed, "已关闭")] {
+            let state = DisplayState {
+                phase,
+                connection: "connected".into(),
+                ready: true,
+                ..Default::default()
+            };
+            assert_eq!(connection_pill(&state, p), (text, p.muted));
+        }
+    }
 }
