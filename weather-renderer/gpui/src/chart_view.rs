@@ -38,6 +38,7 @@ pub(crate) struct Charts {
     forecast_boundary: Option<usize>,
     recent_source: Vec<PassedWeatherChart>,
     recent_path: Rc<RefCell<PathCache>>,
+    recent_effect_generation: usize,
     atmosphere: weather_gui_core::presentation::WeatherAtmosphere,
 }
 impl EventEmitter<LoadHistory> for Charts {}
@@ -70,6 +71,7 @@ impl Charts {
             forecast_boundary: None,
             recent_source: Vec::new(),
             recent_path: Rc::default(),
+            recent_effect_generation: 0,
             atmosphere: weather_gui_core::presentation::WeatherAtmosphere::Unknown,
         }
     }
@@ -77,6 +79,7 @@ impl Charts {
         if self.history.station != display.history.station
             || self.history.generation != display.history.generation
         {
+            self.recent_effect_generation = self.recent_effect_generation.wrapping_add(1);
             self.viewport = Viewport::default();
             self.selected = [None, None];
             self.hold = None;
@@ -101,6 +104,8 @@ impl Charts {
             .map(|w| w.passedchart.as_slice())
             .unwrap_or_default();
         if self.recent_source != rows {
+            self.selected[0] = None;
+            self.recent_effect_generation = self.recent_effect_generation.wrapping_add(1);
             let (recent, samples) = chart_model::recent(rows);
             self.recent_extent =
                 chart_model::Extent::from_values(recent.iter().filter_map(|p| p.0.temperature));
@@ -284,6 +289,8 @@ impl Charts {
         let forecast_boundary = self.forecast_boundary;
         let palette = crate::legacy_style::Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
         let cache = self.recent_path.clone();
+        let effect_generation = self.recent_effect_generation;
+        let inspector_rows = recent.clone();
         let tooltip_data = (!daily)
             .then(|| {
                 selected.and_then(|i| {
@@ -298,7 +305,22 @@ impl Charts {
         let drawing = canvas(
             move |bounds, window, cx| {
                 bounds_cell.set(bounds);
-                tooltip_data.map(|(i, time, value)| {
+                let effects = (!daily).then(|| {
+                    window.use_keyed_state(
+                        ("recent-chart-effects", effect_generation),
+                        cx,
+                        |_, _| recent::Effects::default(),
+                    )
+                });
+                let entrance = effects.as_ref().map(|effects| {
+                    effects.update(cx, |effects, cx| {
+                        effects.sample(cx.background_executor().now(), cx.reduce_motion())
+                    })
+                });
+                if entrance.is_some_and(|e| e.running) {
+                    window.request_animation_frame();
+                }
+                let tooltip = tooltip_data.map(|(i, time, value)| {
                     let time = time
                         .as_deref()
                         .filter(|s| !s.trim().is_empty())
@@ -322,9 +344,27 @@ impl Charts {
                     );
                     tooltip.prepaint_at(origin, window, cx);
                     tooltip
-                })
+                });
+                let inspector = effects.as_ref().and_then(|effects| {
+                    effects.update(cx, |effects, cx| {
+                        recent::inspector(
+                            &recent::Geometry {
+                                bounds,
+                                len: recent_len,
+                                extent,
+                            },
+                            &inspector_rows,
+                            selected,
+                            effects,
+                            palette,
+                            window,
+                            cx,
+                        )
+                    })
+                });
+                (entrance, tooltip, inspector)
             },
-            move |bounds, tooltip, window, cx| {
+            move |bounds, (entrance, tooltip, inspector), window, cx| {
                 let geometry = PlotGeometry {
                     bounds,
                     start,
@@ -340,7 +380,7 @@ impl Charts {
                         },
                         &recent,
                         &samples,
-                        selected,
+                        entrance.expect("recent prepaint samples entrance"),
                         palette,
                         &mut cache.borrow_mut(),
                         window,
@@ -424,6 +464,9 @@ impl Charts {
                             );
                         }
                     });
+                }
+                if let Some(mut inspector) = inspector {
+                    inspector.paint(window, cx);
                 }
                 if let Some(mut tooltip) = tooltip {
                     tooltip.paint(window, cx);
