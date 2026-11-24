@@ -273,12 +273,13 @@ pub(crate) fn button(id: impl Into<ElementId>, palette: Palette, cx: &App) -> Bu
         .font_weight(FontWeight(650.))
 }
 
-/// Only the Preview topbar and city navigation use this unskinned Kit button.
+/// Preview topbar, city navigation and hero refresh use this unskinned Kit button.
 /// The component Button's custom variant attenuates its idle fill to 20%, and
 /// its built-in focus line is not the old CSS 3px outline with a 2px gap.
 #[derive(Clone, Copy)]
 pub(crate) enum ShellControl {
     Quiet,
+    Refresh,
     Station { selected: bool, narrow: bool },
     AddStation,
 }
@@ -287,6 +288,7 @@ impl ShellControl {
     fn surface(self, p: Palette, hovered: bool) -> Hsla {
         match self {
             Self::Quiet => p.surface_muted.opacity(0.84),
+            Self::Refresh => p.raised,
             Self::Station { selected: true, .. } => p.accent_soft.opacity(0.86),
             Self::Station {
                 selected: false, ..
@@ -298,7 +300,7 @@ impl ShellControl {
     fn hover_style(self, p: Palette) -> StyleRefinement {
         let style = StyleRefinement::default().bg(self.surface(p, true));
         match self {
-            Self::Quiet => style.top(px(-1.)),
+            Self::Quiet | Self::Refresh => style.top(px(-1.)),
             Self::AddStation => style
                 .top(px(-1.))
                 .border_color(p.accent)
@@ -307,9 +309,20 @@ impl ShellControl {
         }
     }
 
+    fn disabled_style(self, s: gpui_kit::base::StateStyle) -> gpui_kit::base::StateStyle {
+        if matches!(self, Self::Refresh) {
+            // Old .refresh-button:disabled does not share .button opacity.
+            // Locked GPUI has no wait cursor; leave that parity gap explicit.
+            s.cursor_default()
+        } else {
+            s.opacity(0.42).cursor_default()
+        }
+    }
+
     fn outline_radii(self) -> Corners<Pixels> {
         let (tl, tr, br, bl) = match self {
             Self::Quiet => (11., 11., 11., 11.),
+            Self::Refresh => (999., 999., 999., 999.),
             Self::Station { narrow: false, .. } => (0., 14., 14., 0.),
             Self::Station { narrow: true, .. } => (13., 13., 13., 13.),
             Self::AddStation => (4., 13., 13., 13.),
@@ -459,8 +472,19 @@ fn shell_button_style(id: ElementId, p: Palette, control: ShellControl) -> gpui_
         .font_weight(FontWeight(650.))
         .line_height(relative(1.25))
         .cursor_pointer()
-        .styles(|styles| styles.disabled(|s| s.opacity(0.42).cursor_default()))
+        .styles(|styles| styles.disabled(|s| control.disabled_style(s)))
         .hover(move |_| control.hover_style(p))
+        .when(matches!(control, ShellControl::Refresh), |b| {
+            b.rounded_full()
+                .px(px(11.))
+                .py(px(8.))
+                .border_color(p.line_strong)
+                .text_color(p.accent)
+                .text_size(px(11.))
+                .font_weight(FontWeight(700.))
+                .line_height(relative(1.))
+                .shadow(vec![p.small_shadow()])
+        })
 }
 
 fn shell_focus_outline(p: Palette, control: ShellControl) -> Div {
@@ -497,6 +521,37 @@ mod tests {
     use weather_gui_core::{ThemePreference, presentation::weather::WeatherAtmosphere};
     // These exercise the production style builders without an App, Window,
     // platform initializer, fixture runner, or graphical test harness.
+    #[test]
+    fn hero_refresh_production_style_and_focus_boundary() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Rain);
+            let control = ShellControl::Refresh;
+            let mut button = shell_button_style("retry".into(), p, control);
+            let style = button.style();
+            assert_eq!(style.background, Some(p.raised.into()));
+            assert_eq!(style.border_color, Some(p.line_strong));
+            assert_eq!(style.text.color, Some(p.accent));
+            assert_eq!(style.padding.left, Some(px(11.).into()));
+            assert_eq!(style.padding.top, Some(px(8.).into()));
+            assert_eq!(style.opacity, None);
+            let hover = control.hover_style(p);
+            assert_eq!(hover.background, Some(p.raised.into()));
+            assert_eq!(hover.inset.top, Some(px(-1.).into()));
+            let mut disabled = control.disabled_style(gpui_kit::base::StateStyle::default());
+            assert_eq!(disabled.style().opacity, None);
+            assert_eq!(disabled.style().inset.top, None);
+            assert!(button.disabled(true).is_disabled());
+            let mut outline = shell_focus_outline(p, control);
+            assert_eq!(outline.style().border_widths.top, Some(px(3.).into()));
+            assert_eq!(outline.style().inset.top, Some(px(-6.).into()));
+            assert_eq!(outline.style().border_color, Some(p.accent.opacity(0.4)));
+            assert_eq!(
+                outline.style().corner_radii.top_left,
+                Some(px(1004.).into())
+            );
+        }
+    }
+
     #[test]
     fn shell_pointer_down_preserves_keyboard_target_for_every_mouse_button() {
         use std::cell::Cell;

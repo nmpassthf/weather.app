@@ -304,16 +304,8 @@ impl Render for Preview {
         );
         let empty = self.visible_stations().next().is_none();
         let (status_text, status_color) = connection_pill(&self.display, p);
-        let refresh = button("retry", p, cx)
+        let refresh = shell_button("retry", p, ShellControl::Refresh, window, cx)
             .disabled(closing || loading)
-            .rounded_full()
-            .px(px(11.))
-            .py(px(8.))
-            .bg(p.raised)
-            .border_color(p.line_strong)
-            .text_color(p.accent)
-            .shadow(vec![p.small_shadow()])
-            .line_height(relative(1.))
             .accessibility_label("刷新天气")
             .child(
                 div()
@@ -335,7 +327,7 @@ impl Render for Preview {
                     } else {
                         icon("refresh", 15.).into_any_element()
                     })
-                    .child(label(if loading { "刷新中" } else { "刷新" }, 11., 700.)),
+                    .child(label("刷新", 11., 700.)),
             )
             .on_click(cx.listener(|this, _, _, cx| this.send(Command::Retry, cx)))
             .into_any_element();

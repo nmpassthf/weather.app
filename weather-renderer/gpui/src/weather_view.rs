@@ -429,6 +429,24 @@ pub(crate) fn metrics(snapshot: Option<&WeatherSnapshot>) -> [(&'static str, Str
         ("日落", clock_time(real.and_then(|r| r.sunset.as_deref()))),
     ]
 }
+fn hero_weather_image(description: Option<&str>, side: f32, palette: Palette) -> Div {
+    let offset = crate::legacy_style::weather_shift(description, side);
+    div().relative().size(px(side)).child(
+        div()
+            .absolute()
+            .left(offset.x - px(72.))
+            .top(offset.y - px(72.))
+            .w(px(side + 144.))
+            .h(px(side + 162.))
+            .child(crate::weather_material::layer(
+                crate::weather_material::Material::WeatherIcon {
+                    asset: weather_asset(description),
+                },
+                palette,
+            )),
+    )
+}
+
 fn weather_image(description: Option<&str>, side: f32) -> Div {
     let offset = crate::legacy_style::weather_shift(description, side);
     div().relative().size(px(side)).child(
@@ -822,7 +840,11 @@ pub(crate) fn render(
                                         crate::weather_material::Material::WeatherRing,
                                         p,
                                     ))
-                                    .child(weather_image(description, layout.weather_size * 0.82)),
+                                    .child(hero_weather_image(
+                                        description,
+                                        layout.weather_size * 0.82,
+                                        p,
+                                    )),
                             )
                             .child(
                                 div()

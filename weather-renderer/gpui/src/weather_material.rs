@@ -10,6 +10,7 @@ pub(crate) enum Material {
     Shell,
     Hero { compact: bool },
     WeatherRing,
+    WeatherIcon { asset: &'static str },
 }
 impl Material {
     fn key(self) -> &'static str {
@@ -17,6 +18,7 @@ impl Material {
             Self::Shell => "weather-shell-material",
             Self::Hero { .. } => "weather-hero-material",
             Self::WeatherRing => "weather-icon-material",
+            Self::WeatherIcon { .. } => "weather-hero-icon",
         }
     }
 }
@@ -208,6 +210,24 @@ fn svg(material: Material, w: f32, h: f32, p: Palette) -> String {
                 p.weather_line.a * 0.5
             )
         }
+        Material::WeatherIcon { asset } => {
+            // CSS drop-shadow's blur length is Gaussian sigma, in logical px.
+            // Three sigma of transparent padding plus the 18px downwards offset
+            // keeps the filter outside the SVG viewport without resizing artwork.
+            let side = w - 144.;
+            let source = crate::assets::Assets
+                .load(asset)
+                .expect("embedded weather asset")
+                .expect("registered weather asset");
+            let source = std::str::from_utf8(&source).expect("weather SVG is UTF-8");
+            let source = source.replacen(
+                "<svg",
+                &format!(r#"<svg x="72" y="72" width="{side}" height="{side}""#),
+                1,
+            );
+            defs.push_str(&format!(r#"<filter id="hero-icon-shadow" filterUnits="userSpaceOnUse" x="0" y="0" width="{w}" height="{h}" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="24"/><feOffset dy="18" result="blur"/><feFlood flood-color="{}" flood-opacity="{}"/><feComposite in2="blur" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>"#, color(p.weather_accent), p.weather_accent.a * 0.22));
+            format!(r#"<g filter="url(#hero-icon-shadow)">{source}</g>"#)
+        }
         Material::WeatherRing => {
             let c = w / 2.;
             let inner = w * 0.41;
@@ -282,6 +302,156 @@ mod tests {
     use super::{Cache, Key, Material, linear_endpoints, raster, svg};
     use crate::legacy_style::Palette;
     use weather_gui_core::presentation::weather::WeatherAtmosphere;
+
+    #[test]
+    fn hero_icon_raster_uses_asset_alpha_not_rectangular_bounds() {
+        use gpui_kit::Rgba;
+        for (description, side, scale, dark) in [
+            ("晴", 180., 1., false),
+            ("晴", 180., 2., true),
+            ("晴", 91.84, 1.5, false),
+            ("多云", 180.4, 2., true),
+            ("小雨", 180., 1., false),
+            ("雷阵雨", 180., 1., true),
+            ("小雪", 180., 1., false),
+            ("雾", 180., 1., true),
+            ("未知", 180., 1., false),
+        ] {
+            let asset = weather_gui_core::presentation::weather::weather_asset(Some(description));
+            let palette = Palette::new(
+                dark,
+                weather_gui_core::presentation::weather::weather_atmosphere(Some(description)),
+            );
+            let key = Key {
+                material: Material::WeatherIcon { asset },
+                width: side + 144.,
+                height: side + 162.,
+                scale,
+                palette,
+            };
+            let rendered = raster(key).unwrap();
+            let mut unshadowed = key;
+            unshadowed.palette.weather_accent = palette.weather_accent.opacity(0.);
+            let original = raster(unshadowed).unwrap();
+            let pixels = rendered.as_bytes(0).unwrap();
+            let source = original.as_bytes(0).unwrap();
+            let w = (key.width * scale).ceil() as usize;
+            let h = (key.height * scale).ceil() as usize;
+            assert_eq!(pixels.len(), w * h * 4);
+            let tint: Rgba = palette.weather_accent.into();
+            let mut shadow_pixels = 0;
+            let mut opaque_pixels = 0;
+            let mut upper_alpha = 0u64;
+            let mut lower_alpha = 0u64;
+            for y in 0..h {
+                for x in 0..w {
+                    let i = (y * w + x) * 4;
+                    let a = pixels[i + 3];
+                    let original_alpha = source[i + 3];
+                    if x == 0 || y == 0 || x == w - 1 || y == h - 1 {
+                        assert!(a <= 1, "filter padding must include visible falloff");
+                    }
+                    assert!(a >= original_alpha, "shadow must not erase artwork");
+                    if original_alpha == 255 {
+                        opaque_pixels += 1;
+                        assert_eq!(&pixels[i..i + 4], &source[i..i + 4]);
+                    }
+                    if original_alpha == 0 && a > 0 {
+                        shadow_pixels += 1;
+                        assert!(a <= 57, "shadow cannot exceed the CSS 22% opacity");
+                        if a > 20 {
+                            // The renderer stores straight BGRA; low-alpha quantization
+                            // is bounded by one premultiplied channel step.
+                            for (channel, expected) in
+                                [tint.b, tint.g, tint.r].into_iter().enumerate()
+                            {
+                                assert!(
+                                    (pixels[i + channel] as f32 / 255. - expected).abs() < 0.055
+                                );
+                            }
+                        }
+                    }
+                    if y < (72. * scale) as usize {
+                        upper_alpha += u64::from(a);
+                    }
+                    if y >= ((72. + side) * scale).ceil() as usize {
+                        lower_alpha += u64::from(a);
+                    }
+                }
+            }
+            assert!(opaque_pixels > 100 && shadow_pixels > 1000);
+            assert!(
+                lower_alpha > upper_alpha,
+                "18px downward shadow extends below image"
+            );
+            assert_eq!(pixels[3], 0);
+            assert_eq!(pixels[(w * h - 1) * 4 + 3], 0);
+            // A transparent corner of the source viewport must not cast a box.
+            let corner = (((74. * scale) as usize) * w + (74. * scale) as usize) * 4;
+            assert_eq!(source[corner + 3], 0);
+            assert!(pixels[corner + 3] < 8, "alpha contour, not a rectangle");
+        }
+    }
+
+    #[test]
+    fn hero_icon_cache_releases_on_asset_theme_dpi_change_and_unmount() {
+        let mut key = Key {
+            material: Material::WeatherIcon {
+                asset: "assets/weather/clear.svg",
+            },
+            width: 324.,
+            height: 342.,
+            scale: 1.,
+            palette: Palette::new(false, WeatherAtmosphere::Clear),
+        };
+        let mut cache = Cache::default();
+        let mut releases = Vec::new();
+        let first = cache.get(key, |image| releases.push(image.id)).unwrap();
+        assert_eq!(
+            first.id,
+            cache.get(key, |image| releases.push(image.id)).unwrap().id
+        );
+        assert!(releases.is_empty());
+        key.material = Material::WeatherIcon {
+            asset: "assets/weather/rain.svg",
+        };
+        let second = cache.get(key, |image| releases.push(image.id)).unwrap();
+        assert_eq!(releases, [first.id]);
+        key.palette = Palette::new(true, WeatherAtmosphere::Rain);
+        let third = cache.get(key, |image| releases.push(image.id)).unwrap();
+        assert_eq!(releases, [first.id, second.id]);
+        key.scale = 2.;
+        let fourth = cache.get(key, |image| releases.push(image.id)).unwrap();
+        key.width += 1.;
+        key.height += 1.;
+        let fifth = cache.get(key, |image| releases.push(image.id)).unwrap();
+        assert_eq!(releases, [first.id, second.id, third.id, fourth.id]);
+        assert!(
+            cache
+                .get(
+                    Key {
+                        width: 100000.,
+                        ..key
+                    },
+                    |image| releases.push(image.id)
+                )
+                .is_err()
+        );
+        assert_eq!(cache.image.as_ref().unwrap().1.id, fifth.id);
+        assert_eq!(releases, [first.id, second.id, third.id, fourth.id]);
+        cache.release(|image| releases.push(image.id));
+        cache.release(|image| releases.push(image.id));
+        assert_eq!(
+            releases,
+            [first.id, second.id, third.id, fourth.id, fifth.id]
+        );
+        assert!(cache.image.is_none());
+        let remounted = cache.get(key, |image| releases.push(image.id)).unwrap();
+        assert_ne!(remounted.id, fifth.id);
+        cache.release(|image| releases.push(image.id));
+        assert_eq!(releases.last(), Some(&remounted.id));
+        assert!(first.as_bytes(0).is_some() && fifth.as_bytes(0).is_some());
+    }
 
     // CPU-only: exercise the production owner with real RenderImages. The sink
     // records explicit atlas-release requests, not Arc drops or native GPU work.
