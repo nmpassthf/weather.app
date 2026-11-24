@@ -677,6 +677,11 @@ impl PaintCoordinates {
     }
 }
 fn paint_decimal(value: f64) -> f32 {
+    // Finite temperatures can overflow during projection; keep that classification
+    // outside decimal formatting, including when caching offscreen endpoints.
+    if !value.is_finite() {
+        return value as f32;
+    }
     crate::weather_view::value(Some(value), "", 1)
         .parse()
         .expect("finite daily SVG coordinate")
@@ -2685,6 +2690,75 @@ mod tests {
         g.len = 1;
         let single = frame.project(&g, &rows[..1], extent, 0, 3.);
         assert_eq!(single.x, px(320.1)); // 640.25 / 2, then serialize
+    }
+
+    #[test]
+    fn daily_coordinate_precision_offscreen_finite_overflow_does_not_panic() {
+        let mut input = vec![row(Some(0.), Some(0.)); 12];
+        input[0].min_temperature = Some(-1e308);
+        input[1].max_temperature = Some(1e308);
+        input[10].forecast = true;
+        input[11].forecast = true;
+        let (before, history) = entrance_history(input);
+        assert!(history.accepted_request.as_ref().unwrap().before.is_none());
+        assert_eq!(history.points.len(), 12);
+        assert!(history.points.iter().all(|row| {
+            crate::chart_model::valid_date(&row.date)
+                && [row.max_temperature, row.min_temperature]
+                    .into_iter()
+                    .all(|value| value.is_some_and(f64::is_finite))
+        }));
+        let rows = crate::chart_model::daily_chart_rows(&history.points);
+        assert_eq!(rows, *history.points);
+        assert_eq!(rows[0].min_temperature, Some(-1e308));
+        assert_eq!(rows[1].max_temperature, Some(1e308));
+        let extent = Extent::from_values(
+            rows.iter()
+                .flat_map(|row| [row.max_temperature, row.min_temperature])
+                .flatten(),
+        )
+        .unwrap();
+        assert_eq!((extent.min, extent.max), (-1e308, 1e308));
+        let mut viewport = crate::chart_model::Viewport::default();
+        viewport.sync_history(&before, &history, &rows, 640.);
+        let mut g = geometry(640., rows.len());
+        g.start = viewport.start(&rows);
+        g.intervals = viewport.intervals;
+        // The default start is 8; its physical-extent clamp rounds down one f32 ULP.
+        assert_eq!((g.start, g.intervals), (8_f32.next_down(), 3.));
+        let (first, last) = g.metrics().visible_range(g.start);
+        assert_eq!((first, last), (7, 11));
+        assert!(f32::from(y(extent, rows[1].max_temperature.unwrap())).is_nan());
+
+        let mut entrance = Entrance::default();
+        entrance.sync(&before, &history);
+        let frame = entrance.sample(&g, &rows, extent, std::time::Instant::now(), false);
+        assert!(frame.running); // The finite low series still animates.
+        assert_eq!(frame.progress, [1., 0.]);
+        let metrics = frame.metrics.as_ref().unwrap();
+        assert_eq!(metrics.points.len(), rows.len());
+        assert!(metrics.points.iter().flatten().all(Option::is_some));
+        assert!(metrics.distances.iter().flatten().all(Option::is_some));
+        assert!(f32::from(metrics.points[1][0].unwrap().y).is_nan());
+        assert!(metrics.distances[1][0].unwrap().is_nan());
+        assert!(metrics.total[0].is_nan());
+        assert!(metrics.total[1].is_finite() && metrics.total[1] > 0.);
+        assert!(f32::from(frame.project(&g, &rows, extent, 1, 1e308).y).is_nan());
+        for i in first.saturating_sub(1)..=last {
+            for value in [rows[i].max_temperature, rows[i].min_temperature] {
+                let projected = frame.project(&g, &rows, extent, i, value.unwrap());
+                assert!(f32::from(projected.x).is_finite());
+                assert_eq!(projected.y, g.bounds.top() + px(110.));
+            }
+        }
+        assert_eq!(
+            frame.project(&g, &rows, extent, 10, 0.).y,
+            g.bounds.top() + px(110.)
+        );
+        // Adapter classification only, not nonfinite payload/rendering acceptance.
+        assert!(paint_decimal(f64::NAN).is_nan());
+        assert_eq!(paint_decimal(f64::INFINITY), f32::INFINITY);
+        assert_eq!(paint_decimal(f64::NEG_INFINITY), f32::NEG_INFINITY);
     }
 
     #[test]
