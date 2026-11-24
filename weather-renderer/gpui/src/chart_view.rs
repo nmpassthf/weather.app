@@ -1,4 +1,5 @@
 //! Production charts: bounded visible geometry, original-value inspection and date anchors.
+mod daily;
 mod recent;
 
 use chrono::{Datelike, Local};
@@ -509,35 +510,14 @@ impl Charts {
                                     rgb(0xc89d62).into(),
                                 );
                             }
-                            for (high, color) in daily_series_colors(palette) {
-                                let mut segment = Vec::new();
-                                let range_start = first.saturating_sub(1).min(points.len());
-                                let range_end = (last + 1).min(points.len());
-                                for (offset, p) in points[range_start..range_end].iter().enumerate()
-                                {
-                                    let i = range_start + offset;
-                                    if let Some(v) = if high {
-                                        p.max_temperature
-                                    } else {
-                                        p.min_temperature
-                                    } {
-                                        let pos = point(x(i as f32), y(v));
-                                        segment.push(pos);
-                                        if i >= first && i <= last {
-                                            window.paint_quad(fill(
-                                                Bounds::new(
-                                                    pos - point(px(2.), px(2.)),
-                                                    size(px(4.), px(4.)),
-                                                ),
-                                                color,
-                                            ));
-                                        }
-                                    } else {
-                                        stroke(window, &segment, color);
-                                        segment.clear();
-                                    }
-                                }
-                                stroke(window, &segment, color);
+                            for (path, color) in daily::paths(
+                                &points,
+                                first,
+                                last,
+                                |i, v| point(x(i as f32), y(v)),
+                                palette,
+                            ) {
+                                window.paint_path(path, color);
                             }
                         }
                         if let Some(i) = selected {
