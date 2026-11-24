@@ -1,10 +1,16 @@
 //! Production charts: bounded visible geometry, original-value inspection and date anchors.
+mod recent;
+
 use chrono::{Datelike, Local};
 use gpui_kit::{base::Disableable, component::button::Button, prelude::*, *};
-use std::{cell::Cell, rc::Rc, sync::Arc};
+use gpui_kit::{base::plot::PathCache, component::ActiveTheme};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    sync::Arc,
+};
 use weather_gui_core::presentation::{
     LocalCalendarDay, TemperaturePlotSample, multi_day_date_label, multi_day_date_time_label,
-    temperature_history_tick_indices,
 };
 use weather_schema::PassedWeatherChart;
 
@@ -31,6 +37,8 @@ pub(crate) struct Charts {
     recent_extent: Option<chart_model::Extent>,
     forecast_boundary: Option<usize>,
     recent_source: Vec<PassedWeatherChart>,
+    recent_path: Rc<RefCell<PathCache>>,
+    atmosphere: weather_gui_core::presentation::WeatherAtmosphere,
 }
 impl EventEmitter<LoadHistory> for Charts {}
 impl EventEmitter<ScrollPage> for Charts {}
@@ -61,6 +69,8 @@ impl Charts {
             recent_extent: None,
             forecast_boundary: None,
             recent_source: Vec::new(),
+            recent_path: Rc::default(),
+            atmosphere: weather_gui_core::presentation::WeatherAtmosphere::Unknown,
         }
     }
     pub fn sync(&mut self, display: &DisplayState, cx: &mut Context<Self>) {
@@ -102,6 +112,9 @@ impl Charts {
             self.hold = None;
             self.touch = None;
         }
+        self.atmosphere = weather_gui_core::presentation::weather_atmosphere(
+            crate::weather_view::description(display.weather.as_ref()),
+        );
         self.loading = display.phase == Phase::Loading;
         self.closed = matches!(display.phase, Phase::Closing | Phase::Closed);
         self.reach_past(cx);
@@ -269,108 +282,152 @@ impl Charts {
         let max = min + span;
         let singleton = self.len(daily) == 1;
         let forecast_boundary = self.forecast_boundary;
+        let palette = crate::legacy_style::Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
+        let cache = self.recent_path.clone();
+        let tooltip_data = (!daily)
+            .then(|| {
+                selected.and_then(|i| {
+                    self.recent
+                        .get(i)
+                        .and_then(|p| p.0.temperature.map(|v| (i, p.0.time.clone(), v)))
+                })
+            })
+            .flatten();
+        let recent_len = recent.len();
         let view = cx.entity().downgrade();
         let drawing = canvas(
-            move |bounds, _, _| {
+            move |bounds, window, cx| {
                 bounds_cell.set(bounds);
+                tooltip_data.map(|(i, time, value)| {
+                    let time = time
+                        .as_deref()
+                        .filter(|s| !s.trim().is_empty())
+                        .map(|s| multi_day_date_time_label(Some(s), local_day()))
+                        .unwrap_or_else(|| format!("第 {} 个时段", i + 1));
+                    let mut tooltip = recent::tooltip(time, value, palette, bounds.size.width);
+                    let measured = tooltip.layout_as_root(
+                        size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+                        window,
+                        cx,
+                    );
+                    let geometry = recent::Geometry {
+                        bounds,
+                        len: recent_len,
+                        extent,
+                    };
+                    let origin = recent::tooltip_origin(
+                        bounds.origin + point(px(geometry.x(i as f32)), px(geometry.y(value))),
+                        bounds,
+                        measured,
+                    );
+                    tooltip.prepaint_at(origin, window, cx);
+                    tooltip
+                })
             },
-            move |bounds, _, window, _| {
+            move |bounds, tooltip, window, cx| {
                 let geometry = PlotGeometry {
                     bounds,
                     start,
                     intervals,
                     singleton,
                 };
-                window.with_content_mask(Some(geometry.mask()), |window| {
-                    let x = |index| geometry.x(index);
-                    let y = |v: f64| bounds.top() + px(16. + ((max - v) / span) as f32 * 134.);
-                    let first = start.floor().max(0.) as usize;
-                    let last = (start + intervals).ceil() as usize + 1;
-                    for ratio in [0., 0.5, 1.] {
-                        stroke(
-                            window,
-                            &[
-                                point(bounds.left(), y(min + span * ratio)),
-                                point(bounds.right(), y(min + span * ratio)),
-                            ],
-                            0x72989b,
-                        );
-                    }
-                    if daily {
-                        if let Some(i) = forecast_boundary {
-                            let boundary = x(i as f32 - 0.5).max(bounds.left()).min(bounds.right());
-                            window.paint_quad(fill(
-                                Bounds::from_corners(
-                                    point(boundary, bounds.top()),
-                                    bounds.bottom_right(),
-                                ),
-                                rgba(0xedb96b18),
-                            ));
+                if !daily {
+                    recent::paint(
+                        &recent::Geometry {
+                            bounds,
+                            len: recent.len(),
+                            extent,
+                        },
+                        &recent,
+                        &samples,
+                        selected,
+                        palette,
+                        &mut cache.borrow_mut(),
+                        window,
+                        cx,
+                    );
+                } else {
+                    window.with_content_mask(Some(geometry.mask()), |window| {
+                        let x = |index| geometry.x(index);
+                        let y = |v: f64| bounds.top() + px(16. + ((max - v) / span) as f32 * 134.);
+                        let first = start.floor().max(0.) as usize;
+                        let last = (start + intervals).ceil() as usize + 1;
+                        for ratio in [0., 0.5, 1.] {
                             stroke(
                                 window,
                                 &[
-                                    point(boundary, bounds.top()),
-                                    point(boundary, bounds.bottom()),
+                                    point(bounds.left(), y(min + span * ratio)),
+                                    point(bounds.right(), y(min + span * ratio)),
                                 ],
-                                0xc89d62,
+                                0x72989b,
                             );
                         }
-                        for (high, color) in [(true, 0xef7459), (false, 0x50b5ed)] {
-                            let mut segment = Vec::new();
-                            let range_start = first.saturating_sub(1).min(points.len());
-                            let range_end = (last + 1).min(points.len());
-                            for (offset, p) in points[range_start..range_end].iter().enumerate() {
-                                let i = range_start + offset;
-                                if let Some(v) = if high {
-                                    p.max_temperature
-                                } else {
-                                    p.min_temperature
-                                } {
-                                    let pos = point(x(i as f32), y(v));
-                                    segment.push(pos);
-                                    if i >= first && i <= last {
-                                        window.paint_quad(fill(
-                                            Bounds::new(
-                                                pos - point(px(2.), px(2.)),
-                                                size(px(4.), px(4.)),
-                                            ),
-                                            rgb(color),
-                                        ));
-                                    }
-                                } else {
-                                    stroke(window, &segment, color);
-                                    segment.clear();
-                                }
-                            }
-                            stroke(window, &segment, color);
-                        }
-                    } else {
-                        let line: Vec<_> = samples
-                            .iter()
-                            .map(|p| point(x(p.position as f32), y(p.temperature)))
-                            .collect();
-                        stroke(window, &line, 0xef7459);
-                        for (i, r) in recent.iter().enumerate() {
-                            if let Some(v) = r.0.temperature {
-                                let p = point(x(i as f32), y(v));
+                        if daily {
+                            if let Some(i) = forecast_boundary {
+                                let boundary =
+                                    x(i as f32 - 0.5).max(bounds.left()).min(bounds.right());
                                 window.paint_quad(fill(
-                                    Bounds::new(p - point(px(2.), px(2.)), size(px(4.), px(4.))),
-                                    rgb(0xef7459),
+                                    Bounds::from_corners(
+                                        point(boundary, bounds.top()),
+                                        bounds.bottom_right(),
+                                    ),
+                                    rgba(0xedb96b18),
                                 ));
+                                stroke(
+                                    window,
+                                    &[
+                                        point(boundary, bounds.top()),
+                                        point(boundary, bounds.bottom()),
+                                    ],
+                                    0xc89d62,
+                                );
+                            }
+                            for (high, color) in [(true, 0xef7459), (false, 0x50b5ed)] {
+                                let mut segment = Vec::new();
+                                let range_start = first.saturating_sub(1).min(points.len());
+                                let range_end = (last + 1).min(points.len());
+                                for (offset, p) in points[range_start..range_end].iter().enumerate()
+                                {
+                                    let i = range_start + offset;
+                                    if let Some(v) = if high {
+                                        p.max_temperature
+                                    } else {
+                                        p.min_temperature
+                                    } {
+                                        let pos = point(x(i as f32), y(v));
+                                        segment.push(pos);
+                                        if i >= first && i <= last {
+                                            window.paint_quad(fill(
+                                                Bounds::new(
+                                                    pos - point(px(2.), px(2.)),
+                                                    size(px(4.), px(4.)),
+                                                ),
+                                                rgb(color),
+                                            ));
+                                        }
+                                    } else {
+                                        stroke(window, &segment, color);
+                                        segment.clear();
+                                    }
+                                }
+                                stroke(window, &segment, color);
                             }
                         }
-                    }
-                    if let Some(i) = selected {
-                        stroke(
-                            window,
-                            &[
-                                point(x(i as f32), bounds.top()),
-                                point(x(i as f32), bounds.bottom()),
-                            ],
-                            0x97aeb4,
-                        );
-                    }
-                });
+                        if let Some(i) = selected {
+                            stroke(
+                                window,
+                                &[
+                                    point(x(i as f32), bounds.top()),
+                                    point(x(i as f32), bounds.bottom()),
+                                ],
+                                0x97aeb4,
+                            );
+                        }
+                    });
+                }
+                if let Some(mut tooltip) = tooltip {
+                    tooltip.paint(window, cx);
+                }
                 // Claim the raw direct-touch stream before GPUI's platform 500ms/8px
                 // recognizer, so the legacy 420ms/10px contract is under our control.
                 window.on_mouse_event(move |e: &TouchDragEvent, phase, window, cx| {
@@ -390,7 +447,7 @@ impl Charts {
             },
         )
         .w_full()
-        .h(px(170.));
+        .h(px(if daily { 170. } else { recent::HEIGHT }));
         let mut ticks: Vec<(f32, String)> = Vec::new();
         if daily {
             let step = (intervals / 7.).ceil().max(1.) as usize;
@@ -403,16 +460,6 @@ impl Charts {
                     multi_day_date_label(Some(&self.history.points[i].date), local_day()),
                 ));
             }
-        } else {
-            for i in temperature_history_tick_indices(self.recent.len() as f64) {
-                let time = self.recent[i as usize]
-                    .0
-                    .time
-                    .as_deref()
-                    .unwrap_or("未知时间");
-                let time = time.split(['T', ' ']).next_back().unwrap_or(time);
-                ticks.push((i as f32 / intervals, time.chars().take(5).collect()));
-            }
         }
         div()
             .id(if daily { "daily-chart" } else { "recent-chart" })
@@ -424,14 +471,30 @@ impl Charts {
                 "最近十八次真实温度观测，方向键选择观测"
             })
             .track_focus(&self.focus[slot])
-            .border_1()
-            .border_color(rgb(if self.focus[slot].is_focused(window) {
-                0xef7459
-            } else {
-                0x72989b
-            }))
-            .rounded_md()
-            .overflow_hidden()
+            .when(daily, |d| {
+                d.border_1()
+                    .border_color(rgb(if self.focus[slot].is_focused(window) {
+                        0xef7459
+                    } else {
+                        0x72989b
+                    }))
+                    .rounded_md()
+                    .overflow_hidden()
+            })
+            .when(!daily, |d| {
+                d.rounded(px(9.)).cursor_crosshair().when(
+                    self.focus[slot].is_focused(window),
+                    |d| {
+                        d.shadow(vec![BoxShadow {
+                            inset: false,
+                            color: palette.accent.opacity(0.38),
+                            offset: point(px(0.), px(0.)),
+                            blur_radius: px(0.),
+                            spread_radius: px(3.),
+                        }])
+                    },
+                )
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, e: &MouseDownEvent, window, cx| {
@@ -488,35 +551,39 @@ impl Charts {
             .child(
                 div()
                     .flex()
-                    .child(
-                        div()
-                            .w(px(36.))
-                            .flex_shrink_0()
-                            .h(px(170.))
-                            .flex()
-                            .flex_col()
-                            .justify_between()
-                            .child(format!("{max:.0}°"))
-                            .child(format!("{:.0}°", min + span / 2.))
-                            .child(format!("{min:.0}°")),
-                    )
+                    .when(daily, |d| {
+                        d.child(
+                            div()
+                                .w(px(36.))
+                                .flex_shrink_0()
+                                .h(px(170.))
+                                .flex()
+                                .flex_col()
+                                .justify_between()
+                                .child(format!("{max:.0}°"))
+                                .child(format!("{:.0}°", min + span / 2.))
+                                .child(format!("{min:.0}°")),
+                        )
+                    })
                     .child(div().flex_1().min_w_0().child(drawing)),
             )
-            .child(
-                div()
-                    .ml(px(66.))
-                    .mr(px(30.))
-                    .relative()
-                    .h(px(28.))
-                    .text_xs()
-                    .children(ticks.into_iter().map(|(ratio, t)| {
-                        div()
-                            .absolute()
-                            .left(relative(if singleton { 0.5 } else { ratio }))
-                            .ml(px(-18.))
-                            .child(t)
-                    })),
-            )
+            .when(daily, |d| {
+                d.child(
+                    div()
+                        .ml(px(66.))
+                        .mr(px(30.))
+                        .relative()
+                        .h(px(28.))
+                        .text_xs()
+                        .children(ticks.into_iter().map(|(ratio, t)| {
+                            div()
+                                .absolute()
+                                .left(relative(if singleton { 0.5 } else { ratio }))
+                                .ml(px(-18.))
+                                .child(t)
+                        })),
+                )
+            })
     }
 }
 /// Pointer inspection has no mutable viewport or event context: only keyboard
@@ -532,15 +599,20 @@ fn pointer_selection(
     if !bounds.contains(&position) {
         return None;
     }
-    let (start, intervals, len) = if daily {
-        (
-            viewport.start(&history.points),
-            viewport.intervals,
-            history.points.len(),
-        )
-    } else {
-        (0., recent_len.saturating_sub(1).max(1) as f32, recent_len)
-    };
+    if !daily {
+        return recent::Geometry {
+            bounds,
+            len: recent_len,
+            extent: Default::default(),
+        }
+        .hit(position)
+        .map(|i| i.to_string());
+    }
+    let (start, intervals, len) = (
+        viewport.start(&history.points),
+        viewport.intervals,
+        history.points.len(),
+    );
     let index = hit(
         f32::from(position.x - bounds.left()),
         f32::from(bounds.size.width),
@@ -558,11 +630,7 @@ fn pointer_selection(
     if point_x < bounds.left() || point_x > bounds.right() {
         return None;
     }
-    Some(if daily {
-        history.points[index].date.clone()
-    } else {
-        index.to_string()
-    })
+    Some(history.points[index].date.clone())
 }
 
 struct PlotGeometry {
@@ -602,31 +670,117 @@ fn stroke(window: &mut Window, points: &[Point<Pixels>], color: u32) {
         window.paint_path(path, rgb(color));
     }
 }
+/// Two display slots retain one chart entity, request identity and focus state.
+/// Distinct parent element IDs scope this entity's per-slot element state.
+pub(crate) struct RecentChart(pub Entity<Charts>);
+impl View for RecentChart {
+    fn entity_id(&self) -> Option<EntityId> {
+        Some(self.0.entity_id())
+    }
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.0.update(cx, |this, cx| this.recent_card(window, cx))
+    }
+}
+impl IntoElement for RecentChart {
+    type Element = ViewElement<Self>;
+    fn into_element(self) -> Self::Element {
+        ViewElement::new(self)
+    }
+}
+impl Charts {
+    fn recent_card(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let recent_empty = self.recent.len() < 2;
+        let p = crate::legacy_style::Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
+        use crate::legacy_style::{kicker, label};
+        div()
+            .min_w_0()
+            .h_full()
+            .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+            .p(px(22.))
+            .border_1()
+            .border_color(p.line)
+            .bg(p.solid)
+            .rounded(px(22.))
+            .rounded_tr(px(8.))
+            .shadow(vec![p.detail_shadow()])
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(18.))
+                    .mb(px(16.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.))
+                            .child(kicker("过去观测", p))
+                            .child(label("温度变化", 18., 720.)),
+                    )
+                    .child(
+                        label(
+                            self.recent
+                                .last()
+                                .map(|r| {
+                                    multi_day_date_time_label(r.0.time.as_deref(), local_day())
+                                })
+                                .unwrap_or_default(),
+                            10.,
+                            400.,
+                        )
+                        .text_color(p.muted),
+                    ),
+            )
+            .child(
+                div()
+                    .relative()
+                    .min_h(px(139.))
+                    .when(recent_empty, |d| {
+                        d.child(if self.loading {
+                            div()
+                                .h(px(108.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_color(p.muted)
+                                .child("—")
+                        } else {
+                            div()
+                                .my(px(20.))
+                                .text_size(px(11.))
+                                .text_center()
+                                .text_color(p.muted)
+                                .child("暂无连续观测数据")
+                        })
+                    })
+                    .when(!recent_empty, |d| {
+                        d.child(self.plot(false, window, cx)).child(
+                            label("悬停 / 长按查看", 10., 400.)
+                                .mt(px(9.))
+                                .pl(px(28.))
+                                .text_color(p.muted.opacity(0.78)),
+                        )
+                    })
+                    .child(
+                        div()
+                            .id("recent-inspector")
+                            .test_support()
+                            .role(Role::Status)
+                            .aria_label(self.inspect(false))
+                            .size(px(0.))
+                            .overflow_hidden(),
+                    ),
+            )
+    }
+}
 impl Render for Charts {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let daily_empty = self.daily_extent.is_none();
-        let recent_empty = self.recent.is_empty();
         div()
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().text_xl().child("最近温度观测 · 最多18点"))
-            .when(recent_empty, |d| {
-                d.child(if self.loading {
-                    "正在加载观测…"
-                } else {
-                    "暂无有效温度观测"
-                })
-            })
-            .when(!recent_empty, |d| d.child(self.plot(false, window, cx)))
-            .child(
-                div()
-                    .id("recent-inspector")
-                    .test_support()
-                    .role(Role::Status)
-                    .aria_label(self.inspect(false))
-                    .child(self.inspect(false)),
-            )
             .child(
                 div()
                     .text_xl()

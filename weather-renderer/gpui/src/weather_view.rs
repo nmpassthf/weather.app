@@ -368,7 +368,7 @@ fn forecast_wind(day: Option<&weather_schema::ForecastDay>) -> String {
     .join(" ");
     if wind.is_empty() { "—".into() } else { wind }
 }
-fn clock_time(value: Option<&str>) -> String {
+pub(crate) fn clock_time(value: Option<&str>) -> String {
     let bytes = value.unwrap_or_default().as_bytes();
     for start in 0..bytes.len() {
         for hour_len in [2, 1] {
@@ -633,6 +633,7 @@ pub(crate) fn render(
     layout: Layout,
     p: Palette,
     refresh: AnyElement,
+    recent_chart: AnyElement,
     charts: AnyElement,
 ) -> Div {
     let description = description(snapshot);
@@ -1081,12 +1082,13 @@ pub(crate) fn render(
                 .grid_cols(if layout.narrow { 1 } else { 2 })
                 .gap(px(14.))
                 .mt(px(20.))
-                .child(air_card(snapshot, p)),
+                .child(air_card(snapshot, p))
+                .child(div().id("recent-chart-slot").min_w_0().child(recent_chart)),
         )
-        // The existing entity owns BOTH charts and pagination. Keep its full
-        // viewport until the separate chart-parity batch splits display slots.
+        // Daily history keeps its existing full-width viewport and paging entity.
         .child(
             div()
+                .id("daily-chart-slot")
                 .min_w_0()
                 .mt(px(14.))
                 .p(px(22.))

@@ -341,6 +341,7 @@ impl Render for Preview {
                 layout,
                 p,
                 refresh,
+                chart_view::RecentChart(self.charts.clone()).into_any_element(),
                 self.charts.clone().into_any_element(),
             ))
         };
