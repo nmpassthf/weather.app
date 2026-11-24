@@ -1293,6 +1293,177 @@ mod tests {
         }
     }
 
+    // Match Scenario::state's direct publication without inventing acceptance.
+    fn daily_fixture_history(len: usize, forecast: usize) -> History {
+        let first = chrono::NaiveDate::from_ymd_opt(2026, 6, 17).unwrap();
+        let mut history = History::default();
+        history.station = Some("北京".into());
+        history.initialized = true;
+        history.points = Arc::new(
+            (0..len)
+                .map(|i| weather_schema::DailyTemperaturePoint {
+                    date: (first + chrono::Days::new(i as u64)).to_string(),
+                    max_temperature: Some(20.),
+                    min_temperature: Some(-5.),
+                    forecast: i >= forecast,
+                })
+                .collect(),
+        );
+        history
+    }
+
+    fn daily_fixture_sync(
+        previous: &History,
+        next: &History,
+        viewport: &mut Viewport,
+        entrance: &mut super::daily::Entrance,
+    ) {
+        assert!(next.initialized);
+        assert!(next.accepted_request.is_none());
+        assert!(next.pending.is_none());
+        // Charts::sync ordering and its unmeasured width fallback, followed by
+        // the actual measured-prepaint normalization. No App/Window is needed.
+        entrance.sync(previous, next);
+        viewport.sync_history(previous, next, 320.);
+        viewport.clamp(&next.points, 640.);
+        assert!(
+            !entrance
+                .sample(
+                    &daily_default_span_geometry(next, viewport, 640.),
+                    &next.points,
+                    crate::chart_model::Extent { min: -5., max: 20. },
+                    std::time::Instant::now(),
+                    false,
+                )
+                .running
+        );
+    }
+
+    #[test]
+    fn daily_fixture_initialization_direct_publication_and_measured_clamp() {
+        for (len, forecast, intervals, start) in [(40, 30, 9., 28.), (7, 0, 6., 0.)] {
+            let history = daily_fixture_history(len, forecast);
+            let mut viewport = Viewport::default();
+            let mut entrance = super::daily::Entrance::default();
+            daily_fixture_sync(&History::default(), &history, &mut viewport, &mut entrance);
+            assert_eq!(viewport.intervals, intervals);
+            assert_eq!(viewport.start(&history.points), start);
+            assert_eq!(
+                viewport.date.as_ref(),
+                Some(&history.points[start as usize].date)
+            );
+            assert!(!viewport.explicit_zoom);
+            assert!(
+                (viewport.metrics(&history.points, 640.).spacing - 580. / intervals).abs() < 0.0001
+            );
+        }
+    }
+
+    #[test]
+    fn daily_fixture_initialization_zoom_and_unaccepted_replacements_preserve_ownership() {
+        for manual in [false, true] {
+            let mut history = daily_fixture_history(40, 30);
+            let mut viewport = Viewport::default();
+            let mut entrance = super::daily::Entrance::default();
+            daily_fixture_sync(&History::default(), &history, &mut viewport, &mut entrance);
+            assert_eq!(viewport.intervals, 9.);
+            if manual {
+                viewport.zoom(&history.points, 640., super::DailyZoom::Out);
+                assert_eq!(viewport.intervals, 11.25);
+                assert!(viewport.explicit_zoom);
+            }
+            viewport.set(&history.points, 10.25, 640.);
+            let saved = viewport.clone();
+            for _ in 0..3 {
+                daily_fixture_sync(&history, &history, &mut viewport, &mut entrance);
+                assert_eq!(viewport, saved);
+            }
+            let previous = history.clone();
+            history.points = Arc::new(history.points.as_ref().clone());
+            daily_fixture_sync(&previous, &history, &mut viewport, &mut entrance);
+            assert_eq!(viewport, saved);
+            let previous = history.clone();
+            // This different payload would default to I7 if it were accepted.
+            history.points = daily_fixture_history(40, 0).points;
+            daily_fixture_sync(&previous, &history, &mut viewport, &mut entrance);
+            assert_eq!(viewport, saved);
+            // A later empty payload may clear the date via measured clamp, but
+            // is not a station/generation reset or permission to choose I again.
+            let empty = daily_fixture_history(0, 0);
+            daily_fixture_sync(&history, &empty, &mut viewport, &mut entrance);
+            daily_fixture_sync(&empty, &history, &mut viewport, &mut entrance);
+            assert_eq!(viewport.intervals, saved.intervals);
+            assert_eq!(viewport.explicit_zoom, manual);
+        }
+    }
+
+    #[test]
+    fn daily_fixture_initialization_empty_then_nonempty_and_existing_reset() {
+        let mut history = daily_fixture_history(0, 0);
+        let mut viewport = Viewport::default();
+        let mut entrance = super::daily::Entrance::default();
+        daily_fixture_sync(&History::default(), &history, &mut viewport, &mut entrance);
+        assert_eq!(viewport, Viewport::default());
+        let previous = history.clone();
+        history.points = daily_fixture_history(7, 0).points;
+        daily_fixture_sync(&previous, &history, &mut viewport, &mut entrance);
+        assert_eq!(viewport.intervals, 6.);
+        assert_eq!(viewport.date.as_ref(), Some(&history.points[0].date));
+        for station in ["北京", "上海"] {
+            viewport.zoom(&history.points, 640., super::DailyZoom::Out);
+            assert!(viewport.explicit_zoom);
+            let previous = history.clone();
+            history.reset(Some(station.into()));
+            entrance.sync(&previous, &history);
+            viewport.sync_history(&previous, &history, 320.);
+            assert_eq!(viewport, Viewport::default());
+            let previous = history.clone();
+            history.points = daily_fixture_history(40, 30).points;
+            history.initialized = true;
+            daily_fixture_sync(&previous, &history, &mut viewport, &mut entrance);
+            assert_eq!(viewport.intervals, 9.);
+            assert_eq!(viewport.start(&history.points), 28.);
+            assert!(!viewport.explicit_zoom);
+        }
+    }
+
+    #[cfg(feature = "gui-fixtures")]
+    #[test]
+    fn daily_fixture_initialization_real_scenario_shared_consumer() {
+        // Only compiled synthetic JSON and DTO constructors; never start Bridge.
+        let scenario = crate::fixtures::Scenario::load("normal").unwrap();
+        let state = scenario.state().unwrap();
+        assert!(state.fixture && state.ready);
+        assert_eq!(state.history.points.len(), 40);
+        assert_eq!(
+            state.history.points.iter().position(|p| p.forecast),
+            Some(30)
+        );
+        let mut viewport = Viewport::default();
+        let mut entrance = super::daily::Entrance::default();
+        daily_fixture_sync(
+            &History::default(),
+            &state.history,
+            &mut viewport,
+            &mut entrance,
+        );
+        assert_eq!(viewport.intervals, 9.);
+        assert_eq!(viewport.start(&state.history.points), 28.);
+        viewport.zoom(&state.history.points, 640., super::DailyZoom::Out);
+        assert_eq!(viewport.intervals, 11.25);
+        viewport.set(&state.history.points, 10.25, 640.);
+        let saved = viewport.clone();
+        let duplicate = scenario.state().unwrap();
+        daily_fixture_sync(
+            &state.history,
+            &duplicate.history,
+            &mut viewport,
+            &mut entrance,
+        );
+        assert_eq!(viewport, saved);
+        assert!(viewport.explicit_zoom);
+    }
+
     #[test]
     fn daily_default_span_accepted_prepend_clamps_and_cancels_initial_entrance() {
         let (before, mut h) = daily_default_span_history();

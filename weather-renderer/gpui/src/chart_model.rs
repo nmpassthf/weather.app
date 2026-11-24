@@ -247,11 +247,17 @@ pub(crate) struct Viewport {
     pub trailing_intervals: usize,
 }
 impl Viewport {
-    /// Consume History's accepted identity, never Arc replacement or render count.
+    /// Establish the initial viewport even for direct fixture publications.
+    /// Only accepted identity changes recompute an established automatic span.
     /// The existing station/generation boundary also retires user zoom ownership.
     pub fn sync_history(&mut self, previous: &History, next: &History, width: f32) {
         if previous.station != next.station || previous.generation != next.generation {
             *self = Self::default();
+        }
+        // Zero is the unestablished span; a later empty payload can clear the
+        // date but must not reinitialize an already chosen auto or manual span.
+        if self.intervals == 0. {
+            self.initialize(&next.points, width);
         }
         if next.accepted_request.is_none() || next.accepted_request == previous.accepted_request {
             return;
