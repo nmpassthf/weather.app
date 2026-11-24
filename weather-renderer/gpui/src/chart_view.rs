@@ -19,9 +19,11 @@ use crate::{
     runtime_bridge::{DisplayState, Phase},
 };
 
-// Keep the legend keyed to the current daily painter until legacy curve skin migrates.
-const DAILY_MAX_COLOR: u32 = 0xef7459;
-const DAILY_MIN_COLOR: u32 = 0x50b5ed;
+// Legacy 3e9ba8c styles.css: max uses --warning, min uses --accent.
+// Resolve from each render's palette, shared by the painter and legend.
+fn daily_series_colors(p: crate::legacy_style::Palette) -> [(bool, Hsla); 2] {
+    [(true, p.warning), (false, p.accent)]
+}
 const HISTORY_RETRY_LABEL: &str = "历史加载失败 · 重试";
 
 pub(crate) struct LoadHistory;
@@ -484,7 +486,7 @@ impl Charts {
                                     point(bounds.left(), y(min + span * ratio)),
                                     point(bounds.right(), y(min + span * ratio)),
                                 ],
-                                0x72989b,
+                                rgb(0x72989b).into(),
                             );
                         }
                         if daily {
@@ -504,11 +506,10 @@ impl Charts {
                                         point(boundary, bounds.top()),
                                         point(boundary, bounds.bottom()),
                                     ],
-                                    0xc89d62,
+                                    rgb(0xc89d62).into(),
                                 );
                             }
-                            for (high, color) in [(true, DAILY_MAX_COLOR), (false, DAILY_MIN_COLOR)]
-                            {
+                            for (high, color) in daily_series_colors(palette) {
                                 let mut segment = Vec::new();
                                 let range_start = first.saturating_sub(1).min(points.len());
                                 let range_end = (last + 1).min(points.len());
@@ -528,7 +529,7 @@ impl Charts {
                                                     pos - point(px(2.), px(2.)),
                                                     size(px(4.), px(4.)),
                                                 ),
-                                                rgb(color),
+                                                color,
                                             ));
                                         }
                                     } else {
@@ -546,7 +547,7 @@ impl Charts {
                                     point(x(i as f32), bounds.top()),
                                     point(x(i as f32), bounds.bottom()),
                                 ],
-                                0x97aeb4,
+                                rgb(0x97aeb4).into(),
                             );
                         }
                     });
@@ -786,7 +787,7 @@ impl PlotGeometry {
     }
 }
 
-fn stroke(window: &mut Window, points: &[Point<Pixels>], color: u32) {
+fn stroke(window: &mut Window, points: &[Point<Pixels>], color: Hsla) {
     if points.len() < 2 {
         return;
     }
@@ -796,7 +797,7 @@ fn stroke(window: &mut Window, points: &[Point<Pixels>], color: u32) {
         path.line_to(*p);
     }
     if let Ok(path) = path.build() {
-        window.paint_path(path, rgb(color));
+        window.paint_path(path, color);
     }
 }
 /// Two display slots retain one chart entity, request identity and focus state.
@@ -1027,6 +1028,7 @@ fn daily_placeholder(loading: bool, text: String, p: crate::legacy_style::Palett
 }
 
 fn daily_legend(p: crate::legacy_style::Palette) -> Div {
+    let [(_, max_color), (_, min_color)] = daily_series_colors(p);
     div()
         .flex()
         .gap(px(12.))
@@ -1039,21 +1041,21 @@ fn daily_legend(p: crate::legacy_style::Palette) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(5.))
-                .child(daily_swatch(DAILY_MAX_COLOR))
+                .child(daily_swatch(max_color))
                 .child("最高温")
-                .child(daily_swatch(DAILY_MIN_COLOR).ml(px(5.)))
+                .child(daily_swatch(min_color).ml(px(5.)))
                 .child("最低温"),
         )
         .child(div().opacity(0.78).child("左右滑动 · 悬停 / 长按查看"))
 }
 
-fn daily_swatch(color: u32) -> Div {
+fn daily_swatch(color: Hsla) -> Div {
     div()
         .w(px(13.))
         .h(px(3.))
         .flex_shrink_0()
         .rounded_full()
-        .bg(rgb(color))
+        .bg(color)
 }
 
 impl Render for Charts {
@@ -1190,15 +1192,23 @@ mod tests {
             assert_eq!(legend.style().margin.top, Some(px(6.).into()));
             assert_eq!(legend.style().padding.left, Some(px(28.).into()));
             assert_eq!(legend.style().text.color, Some(p.muted));
-            // These same constants feed the real daily painter's high/low loop.
-            // Freeze its pre-fix colors rather than testing palette self-consistency.
-            assert_eq!(super::DAILY_MAX_COLOR, 0xef7459);
-            assert_eq!(super::DAILY_MIN_COLOR, 0x50b5ed);
-            for color in [super::DAILY_MAX_COLOR, super::DAILY_MIN_COLOR] {
+            // Fixed old CSS values, including inherited --warning in dark mode.
+            let colors = super::daily_series_colors(p);
+            assert_eq!(
+                colors,
+                [
+                    (true, gpui_kit::rgb(0xad681e).into()),
+                    (
+                        false,
+                        gpui_kit::rgb(if dark { 0x72d1d0 } else { 0x087f86 }).into()
+                    ),
+                ]
+            );
+            for (_, color) in colors {
                 let mut swatch = super::daily_swatch(color);
                 assert_eq!(swatch.style().size.width, Some(px(13.).into()));
                 assert_eq!(swatch.style().size.height, Some(px(3.).into()));
-                assert_eq!(swatch.style().background, Some(gpui_kit::rgb(color).into()));
+                assert_eq!(swatch.style().background, Some(color.into()));
             }
             let mut loading = super::daily_placeholder(true, "—".into(), p);
             assert_eq!(loading.style().size.height, Some(px(108.).into()));
@@ -1207,6 +1217,35 @@ mod tests {
             assert_eq!(empty.style().margin.top, Some(px(20.).into()));
             assert_eq!(empty.style().margin.bottom, Some(px(20.).into()));
             assert_eq!(empty.style().text.color, Some(p.muted));
+        }
+    }
+
+    #[test]
+    fn daily_series_theme_colors_follow_current_palette_not_weather() {
+        use crate::legacy_style::Palette;
+        use weather_gui_core::presentation::weather::WeatherAtmosphere;
+        for dark in [false, true, false] {
+            for weather in [
+                WeatherAtmosphere::Clear,
+                WeatherAtmosphere::Cloudy,
+                WeatherAtmosphere::Rain,
+                WeatherAtmosphere::Storm,
+                WeatherAtmosphere::Snow,
+                WeatherAtmosphere::Fog,
+                WeatherAtmosphere::Unknown,
+            ] {
+                let p = Palette::new(dark, weather);
+                assert_eq!(
+                    super::daily_series_colors(p),
+                    [
+                        (true, gpui_kit::rgb(0xad681e).into()),
+                        (
+                            false,
+                            gpui_kit::rgb(if dark { 0x72d1d0 } else { 0x087f86 }).into()
+                        ),
+                    ]
+                );
+            }
         }
     }
 
