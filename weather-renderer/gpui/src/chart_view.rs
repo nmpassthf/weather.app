@@ -212,7 +212,7 @@ impl Charts {
         );
         self.loading = display.phase == Phase::Loading;
         self.closed = matches!(display.phase, Phase::Closing | Phase::Closed);
-        self.reach_past(cx);
+        self.reach_past(None, cx);
         cx.notify();
     }
     fn len(&self, daily: bool) -> usize {
@@ -251,14 +251,13 @@ impl Charts {
         });
         cx.notify();
     }
-    fn reach_past(&self, cx: &mut Context<Self>) {
-        if !self.closed
-            && self.history.initialized
-            && self.history.more
-            && self.history.pending.is_none()
-            && self.history.error.is_none()
-            && self.viewport.start(&self.history.points) <= 0.75
-        {
+    fn reach_past(&self, horizontal_input: Option<f32>, cx: &mut Context<Self>) {
+        if history_boundary_request(
+            &self.history,
+            self.closed,
+            self.viewport.start(&self.history.points),
+            horizontal_input,
+        ) {
             cx.emit(LoadHistory);
         }
     }
@@ -310,7 +309,7 @@ impl Charts {
                             let start = self.viewport.start(&self.history.points)
                                 - dx / (width - 60.).max(1.) * self.viewport.intervals;
                             self.viewport.set(&self.history.points, start);
-                            self.reach_past(cx);
+                            self.reach_past(Some(dx), cx);
                             cx.notify();
                         }
                     }
@@ -650,7 +649,7 @@ impl Charts {
                     this.select(daily, i, cx);
                     if daily {
                         this.viewport.reveal(&this.history.points, i);
-                        this.reach_past(cx);
+                        this.reach_past(None, cx);
                     }
                     cx.stop_propagation();
                 }
@@ -672,7 +671,7 @@ impl Charts {
                         let start = this.viewport.start(&this.history.points)
                             - dx / (width - 60.).max(1.) * this.viewport.intervals;
                         this.viewport.set(&this.history.points, start);
-                        this.reach_past(cx);
+                        this.reach_past(Some(dx), cx);
                         cx.notify();
                         cx.stop_propagation();
                     }
@@ -918,7 +917,43 @@ fn daily_card_surface(p: crate::legacy_style::Palette) -> Div {
         .rounded_br(px(5.))
 }
 
-fn daily_source(history: &History) -> &'static str {
+// Failed pagination can only resume on a new horizontal user input, never on
+// sync/render. History::begin remains the sole owner of clearing the error.
+fn slide_history_retry_available(history: &History, closed: bool) -> bool {
+    !closed
+        && history.initialized
+        && history.more
+        && history.pending.is_none()
+        && history.station.is_some()
+        && history.before.as_ref().is_some_and(|before| {
+            chart_model::valid_date(before)
+                && history.points.first().is_some_and(|p| before <= &p.date)
+        })
+        && history.points.iter().any(|p| {
+            [p.max_temperature, p.min_temperature]
+                .into_iter()
+                .flatten()
+                .any(f64::is_finite)
+        })
+}
+
+fn history_boundary_request(
+    history: &History,
+    closed: bool,
+    start: f32,
+    horizontal_input: Option<f32>,
+) -> bool {
+    !closed
+        && history.initialized
+        && history.more
+        && history.pending.is_none()
+        && start <= 0.75
+        && (history.error.is_none()
+            || (horizontal_input.is_some_and(|dx| dx.is_finite() && dx != 0.)
+                && slide_history_retry_available(history, closed)))
+}
+
+fn daily_source(history: &History, closed: bool) -> &'static str {
     if let Some(request) = &history.pending {
         if request.before.is_some() {
             "正在加载更早历史…"
@@ -929,6 +964,8 @@ fn daily_source(history: &History) -> &'static str {
         if history.points.is_empty() {
             // Legacy leaves the first-request source unchanged on failure.
             "正在读取历史…"
+        } else if slide_history_retry_available(history, closed) {
+            "历史分段加载失败 · 可重试滑动"
         } else {
             "历史分段加载失败 · 请点击「历史加载失败 · 重试」"
         }
@@ -1026,7 +1063,7 @@ impl Render for Charts {
         let p = Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
         let (loading, empty_text) = daily_empty_state(&self.history);
         daily_card_surface(p)
-            .child(daily_header(daily_source(&self.history), p))
+            .child(daily_header(daily_source(&self.history, self.closed), p))
             // Migration controls have no legacy daily DOM counterparts. Retain
             // their callbacks/guards, with the existing legacy quiet-button skin
             // and reviewed keyboard-visible focus policy, not Kit defaults.
@@ -1144,7 +1181,8 @@ mod tests {
                 "legacy daily block has no shadow"
             );
 
-            let mut header = super::daily_header(super::daily_source(&History::default()), p);
+            let mut header =
+                super::daily_header(super::daily_source(&History::default(), false), p);
             assert_eq!(header.style().gap.width, Some(px(16.).into()));
             assert_eq!(header.style().margin.bottom, Some(px(10.).into()));
             let mut legend = super::daily_legend(p);
@@ -1178,16 +1216,16 @@ mod tests {
         use weather_schema::{DailyTemperaturePoint, GetTemperatureHistoryResponse};
         let mut h = History::default();
         h.reset(Some("北京".into()));
-        assert_eq!(daily_source(&h), "DB 历史 · 最新预报");
+        assert_eq!(daily_source(&h, false), "DB 历史 · 最新预报");
         assert_eq!(
             daily_empty_state(&h),
             (false, "暂无历史/预报气温数据".into())
         );
         let request = h.begin().unwrap();
-        assert_eq!(daily_source(&h), "正在读取历史…");
+        assert_eq!(daily_source(&h, false), "正在读取历史…");
         assert_eq!(daily_empty_state(&h), (true, "—".into()));
         h.complete(&request, Err("timeout".into()));
-        assert_eq!(daily_source(&h), "正在读取历史…");
+        assert_eq!(daily_source(&h, false), "正在读取历史…");
         assert_eq!(
             daily_empty_state(&h),
             (false, "气温历史读取失败：timeout".into())
@@ -1207,18 +1245,13 @@ mod tests {
                 next_before_date: Some("2026-11-09".into()),
             }),
         );
-        assert_eq!(daily_source(&h), "DB 历史分段加载 · 最新预报");
+        assert_eq!(daily_source(&h, false), "DB 历史分段加载 · 最新预报");
         let next = h.begin().unwrap();
-        assert_eq!(daily_source(&h), "正在加载更早历史…");
+        assert_eq!(daily_source(&h, false), "正在加载更早历史…");
         h.complete(&next, Err("timeout".into()));
-        assert_eq!(
-            daily_source(&h),
-            "历史分段加载失败 · 请点击「历史加载失败 · 重试」"
-        );
-        assert!(daily_source(&h).contains(super::HISTORY_RETRY_LABEL));
-        assert!(!daily_source(&h).contains("滑动"));
-        // Same failed page: the open chart's explicit button is enabled by
-        // its production guard, whereas reach_past rejects this error state.
+        assert_eq!(daily_source(&h, false), "历史分段加载失败 · 可重试滑动");
+        assert!(!daily_source(&h, true).contains("滑动"));
+        // Both the explicit button and a new boundary slide can retry this page.
         assert!(h.initialized && h.more && h.pending.is_none());
         assert_eq!(h.error.as_deref(), Some("timeout"));
         assert_eq!(
@@ -1228,19 +1261,161 @@ mod tests {
         );
         let retry = h.begin().unwrap();
         assert!(h.error.is_none());
-        assert_eq!(daily_source(&h), "正在加载更早历史…");
+        assert_eq!(daily_source(&h, false), "正在加载更早历史…");
         assert_eq!(retry.before, next.before);
         h.complete(&retry, Ok(GetTemperatureHistoryResponse::default()));
-        assert_eq!(daily_source(&h), "DB 全部历史 · 最新预报");
+        assert_eq!(daily_source(&h, false), "DB 全部历史 · 最新预报");
         assert_eq!(h.points.len(), 1);
         h.reset(Some("上海".into()));
         let request = h.begin().unwrap();
         h.complete(&request, Ok(GetTemperatureHistoryResponse::default()));
-        assert_eq!(daily_source(&h), "DB 全部历史 · 最新预报");
+        assert_eq!(daily_source(&h, false), "DB 全部历史 · 最新预报");
         assert_eq!(
             daily_empty_state(&h),
             (false, "暂无历史/预报气温数据".into())
         );
+    }
+
+    fn failed_daily_page() -> History {
+        use weather_schema::{DailyTemperaturePoint, GetTemperatureHistoryResponse};
+        let mut history = History::default();
+        history.reset(Some("北京".into()));
+        let first = history.begin().unwrap();
+        history.complete(
+            &first,
+            Ok(GetTemperatureHistoryResponse {
+                points: (10..=12)
+                    .map(|day| DailyTemperaturePoint {
+                        date: format!("2026-11-{day}"),
+                        max_temperature: Some(10.),
+                        min_temperature: Some(0.),
+                        forecast: false,
+                    })
+                    .collect(),
+                has_more_history: true,
+                next_before_date: Some("2026-11-09".into()),
+            }),
+        );
+        let next = history.begin().unwrap();
+        history.complete(&next, Err("timeout".into()));
+        history
+    }
+
+    #[test]
+    fn daily_slide_retry_uses_real_history_lifecycle_and_preserves_anchor() {
+        use super::history_boundary_request;
+        use weather_schema::{DailyTemperaturePoint, GetTemperatureHistoryResponse};
+        let mut h = failed_daily_page();
+        let points = h.points.clone();
+        let cursor = h.before.clone();
+        let mut viewport = Viewport {
+            intervals: 1.,
+            ..Default::default()
+        };
+        viewport.set(&h.points, 0.25);
+        let anchor = viewport.clone();
+        for _ in 0..3 {
+            // sync and keyboard have no horizontal input; render never calls this.
+            assert!(!history_boundary_request(&h, false, 0., None));
+            assert!(!history_boundary_request(&h, false, 0., Some(0.)));
+        }
+        // Legacy scroll uses the resulting boundary, not a direction filter.
+        for dx in [-12., 12.] {
+            assert!(history_boundary_request(&h, false, 0.75, Some(dx)));
+        }
+        assert_eq!(h.error.as_deref(), Some("timeout"));
+        assert!(Arc::ptr_eq(&points, &h.points));
+        assert_eq!(h.before, cursor);
+        let retry = h.begin().unwrap();
+        assert!(h.error.is_none());
+        assert!(Arc::ptr_eq(&points, &h.points));
+        assert_eq!(retry.before, cursor);
+        for _ in 0..3 {
+            assert!(!history_boundary_request(&h, false, 0., Some(12.)));
+            assert!(h.begin().is_none());
+        }
+        h.complete(&retry, Err("timeout again".into()));
+        assert!(!history_boundary_request(&h, false, 0.25, None));
+        assert!(history_boundary_request(&h, false, 0.25, Some(12.)));
+        let next_retry = h.begin().unwrap();
+        assert_ne!(retry.id, next_retry.id);
+        assert_eq!(retry.before, next_retry.before);
+        assert!(Arc::ptr_eq(&points, &h.points));
+        assert!(h.error.is_none());
+        h.complete(&retry, Err("stale failure".into()));
+        assert_eq!(h.pending.as_ref(), Some(&next_retry));
+        assert!(h.error.is_none());
+        h.complete(
+            &next_retry,
+            Ok(GetTemperatureHistoryResponse {
+                points: vec![DailyTemperaturePoint {
+                    date: "2026-11-09".into(),
+                    max_temperature: Some(9.),
+                    min_temperature: Some(-1.),
+                    forecast: false,
+                }],
+                has_more_history: true,
+                next_before_date: Some("2026-11-08".into()),
+            }),
+        );
+        assert_eq!(h.points.len(), 4);
+        assert_eq!(&h.points[1..], points.as_slice());
+        assert_eq!(viewport, anchor);
+        assert_eq!(viewport.start(&h.points), 1.25);
+        assert!(!history_boundary_request(
+            &h,
+            false,
+            viewport.start(&h.points),
+            Some(12.)
+        ));
+        h.reset(Some("上海".into()));
+        h.complete(&next_retry, Err("old station".into()));
+        assert!(h.error.is_none());
+        assert!(h.points.is_empty());
+        assert!(!history_boundary_request(&h, false, 0., Some(12.)));
+    }
+
+    #[test]
+    fn daily_slide_retry_rejects_ineligible_states_and_invalid_input() {
+        use super::{daily_source, history_boundary_request};
+        let h = failed_daily_page();
+        assert!(!history_boundary_request(&h, true, 0., Some(12.)));
+        assert!(!daily_source(&h, true).contains("滑动"));
+        for start in [0.7501, 1., f32::NAN, f32::INFINITY] {
+            assert!(!history_boundary_request(&h, false, start, Some(12.)));
+        }
+        for dx in [0., f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(!history_boundary_request(&h, false, 0., Some(dx)));
+        }
+        for case in 0..9 {
+            let mut invalid = h.clone();
+            match case {
+                0 => invalid.more = false,
+                1 => invalid.initialized = false,
+                2 => invalid.station = None,
+                3 => invalid.before = None,
+                4 => invalid.before = Some("invalid".into()),
+                5 => invalid.before = Some("2026-11-11".into()),
+                6 => invalid.points = Arc::default(),
+                7 => {
+                    for p in Arc::make_mut(&mut invalid.points) {
+                        p.max_temperature = None;
+                        p.min_temperature = None;
+                    }
+                }
+                _ => {
+                    invalid.begin().unwrap();
+                }
+            }
+            assert!(
+                !history_boundary_request(&invalid, false, 0., Some(12.)),
+                "case {case}"
+            );
+            assert!(
+                !daily_source(&invalid, false).contains("滑动"),
+                "case {case}"
+            );
+        }
     }
 
     fn weather_event_fixture() -> (DisplayState, WeatherSnapshot, RecentState, Option<String>) {
