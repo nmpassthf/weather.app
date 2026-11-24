@@ -292,7 +292,7 @@ impl Render for Preview {
                 window.visibility()
             );
         }
-        use legacy_style::{Layout, Palette, button, icon, label};
+        use legacy_style::{Layout, Palette, ShellControl, button, icon, label, shell_button};
         let closing = matches!(self.display.phase, Phase::Closing | Phase::Closed);
         let loading = self.display.phase == Phase::Loading;
         let layout = Layout::at(f32::from(window.viewport_size().width));
@@ -372,13 +372,13 @@ impl Render for Preview {
                     .when(!layout.compact,|d|d.child(div().flex().items_center().gap(px(7.)).mr(px(3.)).px(px(10.)).py(px(7.)).rounded_full()
                         .bg(p.success.opacity(0.12)).text_color(status_color).child(div().size(px(7.)).rounded_full().bg(status_color).shadow(vec![BoxShadow{inset:false,color:status_color.opacity(0.16),offset:point(px(0.),px(0.)),blur_radius:px(0.),spread_radius:px(4.)}]))
                         .child(label(status_text,11.,700.))))
-                    .child(button("theme",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("切换主题").tooltip("切换主题")
+                    .child(shell_button("theme",p,ShellControl::Quiet,window,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("切换主题").tooltip(|window,cx|gpui_kit::component::tooltip::Tooltip::new("切换主题").build(window,cx)).aria_description("切换主题")
                         .child(icon("theme",18.)).on_click(cx.listener(|this,_,_,cx|this.send(Command::Theme(legacy_style::next_theme(this.display.theme)),cx))))
-                    .when(!layout.narrow,|d|d.child(button("search",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).child(label("搜索城市",13.,650.))
+                    .when(!layout.narrow,|d|d.child(shell_button("search",p,ShellControl::Quiet,window,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).child(label("搜索城市",13.,650.))
                         .accessibility_label("搜索城市").on_click(cx.listener(|this,_,window,cx|this.open_search(window,cx)))))
-                    .child(button("manage",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).child(label("管理站点",13.,650.)).accessibility_label("管理站点")
+                    .child(shell_button("manage",p,ShellControl::Quiet,window,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).child(label("管理站点",13.,650.)).accessibility_label("管理站点")
                         .on_click(cx.listener(|this,_,window,cx|this.open_stations(window,cx))))
-                    .child(button("settings",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("关于与设置").tooltip("关于与设置")
+                    .child(shell_button("settings",p,ShellControl::Quiet,window,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("关于与设置").tooltip(|window,cx|gpui_kit::component::tooltip::Tooltip::new("关于与设置").build(window,cx)).aria_description("关于与设置")
                         .child(icon("more",19.)).on_click(cx.listener(|this,_,window,cx|this.open_settings(window,cx))))))
             .when(closing,|d|d.child(label("正在关闭，等待实际会话清理…",11.,400.).p(px(12.))))
             .when_some(self.display.error.clone().filter(|_|self.display.weather.is_none()),|d,e|d.child(div().flex().items_center().gap(px(12.)).p(px(12.))
@@ -388,7 +388,7 @@ impl Render for Preview {
             .when_some(self.display.mutation_error.clone(),|d,e|d.child(label(format!("操作失败：{e}（刷新 / 重试可确认清除；不会自动重新保存）"),11.,400.).p(px(12.)).text_color(p.danger)))
             .when_some(self.display.preference_error.clone(),|d,e|d.child(label(e,11.,400.).p(px(12.)).text_color(p.danger)))
             .child(div().flex().flex_1().min_h_0().when(layout.narrow,|d|d.flex_col())
-                .child(self.sidebar(layout,p,cx))
+                .child(self.sidebar(layout,p,window,cx))
                 .child(div().id("weather-scroll").track_scroll(&self.page_scroll).overflow_y_scroll().flex_1().min_w_0().min_h_0()
                     .pt(px(if layout.narrow{18.}else{22.})).px(px(layout.main_padding)).pb(px(if layout.narrow{45.}else{60.}))
                     .child(div().w_full().max_w(px(1140.)).mx_auto()

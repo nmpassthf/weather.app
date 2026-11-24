@@ -273,11 +273,214 @@ pub(crate) fn button(id: impl Into<ElementId>, palette: Palette, cx: &App) -> Bu
         .font_weight(FontWeight(650.))
 }
 
+/// Only the Preview topbar and city navigation use this unskinned Kit button.
+/// The component Button's custom variant attenuates its idle fill to 20%, and
+/// its built-in focus line is not the old CSS 3px outline with a 2px gap.
+#[derive(Clone, Copy)]
+pub(crate) enum ShellControl {
+    Quiet,
+    Station { selected: bool, narrow: bool },
+    AddStation,
+}
+
+impl ShellControl {
+    fn surface(self, p: Palette, hovered: bool) -> Hsla {
+        match self {
+            Self::Quiet => p.surface_muted.opacity(0.84),
+            Self::Station { selected: true, .. } => p.accent_soft.opacity(0.86),
+            Self::Station {
+                selected: false, ..
+            } if hovered => p.solid.opacity(0.55),
+            _ => transparent_black(),
+        }
+    }
+
+    fn hover_style(self, p: Palette) -> StyleRefinement {
+        let style = StyleRefinement::default().bg(self.surface(p, true));
+        match self {
+            Self::Quiet => style.top(px(-1.)),
+            Self::AddStation => style
+                .top(px(-1.))
+                .border_color(p.accent)
+                .text_color(p.accent),
+            Self::Station { .. } => style,
+        }
+    }
+
+    fn outline_radii(self) -> Corners<Pixels> {
+        let (tl, tr, br, bl) = match self {
+            Self::Quiet => (11., 11., 11., 11.),
+            Self::Station { narrow: false, .. } => (0., 14., 14., 0.),
+            Self::Station { narrow: true, .. } => (13., 13., 13., 13.),
+            Self::AddStation => (4., 13., 13., 13.),
+        };
+        // CSS outline follows the border radius, expanded by gap + width.
+        Corners {
+            top_left: px(tl + 5.),
+            top_right: px(tr + 5.),
+            bottom_right: px(br + 5.),
+            bottom_left: px(bl + 5.),
+        }
+    }
+}
+
+pub(crate) fn shell_button(
+    id: impl Into<ElementId>,
+    p: Palette,
+    control: ShellControl,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui_kit::base::Button {
+    let id = id.into();
+    let focus = window
+        .use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle())
+        .read(cx)
+        .clone();
+    shell_button_style(id, p, control).track_focus(&focus).when(
+        focus.is_focused(window) && window.last_input_was_keyboard(),
+        |b| b.child(shell_focus_outline(p, control)),
+    )
+}
+
+fn shell_button_style(id: ElementId, p: Palette, control: ShellControl) -> gpui_kit::base::Button {
+    gpui_kit::base::Button::new(id)
+        .relative()
+        .flex_shrink_0()
+        .h_auto()
+        .px(px(14.))
+        .py(px(9.))
+        .rounded(px(11.))
+        .border_1()
+        .border_color(p.line)
+        .bg(control.surface(p, false))
+        .text_color(p.text)
+        .text_size(px(13.))
+        .font_weight(FontWeight(650.))
+        .line_height(relative(1.25))
+        .cursor_pointer()
+        .styles(|styles| styles.disabled(|s| s.opacity(0.42).cursor_default()))
+        .hover(move |_| control.hover_style(p))
+}
+
+fn shell_focus_outline(p: Palette, control: ShellControl) -> Div {
+    let radii = control.outline_radii();
+    // Absolute positioning starts inside the parent's border. Stations have
+    // no layout border; their selected 1px edge is an inset shadow (old CSS).
+    let border = if matches!(control, ShellControl::Station { .. }) {
+        0.
+    } else {
+        1.
+    };
+    let inset = px(-5. - border);
+    div()
+        .absolute()
+        .top(inset)
+        .bottom(inset)
+        .left(inset)
+        .right(inset)
+        .border(px(3.))
+        .border_color(p.accent.opacity(0.4))
+        .rounded_tl(radii.top_left)
+        .rounded_tr(radii.top_right)
+        .rounded_br(radii.bottom_right)
+        .rounded_bl(radii.bottom_left)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Layout, Palette, mix, next_theme, weather_shift};
-    use gpui_kit::{Rgba, rgb, rgba};
+    use super::{
+        Layout, Palette, ShellControl, mix, next_theme, shell_button_style, shell_focus_outline,
+        weather_shift,
+    };
+    use gpui_kit::{Rgba, Styled, px, rgb, rgba};
     use weather_gui_core::{ThemePreference, presentation::weather::WeatherAtmosphere};
+    // These exercise the production style builders without an App, Window,
+    // platform initializer, fixture runner, or graphical test harness.
+    #[test]
+    fn shell_controls_use_legacy_surfaces_and_hover_without_kit_tint() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Unknown);
+            let quiet = ShellControl::Quiet;
+            let mut button = shell_button_style("test-quiet".into(), p, quiet);
+            assert_eq!(
+                button.style().background,
+                Some(p.surface_muted.opacity(0.84).into())
+            );
+            assert_eq!(quiet.surface(p, false), quiet.surface(p, true));
+            assert_eq!(quiet.hover_style(p).inset.top, Some(px(-1.).into()));
+            assert_eq!(button.style().border_color, Some(p.line));
+            assert_eq!(button.style().padding.left, Some(px(14.).into()));
+            assert_eq!(button.style().padding.top, Some(px(9.).into()));
+            assert_eq!(button.style().corner_radii.top_left, Some(px(11.).into()));
+            assert!(button.disabled(true).is_disabled());
+
+            for selected in [false, true] {
+                let station = ShellControl::Station {
+                    selected,
+                    narrow: false,
+                };
+                assert_eq!(
+                    station.surface(p, false),
+                    if selected {
+                        p.accent_soft.opacity(0.86)
+                    } else {
+                        gpui_kit::transparent_black()
+                    }
+                );
+                assert_eq!(
+                    station.surface(p, true),
+                    if selected {
+                        p.accent_soft.opacity(0.86)
+                    } else {
+                        p.solid.opacity(0.55)
+                    }
+                );
+                assert!(
+                    station.hover_style(p).inset.top.is_none(),
+                    "station hover never lifts"
+                );
+            }
+            let add = ShellControl::AddStation;
+            assert_eq!(add.surface(p, true), gpui_kit::transparent_black());
+            assert_eq!(add.hover_style(p).border_color, Some(p.accent));
+            assert_eq!(add.hover_style(p).text.color, Some(p.accent));
+        }
+    }
+
+    #[test]
+    fn shell_keyboard_outline_keeps_three_pixel_band_and_two_pixel_gap() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Unknown);
+            for (control, inset, radius) in [
+                (ShellControl::Quiet, -6., 16.),
+                (
+                    ShellControl::Station {
+                        selected: false,
+                        narrow: false,
+                    },
+                    -5.,
+                    5.,
+                ),
+                (
+                    ShellControl::Station {
+                        selected: true,
+                        narrow: true,
+                    },
+                    -5.,
+                    18.,
+                ),
+                (ShellControl::AddStation, -6., 9.),
+            ] {
+                let mut ring = shell_focus_outline(p, control);
+                let style = ring.style();
+                assert_eq!(style.border_widths.top, Some(px(3.).into()));
+                assert_eq!(style.inset.top, Some(px(inset).into()));
+                assert_eq!(style.corner_radii.top_left, Some(px(radius).into()));
+                assert_eq!(style.border_color, Some(p.accent.opacity(0.4)));
+            }
+        }
+    }
+
     #[test]
     fn viewport_breakpoints_drive_production_metric_rows_and_clamps() {
         for (width, cols, narrow, compact) in [

@@ -18,9 +18,10 @@ impl Preview {
         &self,
         layout: legacy_style::Layout,
         p: legacy_style::Palette,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        use legacy_style::{button, icon, kicker, label, mix};
+        use legacy_style::{ShellControl, icon, kicker, label, mix, shell_button};
         let disabled =
             self.display.busy || matches!(self.display.phase, Phase::Closing | Phase::Closed);
         div()
@@ -82,7 +83,11 @@ impl Preview {
                         } else {
                             p.muted
                         };
-                        button(("station", index), p, cx)
+                        let control = ShellControl::Station {
+                            selected,
+                            narrow: layout.narrow,
+                        };
+                        shell_button(("station", index), p, control, window, cx)
                             .disabled(disabled)
                             .when(disabled, |b| b.opacity(0.42))
                             .relative()
@@ -95,15 +100,15 @@ impl Preview {
                             .rounded(px(14.))
                             .rounded_tl(px(0.))
                             .rounded_bl(px(0.))
-                            .bg(if selected {
-                                p.accent_soft.opacity(0.86)
-                            } else {
-                                transparent_black()
-                            })
-                            .border_color(if selected {
-                                p.accent.opacity(0.15)
-                            } else {
-                                transparent_black()
+                            .border_0()
+                            .when(selected, |b| {
+                                b.shadow(vec![BoxShadow {
+                                    inset: true,
+                                    color: p.accent.opacity(0.15),
+                                    offset: point(px(0.), px(0.)),
+                                    blur_radius: px(0.),
+                                    spread_radius: px(1.),
+                                }])
                             })
                             .when(layout.narrow, |b| b.w(px(176.)).ml_0().rounded(px(13.)))
                             .accessibility_label(format!(
@@ -181,7 +186,7 @@ impl Preview {
                     })),
             )
             .child(
-                button("sidebar-add", p, cx)
+                shell_button("sidebar-add", p, ShellControl::AddStation, window, cx)
                     .disabled(disabled)
                     .when(disabled, |b| b.opacity(0.42))
                     .w_full()
