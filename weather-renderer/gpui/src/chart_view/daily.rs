@@ -1,7 +1,7 @@
 //! Daily-only SVG adapters from Tauri 3e9ba8c; horizontal anchors stay with the caller.
 use gpui_kit::{
-    App, Bounds, FillOptions, FillRule, FontFeatures, Hsla, IntoElement, Path, PathBuilder,
-    PathStyle, Pixels, Point, TextAlign, TextRun, Window,
+    App, Bounds, FillOptions, FillRule, FontFeatures, Hsla, IntoElement, PaintQuad, Path,
+    PathBuilder, PathStyle, Pixels, Point, TextAlign, TextRun, Window,
     base::plot::{Grid, label::Text},
     canvas, fill, point,
     prelude::*,
@@ -26,6 +26,77 @@ pub(super) fn annotation_bounds(bounds: Bounds<Pixels>) -> Bounds<Pixels> {
         bounds.origin + point(px(0.), px(8.)),
         size(bounds.size.width, px(108.)),
     )
+}
+
+// Like gpui-base 0.10 Grid: centered 1px quads give axis-aligned SVG butt caps.
+// Keep the dash phase at y=8, before the caller's existing viewport mask clips it.
+fn annotation_dashes(bounds: Bounds<Pixels>, x: Pixels, dash: f32, color: Hsla) -> Vec<PaintQuad> {
+    let mut quads = Vec::new();
+    let mut offset = 0.;
+    while offset < f32::from(bounds.size.height) {
+        quads.push(fill(
+            Bounds::new(
+                point(x - px(0.5), bounds.top() + px(offset)),
+                size(px(1.), px(dash.min(f32::from(bounds.size.height) - offset))),
+            ),
+            color,
+        ));
+        offset += dash * 2.;
+    }
+    quads
+}
+
+/// Legacy region then boundary, below the grid/series; coordinates stay in content space.
+pub(super) fn forecast_quads(
+    geometry: &super::PlotGeometry,
+    len: usize,
+    first_forecast: Option<usize>,
+    palette: Palette,
+) -> Vec<PaintQuad> {
+    let Some(index) = first_forecast.filter(|&i| i < len) else {
+        return Vec::new();
+    };
+    let content = grid_bounds(geometry, len);
+    let boundary = if index == 0 {
+        content.left() - px(25.)
+    } else {
+        (geometry.x(index as f32 - 1.) + geometry.x(index as f32)) / 2.
+    };
+    let annotation = annotation_bounds(geometry.bounds);
+    let mut quads = vec![fill(
+        Bounds::from_corners(
+            point(boundary, annotation.top()),
+            point(content.right() + px(12.), annotation.bottom()),
+        ),
+        palette.accent.opacity(0.06),
+    )];
+    quads.extend(annotation_dashes(
+        annotation,
+        boundary,
+        4.,
+        palette.accent.opacity(0.42),
+    ));
+    quads
+}
+
+/// The static visible inspector guide overlays real markers; None stays hidden.
+pub(super) fn guide_quads(
+    geometry: &super::PlotGeometry,
+    len: usize,
+    selected: Option<usize>,
+    palette: Palette,
+) -> Vec<PaintQuad> {
+    selected
+        .filter(|&i| i < len)
+        .map(|i| {
+            annotation_dashes(
+                annotation_bounds(geometry.bounds),
+                geometry.x(i as f32),
+                3.,
+                palette.accent.opacity(0.58),
+            )
+        })
+        .unwrap_or_default()
 }
 
 fn axis_labels(extent: Extent, palette: Palette) -> Vec<Text> {
@@ -332,6 +403,108 @@ mod tests {
                     / 2.
             })
             .sum()
+    }
+
+    #[test]
+    fn daily_annotation_quads_match_legacy_theme_alpha_width_and_dash_phase() {
+        let g = geometry(320., 5);
+        for (dark, accent) in [(false, 0x087f86), (true, 0x72d1d0)] {
+            let p = Palette::new(dark, WeatherAtmosphere::Rain);
+            let forecast = forecast_quads(&g, 5, Some(2), p);
+            // CSS transparent 94%/58%/42% leaves 6%/42%/58% accent.
+            assert_eq!(forecast.len(), 15); // region, then fourteen 4px dashes
+            assert_eq!(
+                forecast[0].background,
+                gpui_kit::rgb(accent).opacity(0.06).into()
+            );
+            assert_eq!(
+                forecast[0].bounds,
+                Bounds::new(point(px(137.5), px(28.)), size(px(192.5), px(108.)))
+            );
+            let guide = guide_quads(&g, 5, Some(2), p);
+            assert_eq!(guide.len(), 18);
+            for (quads, x, dash, alpha) in [
+                (&forecast[1..], 137.5, 4., 0.42),
+                (&guide[..], 170., 3., 0.58),
+            ] {
+                for (i, quad) in quads.iter().enumerate() {
+                    assert_eq!(quad.background, gpui_kit::rgb(accent).opacity(alpha).into());
+                    assert_eq!(
+                        quad.bounds,
+                        Bounds::new(
+                            point(px(x - 0.5), px(28. + i as f32 * dash * 2.)),
+                            size(px(1.), px(dash))
+                        )
+                    );
+                    assert!(quad.bounds.bottom() <= px(136.));
+                    assert_eq!(quad.border_widths, Default::default());
+                    assert_eq!(quad.corner_radii, Default::default());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn daily_forecast_quads_use_content_origin_midpoint_and_unclamped_mask() {
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        for width in [80., 320., 640.] {
+            for start in [0., 5.25] {
+                let mut g = geometry(width, 20);
+                g.intervals = 4.;
+                g.start = start;
+                let spacing = (width - 60.) / 4.;
+                let all = forecast_quads(&g, 20, Some(0), p);
+                assert_eq!(all[0].bounds.left(), g.bounds.left() - px(start * spacing));
+                assert_eq!(all[0].bounds.right(), g.x(19.) + px(30.));
+                let middle = forecast_quads(&g, 20, Some(6), p);
+                assert_eq!(middle[0].bounds.left(), (g.x(5.) + g.x(6.)) / 2.);
+                assert_eq!(middle[0].bounds.right(), all[0].bounds.right());
+                let clipped = all[0].bounds.intersect(&g.mask().bounds);
+                assert_eq!(clipped.left(), g.bounds.left());
+                assert_eq!(clipped.right(), g.bounds.right());
+                if start > 0. {
+                    // Scrolled-away boundaries remain outside: no artificial edge stripe.
+                    assert!(all[1].bounds.right() < g.mask().bounds.left());
+                    let guide = guide_quads(&g, 20, Some(0), p);
+                    assert_eq!(guide[0].bounds.left(), g.x(0.) - px(0.5));
+                    if width >= 320. {
+                        assert!(guide[0].bounds.right() < g.mask().bounds.left());
+                    }
+                }
+                if start == 0. {
+                    let future = forecast_quads(&g, 20, Some(19), p);
+                    assert!(future[0].bounds.left() > g.mask().bounds.right());
+                    assert!(future[1].bounds.left() > g.mask().bounds.right());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn daily_annotation_quads_handle_no_forecast_hidden_selection_and_singleton() {
+        let p = Palette::new(true, WeatherAtmosphere::Snow);
+        let g = geometry(320., 1);
+        assert!(forecast_quads(&g, 1, None, p).is_empty());
+        assert!(guide_quads(&g, 1, None, p).is_empty());
+        assert!(forecast_quads(&g, 0, Some(0), p).is_empty());
+        assert!(guide_quads(&g, 0, Some(0), p).is_empty());
+        assert!(forecast_quads(&g, 1, Some(1), p).is_empty());
+        assert!(guide_quads(&g, 1, Some(1), p).is_empty());
+        let forecast = forecast_quads(&g, 1, Some(0), p);
+        assert_eq!(forecast[0].bounds, annotation_bounds(g.bounds));
+        assert_eq!(forecast[1].bounds.left(), g.bounds.left() - px(0.5));
+        // Content x=0 boundary is half clipped, while selection stays at the real center.
+        assert_eq!(
+            forecast[1].bounds.intersect(&g.mask().bounds).size.width,
+            px(0.5)
+        );
+        let guide = guide_quads(&g, 1, Some(0), p);
+        assert_eq!(guide[0].bounds.left(), g.x(0.) - px(0.5));
+        assert_eq!(guide[0].bounds.top(), g.bounds.top() + px(8.));
+        assert_eq!(
+            guide.last().unwrap().bounds.bottom(),
+            g.bounds.top() + px(113.)
+        );
     }
 
     #[test]

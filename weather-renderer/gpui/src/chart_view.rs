@@ -477,50 +477,27 @@ impl Charts {
                         let y = |v: f64| bounds.top() + daily::y(extent, v);
                         let first = start.floor().max(0.) as usize;
                         let last = (start + intervals).ceil() as usize + 1;
-                        let annotation = daily::annotation_bounds(bounds);
-                        if daily {
-                            if let Some(i) = forecast_boundary {
-                                let boundary =
-                                    x(i as f32 - 0.5).max(bounds.left()).min(bounds.right());
-                                window.paint_quad(fill(
-                                    Bounds::from_corners(
-                                        point(boundary, annotation.top()),
-                                        annotation.bottom_right(),
-                                    ),
-                                    rgba(0xedb96b18),
-                                ));
-                                stroke(
-                                    window,
-                                    &[
-                                        point(boundary, annotation.top()),
-                                        point(boundary, annotation.bottom()),
-                                    ],
-                                    rgb(0xc89d62).into(),
-                                );
-                            }
-                            daily::paint_grid(&geometry, points.len(), palette, window);
-                            daily::paint_dates(
-                                &geometry, &points, first, last, palette, window, cx,
-                            );
-                            for (path, color) in daily::paths(
-                                &points,
-                                first,
-                                last,
-                                |i, v| point(x(i as f32), y(v)),
-                                palette,
-                            ) {
-                                window.paint_path(path, color);
-                            }
+                        for quad in daily::forecast_quads(
+                            &geometry,
+                            points.len(),
+                            forecast_boundary,
+                            palette,
+                        ) {
+                            window.paint_quad(quad);
                         }
-                        if let Some(i) = selected {
-                            stroke(
-                                window,
-                                &[
-                                    point(x(i as f32), annotation.top()),
-                                    point(x(i as f32), annotation.bottom()),
-                                ],
-                                rgb(0x97aeb4).into(),
-                            );
+                        daily::paint_grid(&geometry, points.len(), palette, window);
+                        daily::paint_dates(&geometry, &points, first, last, palette, window, cx);
+                        for (path, color) in daily::paths(
+                            &points,
+                            first,
+                            last,
+                            |i, v| point(x(i as f32), y(v)),
+                            palette,
+                        ) {
+                            window.paint_path(path, color);
+                        }
+                        for quad in daily::guide_quads(&geometry, points.len(), selected, palette) {
+                            window.paint_quad(quad);
                         }
                     });
                 }
@@ -718,19 +695,6 @@ impl PlotGeometry {
     }
 }
 
-fn stroke(window: &mut Window, points: &[Point<Pixels>], color: Hsla) {
-    if points.len() < 2 {
-        return;
-    }
-    let mut path = PathBuilder::stroke(px(2.));
-    path.move_to(points[0]);
-    for p in &points[1..] {
-        path.line_to(*p);
-    }
-    if let Ok(path) = path.build() {
-        window.paint_path(path, color);
-    }
-}
 /// Two display slots retain one chart entity, request identity and focus state.
 /// Distinct parent element IDs scope this entity's per-slot element state.
 pub(crate) struct RecentChart(pub Entity<Charts>);
