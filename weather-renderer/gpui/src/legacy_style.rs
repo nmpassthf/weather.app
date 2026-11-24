@@ -324,6 +324,72 @@ impl ShellControl {
     }
 }
 
+/// A keyboard-visible focus survives mouse movement, but not a pointer press
+/// or a focus change. GPUI's global modality also changes on MouseMove, so it
+/// is only an acquisition signal here, never the sole visibility condition.
+#[derive(Default)]
+struct ShellFocusVisibility(std::cell::Cell<bool>);
+
+impl ShellFocusVisibility {
+    fn focus_changed(&self, focused: bool, keyboard: bool) {
+        self.0.set(focused && keyboard);
+    }
+
+    fn outline_visible(&self, focused: bool, keyboard: bool) -> bool {
+        let visible = focused && (keyboard || self.0.get());
+        self.0.set(visible);
+        visible
+    }
+
+    fn pointer_down(&self) -> bool {
+        self.0.replace(false)
+    }
+}
+
+struct ShellFocus {
+    handle: FocusHandle,
+    visibility: std::rc::Rc<ShellFocusVisibility>,
+    _subscriptions: [Subscription; 2],
+}
+
+impl ShellFocus {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let handle = cx.focus_handle();
+        let visibility = std::rc::Rc::new(ShellFocusVisibility::default());
+        let gained = visibility.clone();
+        let lost = visibility.clone();
+        let subscriptions = [
+            window.on_focus_in(&handle, cx, move |window, _| {
+                gained.focus_changed(true, window.last_input_was_keyboard());
+                window.refresh();
+            }),
+            window.on_focus_out(&handle, cx, move |_, window, _| {
+                lost.focus_changed(false, false);
+                window.refresh();
+            }),
+        ];
+        Self {
+            handle,
+            visibility,
+            _subscriptions: subscriptions,
+        }
+    }
+}
+
+// Keep the component Button's exact pointer-focus policy while using its
+// unskinned Base implementation. The callbacks make this policy CPU-testable
+// without initializing a Window or App; production invokes the same function.
+fn shell_pointer_down(
+    button: MouseButton,
+    prevent_default: impl FnOnce(),
+    suppress_text_selection: impl FnOnce(),
+) {
+    prevent_default();
+    if button == MouseButton::Left {
+        suppress_text_selection();
+    }
+}
+
 pub(crate) fn shell_button(
     id: impl Into<ElementId>,
     p: Palette,
@@ -332,14 +398,32 @@ pub(crate) fn shell_button(
     cx: &mut App,
 ) -> gpui_kit::base::Button {
     let id = id.into();
-    let focus = window
-        .use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle())
-        .read(cx)
-        .clone();
-    shell_button_style(id, p, control).track_focus(&focus).when(
-        focus.is_focused(window) && window.last_input_was_keyboard(),
-        |b| b.child(shell_focus_outline(p, control)),
-    )
+    let state = window.use_keyed_state(id.clone(), cx, ShellFocus::new);
+    let state = state.read(cx);
+    let focused = state.handle.is_focused(window);
+    let visible = state
+        .visibility
+        .outline_visible(focused, window.last_input_was_keyboard());
+    let pressed = state.visibility.clone();
+    let outside = state.visibility.clone();
+    shell_button_style(id, p, control)
+        .track_focus(&state.handle)
+        .on_any_mouse_down(move |event, window, cx| {
+            shell_pointer_down(
+                event.button,
+                || window.prevent_default(),
+                || gpui_kit::base::GlobalState::suppress_text_selection(cx),
+            );
+            if pressed.pointer_down() {
+                window.refresh();
+            }
+        })
+        .on_mouse_down_out(move |_, window, _| {
+            if outside.pointer_down() {
+                window.refresh();
+            }
+        })
+        .when(visible, |b| b.child(shell_focus_outline(p, control)))
 }
 
 fn shell_button_style(id: ElementId, p: Palette, control: ShellControl) -> gpui_kit::base::Button {
@@ -389,13 +473,68 @@ fn shell_focus_outline(p: Palette, control: ShellControl) -> Div {
 #[cfg(test)]
 mod tests {
     use super::{
-        Layout, Palette, ShellControl, mix, next_theme, shell_button_style, shell_focus_outline,
-        weather_shift,
+        Layout, Palette, ShellControl, ShellFocusVisibility, mix, next_theme, shell_button_style,
+        shell_focus_outline, shell_pointer_down, weather_shift,
     };
-    use gpui_kit::{Rgba, Styled, px, rgb, rgba};
+    use gpui_kit::{MouseButton, Rgba, Styled, px, rgb, rgba};
     use weather_gui_core::{ThemePreference, presentation::weather::WeatherAtmosphere};
     // These exercise the production style builders without an App, Window,
     // platform initializer, fixture runner, or graphical test harness.
+    #[test]
+    fn shell_pointer_down_preserves_keyboard_target_for_every_mouse_button() {
+        use std::cell::Cell;
+        for button in MouseButton::all() {
+            let prevented = Cell::new(false);
+            let selection_suppressed = Cell::new(false);
+            shell_pointer_down(
+                button,
+                || prevented.set(true),
+                || {
+                    assert!(
+                        prevented.get(),
+                        "focus prevention must precede selection suppression"
+                    );
+                    selection_suppressed.set(true);
+                },
+            );
+            // Div's automatic focus transfer is gated by default_prevented.
+            // A right/middle press on B must leave the keyboard target at A.
+            assert!(prevented.get(), "{button:?} must not transfer focus");
+            assert_eq!(selection_suppressed.get(), button == MouseButton::Left);
+        }
+    }
+
+    #[test]
+    fn shell_keyboard_outline_survives_mouse_move_until_press_or_blur() {
+        let state = ShellFocusVisibility::default();
+        assert!(!state.outline_visible(false, false));
+        state.focus_changed(true, true); // Tab acquires focus.
+        assert!(state.outline_visible(true, true));
+        // MouseMove clears GPUI's keyboard flag, not the FocusHandle.
+        assert!(state.outline_visible(true, false));
+        assert!(state.outline_visible(true, false));
+        assert!(!state.outline_visible(false, false)); // Focus is lost.
+        state.focus_changed(true, false); // Pointer-mode programmatic focus.
+        assert!(!state.outline_visible(true, false));
+        assert!(state.outline_visible(true, true)); // Keyboard resumes.
+        assert!(state.pointer_down()); // Actual inside/outside pointer press.
+        assert!(!state.outline_visible(true, false));
+        assert!(!state.pointer_down());
+        state.focus_changed(false, true);
+        assert!(!state.outline_visible(false, true));
+        state.focus_changed(true, true);
+        assert!(
+            state.outline_visible(true, false),
+            "movement before next render must not erase keyboard acquisition"
+        );
+        state.focus_changed(false, false);
+        state.focus_changed(true, false);
+        assert!(
+            !state.outline_visible(true, false),
+            "blur/refocus between renders must clear the old outline"
+        );
+    }
+
     #[test]
     fn shell_controls_use_legacy_surfaces_and_hover_without_kit_tint() {
         for dark in [false, true] {
