@@ -36,10 +36,47 @@ pub(crate) struct Charts {
     daily_extent: Option<chart_model::Extent>,
     recent_extent: Option<chart_model::Extent>,
     forecast_boundary: Option<usize>,
-    recent_source: Vec<PassedWeatherChart>,
+    recent_state: RecentState,
     recent_path: Rc<RefCell<PathCache>>,
-    recent_effect_generation: usize,
     atmosphere: weather_gui_core::presentation::WeatherAtmosphere,
+}
+/// Event identity survives coalesced display updates without treating render/resize as events.
+#[derive(Default)]
+struct RecentState {
+    source: Vec<PassedWeatherChart>,
+    weather_event_revision: u64,
+    effect_generation: usize,
+}
+impl RecentState {
+    fn sync(
+        &mut self,
+        display: &DisplayState,
+        history_changed: bool,
+        selected: &mut Option<String>,
+    ) -> bool {
+        let rows = display
+            .weather
+            .as_ref()
+            .map(|w| w.passedchart.as_slice())
+            .unwrap_or_default();
+        let rows_changed = self.source != rows;
+        if history_changed {
+            self.effect_generation = self.effect_generation.wrapping_add(1);
+        }
+        if rows_changed || self.weather_event_revision != display.weather_event_revision {
+            // Legacy renderHistory replaces the inspector along with the animated paths.
+            *selected = None;
+            self.effect_generation = self.effect_generation.wrapping_add(1);
+        }
+        self.weather_event_revision = display.weather_event_revision;
+        if rows_changed {
+            self.source = rows.to_vec();
+        }
+        rows_changed
+    }
+    fn effects_key(&self) -> (&'static str, usize) {
+        ("recent-chart-effects", self.effect_generation)
+    }
 }
 impl EventEmitter<LoadHistory> for Charts {}
 impl EventEmitter<ScrollPage> for Charts {}
@@ -69,17 +106,15 @@ impl Charts {
             daily_extent: None,
             recent_extent: None,
             forecast_boundary: None,
-            recent_source: Vec::new(),
+            recent_state: RecentState::default(),
             recent_path: Rc::default(),
-            recent_effect_generation: 0,
             atmosphere: weather_gui_core::presentation::WeatherAtmosphere::Unknown,
         }
     }
     pub fn sync(&mut self, display: &DisplayState, cx: &mut Context<Self>) {
-        if self.history.station != display.history.station
-            || self.history.generation != display.history.generation
-        {
-            self.recent_effect_generation = self.recent_effect_generation.wrapping_add(1);
+        let history_changed = self.history.station != display.history.station
+            || self.history.generation != display.history.generation;
+        if history_changed {
             self.viewport = Viewport::default();
             self.selected = [None, None];
             self.hold = None;
@@ -98,18 +133,13 @@ impl Charts {
         }
         self.history = display.history.clone();
         self.viewport.initialize(&self.history.points);
-        let rows = display
-            .weather
-            .as_ref()
-            .map(|w| w.passedchart.as_slice())
-            .unwrap_or_default();
-        if self.recent_source != rows {
-            self.selected[0] = None;
-            self.recent_effect_generation = self.recent_effect_generation.wrapping_add(1);
-            let (recent, samples) = chart_model::recent(rows);
+        if self
+            .recent_state
+            .sync(display, history_changed, &mut self.selected[0])
+        {
+            let (recent, samples) = chart_model::recent(&self.recent_state.source);
             self.recent_extent =
                 chart_model::Extent::from_values(recent.iter().filter_map(|p| p.0.temperature));
-            self.recent_source = rows.to_vec();
             self.recent = Arc::new(recent);
             self.samples = Arc::new(samples);
         }
@@ -289,7 +319,7 @@ impl Charts {
         let forecast_boundary = self.forecast_boundary;
         let palette = crate::legacy_style::Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
         let cache = self.recent_path.clone();
-        let effect_generation = self.recent_effect_generation;
+        let effects_key = self.recent_state.effects_key();
         let inspector_rows = recent.clone();
         let tooltip_data = (!daily)
             .then(|| {
@@ -306,11 +336,7 @@ impl Charts {
             move |bounds, window, cx| {
                 bounds_cell.set(bounds);
                 let effects = (!daily).then(|| {
-                    window.use_keyed_state(
-                        ("recent-chart-effects", effect_generation),
-                        cx,
-                        |_, _| recent::Effects::default(),
-                    )
+                    window.use_keyed_state(effects_key, cx, |_, _| recent::Effects::default())
                 });
                 let entrance = effects.as_ref().map(|effects| {
                     effects.update(cx, |effects, cx| {
@@ -896,9 +922,220 @@ impl Render for Charts {
 
 #[cfg(test)]
 mod tests {
+    use super::RecentState;
     use super::{History, PlotGeometry, Viewport, key_index, pointer_selection};
+    use crate::runtime_bridge::{DisplayState, apply_engine_event, apply_weather_reply};
     use gpui_kit::{Bounds, Pixels, point, px, size};
     use std::sync::Arc;
+    use weather_gui_core::GuiEngineEvent;
+    use weather_schema::{PassedWeatherChart, StationRef, WeatherSnapshot};
+
+    fn weather_event_fixture() -> (DisplayState, WeatherSnapshot, RecentState, Option<String>) {
+        let snapshot = WeatherSnapshot {
+            station: Some(StationRef {
+                name: "北京".into(),
+                ..Default::default()
+            }),
+            passedchart: vec![
+                PassedWeatherChart {
+                    time: Some("2026-11-01 10:00".into()),
+                    temperature: Some(10.),
+                    ..Default::default()
+                },
+                PassedWeatherChart {
+                    time: Some("2026-11-01 11:00".into()),
+                    temperature: Some(12.),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let mut display = DisplayState {
+            station: Some("北京".into()),
+            ..Default::default()
+        };
+        display.history.reset(display.station.clone());
+        // Initial query takes the same acceptance path as drive, with no GUI/runtime startup.
+        apply_weather_reply(&mut display, 1, "北京".into(), 1, snapshot.clone());
+        let mut recent = RecentState::default();
+        let mut selected = None;
+        assert!(recent.sync(&display, true, &mut selected));
+        assert_eq!(display.weather_event_revision, 0);
+        (display, snapshot, recent, selected)
+    }
+
+    #[test]
+    fn accepted_same_weather_events_rekey_effects_and_reset_only_recent_inspection() {
+        let (mut display, snapshot, mut recent, mut selected) = weather_event_fixture();
+        let history_points = display.history.points.clone();
+        let history_generation = display.history.generation;
+        for revision in 1..=2 {
+            selected = Some("1".into());
+            let key = recent.effects_key();
+            apply_engine_event(
+                &mut display,
+                GuiEngineEvent::Weather {
+                    snapshot: Box::new(snapshot.clone()),
+                },
+            );
+            assert_eq!(display.weather_event_revision, revision);
+            assert_eq!(display.weather.as_ref(), Some(&snapshot));
+            assert!(!recent.sync(&display, false, &mut selected)); // No geometry rebuild.
+            assert_ne!(recent.effects_key(), key);
+            assert_eq!(selected, None);
+            assert!(Arc::ptr_eq(&display.history.points, &history_points));
+            assert_eq!(display.history.generation, history_generation);
+            selected = Some("0".into());
+            let key = recent.effects_key();
+            for width in [380., 400., 401.25] {
+                // Resize uses geometry only; the production key remains stable on repeat sync.
+                let geometry = super::recent::Geometry {
+                    bounds: Bounds::new(point(px(0.), px(0.)), size(px(width), px(112.))),
+                    len: 2,
+                    extent: crate::chart_model::Extent { min: 10., max: 12. },
+                };
+                assert_eq!(geometry.x(0.), 28. * width / 320.);
+                assert!(!recent.sync(&display, false, &mut selected));
+                assert_eq!(recent.effects_key(), key);
+                assert_eq!(selected.as_deref(), Some("0"));
+            }
+        }
+        // The watch display can coalesce events; identity must survive equal final values.
+        let key = recent.effects_key();
+        for _ in 0..2 {
+            apply_engine_event(
+                &mut display,
+                GuiEngineEvent::Weather {
+                    snapshot: Box::new(snapshot.clone()),
+                },
+            );
+        }
+        assert_eq!(display.weather_event_revision, 4);
+        assert!(!recent.sync(&display, false, &mut selected));
+        assert_ne!(recent.effects_key(), key);
+        assert_eq!(selected, None);
+    }
+
+    #[test]
+    fn rejected_weather_and_unrelated_events_preserve_effects_and_selection() {
+        let (mut display, snapshot, mut recent, _) = weather_event_fixture();
+        let mut selected = Some("1".into());
+        let key = recent.effects_key();
+        for station in [Some("上海"), None] {
+            let mut rejected = snapshot.clone();
+            rejected.station = station.map(|name| StationRef {
+                name: name.into(),
+                ..Default::default()
+            });
+            apply_engine_event(
+                &mut display,
+                GuiEngineEvent::Weather {
+                    snapshot: Box::new(rejected),
+                },
+            );
+            assert!(!recent.sync(&display, false, &mut selected));
+            assert_eq!(recent.effects_key(), key);
+            assert_eq!(selected.as_deref(), Some("1"));
+        }
+        for (station, generation) in [("北京", 0), ("上海", 1)] {
+            apply_weather_reply(
+                &mut display,
+                1,
+                station.into(),
+                generation,
+                WeatherSnapshot::default(),
+            );
+            assert!(!recent.sync(&display, false, &mut selected));
+            assert_eq!(recent.effects_key(), key);
+            assert_eq!(selected.as_deref(), Some("1"));
+        }
+        for event in [
+            GuiEngineEvent::Status {
+                status: Default::default(),
+            },
+            GuiEngineEvent::Fetch {
+                topic: "test".into(),
+                event: Default::default(),
+            },
+            GuiEngineEvent::Refresh {
+                topic: "test".into(),
+                event: Default::default(),
+            },
+            GuiEngineEvent::Log {
+                level: "info",
+                message: "test".into(),
+            },
+        ] {
+            apply_engine_event(&mut display, event);
+            assert!(!recent.sync(&display, false, &mut selected));
+            assert_eq!(recent.effects_key(), key);
+            assert_eq!(selected.as_deref(), Some("1"));
+        }
+        assert_eq!(display.weather_event_revision, 0);
+        assert_eq!(display.weather, Some(snapshot.clone()));
+        display.station = None;
+        apply_engine_event(
+            &mut display,
+            GuiEngineEvent::Weather {
+                snapshot: Box::new(snapshot),
+            },
+        );
+        assert_eq!(display.weather_event_revision, 0);
+        assert!(!recent.sync(&display, false, &mut selected));
+        assert_eq!(recent.effects_key(), key);
+        assert_eq!(selected.as_deref(), Some("1"));
+    }
+
+    #[test]
+    fn weather_event_boundaries_keep_snapshot_and_reconnect_identity_explicit() {
+        let (mut display, snapshot, mut recent, mut selected) = weather_event_fixture();
+        // Connection text alone does not represent an accepted weather event.
+        let key = recent.effects_key();
+        for connection in ["failed", "connecting", "connected"] {
+            display.connection = connection.into();
+            assert!(!recent.sync(&display, false, &mut selected));
+            assert_eq!(recent.effects_key(), key);
+        }
+        // Recovery publishes a Weather event through the same production adapter.
+        let mut cached = snapshot.clone();
+        cached.stale = true; // Stale data is accepted, unlike an obsolete request identity.
+        apply_engine_event(
+            &mut display,
+            GuiEngineEvent::Weather {
+                snapshot: Box::new(cached),
+            },
+        );
+        assert_eq!(display.weather_event_revision, 1);
+        assert!(!recent.sync(&display, false, &mut selected));
+        assert_ne!(recent.effects_key(), key);
+        display.station = Some("上海".into());
+        display.history.reset(display.station.clone());
+        let key = recent.effects_key();
+        assert!(!recent.sync(&display, true, &mut selected));
+        assert_ne!(recent.effects_key(), key); // Existing station/history generation behavior.
+        let key = recent.effects_key();
+        apply_engine_event(
+            &mut display,
+            GuiEngineEvent::Weather {
+                snapshot: Box::new(snapshot.clone()),
+            },
+        );
+        assert_eq!(display.weather_event_revision, 1); // Old-station event rejected.
+        assert!(!recent.sync(&display, false, &mut selected));
+        assert_eq!(recent.effects_key(), key);
+        let mut current = snapshot;
+        current.station.as_mut().unwrap().name = "上海".into();
+        apply_engine_event(
+            &mut display,
+            GuiEngineEvent::Weather {
+                snapshot: Box::new(current),
+            },
+        );
+        assert_eq!(display.weather_event_revision, 2);
+        assert!(!recent.sync(&display, false, &mut selected));
+        assert_ne!(recent.effects_key(), key);
+    }
+
     fn fixture(start: f32, intervals: f32) -> (History, Viewport, Bounds<Pixels>) {
         let mut history = History::default();
         history.points = Arc::new(

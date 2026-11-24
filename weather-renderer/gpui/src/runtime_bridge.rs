@@ -35,6 +35,8 @@ pub(crate) struct DisplayState {
     pub connection: String,
     pub station: Option<String>,
     pub weather: Option<WeatherSnapshot>,
+    // Accepted selected-station events, not payload changes or display publishes.
+    pub weather_event_revision: u64,
     pub summaries: HashMap<String, WeatherSnapshot>,
     pub source: &'static str,
     pub error: Option<String>,
@@ -64,6 +66,7 @@ impl Default for DisplayState {
             connection: "连接中".into(),
             station: None,
             weather: None,
+            weather_event_revision: 0,
             summaries: HashMap::new(),
             source: "尚无天气数据",
             error: None,
@@ -545,7 +548,7 @@ async fn drive(
                         summaries = Some(station_summaries(service.clone(), states.borrow().config.as_ref().map(|c| c.stations.clone()).unwrap_or_default(), selected.clone()));
                         if let Some(name) = selected { generation += 1; read = Some(weather(service.clone(), name, generation, false)); }
                     }
-                    Ok(Ok(Reply::Weather { station, generation: reply_generation, snapshot })) => { publish(states, |s| { if current_reply(s.station.as_deref(), generation, &station, reply_generation) { s.phase = Phase::Ready; s.source = if snapshot.stale { "引擎查询 · 过期缓存" } else { "引擎查询" }; s.summaries.insert(station, *snapshot.clone()); s.weather = Some(*snapshot); s.error = None; } }); if history.is_none() && !states.borrow().history.initialized && states.borrow().history.error.is_none() { history = start_history(service.clone(), states); } }
+                    Ok(Ok(Reply::Weather { station, generation: reply_generation, snapshot })) => { publish(states, |s| { apply_weather_reply(s, generation, station, reply_generation, *snapshot) }); if history.is_none() && !states.borrow().history.initialized && states.borrow().history.error.is_none() { history = start_history(service.clone(), states); } }
                     result => {publish(states, |s| fail_weather(s, reply_error(result))); if history.is_none() && states.borrow().history.station.is_some() && !states.borrow().history.initialized && states.borrow().history.error.is_none() { history=start_history(service.clone(),states); }}
                 }
             }
@@ -593,16 +596,7 @@ async fn drive(
             event = events.recv() => match event {
                 Ok(ServiceEvent::Connection(connection)) => publish(states, |s| s.connection = connection.into()),
                 Ok(ServiceEvent::Resynchronized(config)) => { publish(states, |s| s.config = Some(*config)); if read.is_none() && mutation.is_none() { read = Some(bootstrap(service.clone())); } }
-                Ok(ServiceEvent::Engine(event)) => publish(states, |s| match *event {
-                    GuiEngineEvent::Weather { snapshot } => {
-                        if let Some(station) = &snapshot.station { s.summaries.insert(station.name.clone(), *snapshot.clone()); }
-                        if matching_station(s.station.as_deref(), &snapshot) { s.weather = Some(*snapshot); s.source = "引擎实时事件"; }
-                    },
-                    GuiEngineEvent::Status { status } => { s.ready = status.ready; s.status = Some(status); },
-                    GuiEngineEvent::Fetch { event, .. } => log(s, format!("数据获取：{}", if event.ok { "成功" } else { "失败" })),
-                    GuiEngineEvent::Refresh { event, .. } => log(s, format!("天气刷新：{}", if event.completed { "完成" } else if event.started { "开始" } else { "等待" })),
-                    GuiEngineEvent::Log { level, .. } => log(s, format!("服务日志 · {level}（详细内容已脱敏）")),
-                }),
+                Ok(ServiceEvent::Engine(event)) => publish(states, |s| apply_engine_event(s, *event)),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => { publish(states, |s| log(s, format!("遗漏 {skipped} 条事件，重新读取"))); if read.is_none() && mutation.is_none() { read = Some(bootstrap(service.clone())); } }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
@@ -777,6 +771,69 @@ fn apply_mutation(
             };
             state.mutation_error = Some(reply_error(result));
             false
+        }
+    }
+}
+pub(crate) fn apply_weather_reply(
+    state: &mut DisplayState,
+    generation: u64,
+    station: String,
+    reply_generation: u64,
+    snapshot: WeatherSnapshot,
+) {
+    if current_reply(
+        state.station.as_deref(),
+        generation,
+        &station,
+        reply_generation,
+    ) {
+        state.phase = Phase::Ready;
+        state.source = if snapshot.stale {
+            "引擎查询 · 过期缓存"
+        } else {
+            "引擎查询"
+        };
+        state.summaries.insert(station, snapshot.clone());
+        state.weather = Some(snapshot);
+        state.error = None;
+    }
+}
+// Service publication already gates session/config epochs; retain the UI station gate.
+pub(crate) fn apply_engine_event(s: &mut DisplayState, event: GuiEngineEvent) {
+    match event {
+        GuiEngineEvent::Weather { snapshot } => {
+            if let Some(station) = &snapshot.station {
+                s.summaries.insert(station.name.clone(), *snapshot.clone());
+            }
+            if matching_station(s.station.as_deref(), &snapshot) {
+                s.weather_event_revision = s.weather_event_revision.wrapping_add(1);
+                s.weather = Some(*snapshot);
+                s.source = "引擎实时事件";
+            }
+        }
+        GuiEngineEvent::Status { status } => {
+            s.ready = status.ready;
+            s.status = Some(status);
+        }
+        GuiEngineEvent::Fetch { event, .. } => log(
+            s,
+            format!("数据获取：{}", if event.ok { "成功" } else { "失败" }),
+        ),
+        GuiEngineEvent::Refresh { event, .. } => log(
+            s,
+            format!(
+                "天气刷新：{}",
+                if event.completed {
+                    "完成"
+                } else if event.started {
+                    "开始"
+                } else {
+                    "等待"
+                }
+            ),
+        ),
+        GuiEngineEvent::Log { level, .. } => {
+            log(s, format!("服务日志 · {level}（详细内容已脱敏）"))
         }
     }
 }
