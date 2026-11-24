@@ -390,6 +390,8 @@ impl Charts {
         let daily_tooltip = daily
             .then(|| daily::TooltipContent::selected(&points, selected, local_day()))
             .flatten();
+        let tooltip_clip = daily.then(daily::TooltipAncestorClip::default);
+        let captured_tooltip_clip = tooltip_clip.clone();
         let tooltip_rows = points.clone();
         let recent_len = recent.len();
         let view = cx.entity().downgrade();
@@ -426,9 +428,11 @@ impl Charts {
                             cx,
                         );
                         let origin = daily::tooltip_origin(anchor, target, measured);
-                        // Like the old sibling tooltip (z-index:4), outside the scroll
-                        // mask and above legend/axis. No hitbox or focus is registered.
-                        window.defer_draw(tooltip, origin, 4, None);
+                        // Escape only the daily plot mask, not weather-scroll or
+                        // any enclosing clip. Capture comes from before chart overflow.
+                        let ancestor_clip =
+                            captured_tooltip_clip.as_ref().expect("daily plot").get();
+                        window.defer_draw(tooltip, origin, 4, Some(ancestor_clip));
                     }
                 }
                 let tooltip = tooltip_data.map(|(i, time, value)| {
@@ -558,7 +562,7 @@ impl Charts {
         )
         .w_full()
         .h(px(if daily { daily::HEIGHT } else { recent::HEIGHT }));
-        div()
+        let chart = div()
             .id(if daily { "daily-chart" } else { "recent-chart" })
             .test_support()
             .role(Role::Group)
@@ -653,6 +657,12 @@ impl Charts {
                     .when(daily, |d| d.pb(px(16.)).child(daily::axis(extent, palette)))
                     .child(div().flex_1().min_w_0().child(drawing)),
             )
+            .into_any_element();
+        if let Some(clip) = tooltip_clip {
+            clip.wrap(chart).into_any_element()
+        } else {
+            chart
+        }
     }
 }
 /// Pointer inspection has no mutable viewport or event context: only keyboard

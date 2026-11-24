@@ -1,7 +1,8 @@
 //! Daily-only SVG adapters from Tauri 3e9ba8c; horizontal anchors stay with the caller.
 use gpui_kit::{
-    App, Bounds, Div, FillOptions, FillRule, FontFeatures, Hsla, IntoElement, PaintQuad, Path,
-    PathBuilder, PathStyle, Pixels, Point, Role, Size, TextAlign, TextRun, Window,
+    AnyElement, App, Bounds, ContentMask, Div, Element, ElementId, FillOptions, FillRule,
+    FontFeatures, GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, PaintQuad,
+    Path, PathBuilder, PathStyle, Pixels, Point, Role, Size, TextAlign, TextRun, Window,
     base::plot::{Grid, label::Text},
     canvas, div, fill, point,
     prelude::*,
@@ -11,6 +12,83 @@ use weather_schema::DailyTemperaturePoint;
 
 use crate::{chart_model::Extent, legacy_style::Palette};
 use weather_gui_core::presentation::{LocalCalendarDay, multi_day_date_label};
+
+/// One render's daily plot and deferred tooltip share this capture, not Charts state.
+/// Capture before the plot's own overflow mask; Window has already intersected
+/// weather-scroll and any other ancestor masks in window coordinates.
+#[derive(Clone, Default)]
+pub(super) struct TooltipAncestorClip(std::rc::Rc<std::cell::Cell<Option<ContentMask<Pixels>>>>);
+impl TooltipAncestorClip {
+    fn capture(&self, mask: ContentMask<Pixels>) {
+        self.0.set(Some(mask));
+    }
+    pub(super) fn get(&self) -> ContentMask<Pixels> {
+        self.0
+            .get()
+            .expect("daily tooltip prepaint is inside its ancestor-clip capture")
+    }
+    pub(super) fn wrap(self, plot: AnyElement) -> impl IntoElement {
+        TooltipPlot { plot, clip: self }
+    }
+}
+
+/// Transparent layout/paint delegation: no extra box, id, mask or hitbox.
+/// Only daily uses this wrapper; recent keeps its original element tree.
+struct TooltipPlot {
+    plot: AnyElement,
+    clip: TooltipAncestorClip,
+}
+impl IntoElement for TooltipPlot {
+    type Element = Self;
+    fn into_element(self) -> Self {
+        self
+    }
+}
+impl Element for TooltipPlot {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.plot.request_layout(window, cx), ())
+    }
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.clip.capture(window.content_mask());
+        self.plot.prepaint(window, cx);
+        // defer_draw has copied the mask; do not retain it beyond this traversal.
+        self.clip.0.set(None);
+    }
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.plot.paint(window, cx);
+    }
+}
 
 pub(super) const HEIGHT: f32 = 148.;
 const GRID_Y: [f32; 3] = [110., 63., 16.];
@@ -639,6 +717,158 @@ mod tests {
             scene.insert_primitive(scaled);
         }
         assert_eq!(scene.paths.len(), if visible > 0. { count } else { 0 });
+    }
+
+    // Locked gpui-pre Window::paint_quad/paint_drop_shadows CPU tail for integer
+    // logical coordinates at 1x: both primitives receive snapped_content_mask.
+    // Scene does the real empty-intersection cull; no Window or renderer is run.
+    fn tooltip_clip_scene(bounds: Bounds<Pixels>, clip: &TooltipAncestorClip) -> gpui_kit::Scene {
+        use gpui_kit::{Quad, Scene, Shadow};
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        let shadow = p.small_shadow();
+        let content_mask = clip.get().scale(1.);
+        let mut scene = Scene::default();
+        scene.insert_primitive(Quad {
+            bounds: bounds.scale(1.),
+            content_mask,
+            background: p.solid.opacity(0.97).into(),
+            ..Default::default()
+        });
+        scene.insert_primitive(Shadow {
+            order: 0,
+            blur_radius: shadow.blur_radius.scale(1.),
+            bounds: (bounds + shadow.offset)
+                .dilate(shadow.spread_radius)
+                .scale(1.),
+            content_mask,
+            corner_radii: Default::default(),
+            color: shadow.color,
+            element_bounds: bounds.scale(1.),
+            element_corner_radii: Default::default(),
+            inset: 0,
+            pad: 0,
+        });
+        scene
+    }
+
+    #[test]
+    fn daily_tooltip_ancestor_clip_culls_body_and_shadow_at_scroll_edges() {
+        let ancestor = ContentMask {
+            bounds: Bounds::new(point(px(0.), px(100.)), size(px(800.), px(200.))),
+        };
+        let clip = TooltipAncestorClip::default();
+        let consumer = clip.clone();
+        clip.capture(ancestor);
+        let rows = [row(Some(30.), None)];
+        let extent = Extent {
+            min: -10.,
+            max: 30.,
+        };
+        for (plot_top, expected_body, expected_shadow) in [
+            (60., Some((100., 126.)), Some((100., 136.))), // R1: unmasked origin=86.
+            (100., Some((126., 166.)), Some((136., 176.))),
+            (260., Some((286., 300.)), Some((296., 300.))),
+            (-100., None, None),
+            (400., None, None),
+        ] {
+            let g = PlotGeometry {
+                bounds: Bounds::new(point(px(80.), px(plot_top)), size(px(360.), px(HEIGHT))),
+                start: 0.,
+                intervals: 1.,
+                singleton: true,
+            };
+            let anchor = tooltip_anchor(&g, &rows, Some(0), extent).unwrap();
+            let measured = size(px(178.), px(40.));
+            let origin = tooltip_origin(anchor, tooltip_bounds(g.bounds), measured);
+            let bounds = Bounds::new(origin, measured);
+            if plot_top == 60. {
+                assert_eq!(origin.y, px(86.));
+                assert_eq!(bounds.bottom(), px(126.));
+            }
+            let scene = tooltip_clip_scene(bounds, &consumer);
+            assert_eq!(scene.quads.len(), usize::from(expected_body.is_some()));
+            assert_eq!(scene.shadows.len(), usize::from(expected_shadow.is_some()));
+            if let Some((top, bottom)) = expected_body {
+                let quad = &scene.quads[0];
+                assert_eq!(quad.content_mask, ancestor.scale(1.));
+                let visible = quad.bounds.intersect(&quad.content_mask.bounds);
+                assert_eq!((visible.top().0, visible.bottom().0), (top, bottom));
+            }
+            if let Some((top, bottom)) = expected_shadow {
+                let shadow = &scene.shadows[0];
+                assert_eq!(shadow.content_mask, ancestor.scale(1.));
+                let visible = shadow.bounds.intersect(&shadow.content_mask.bounds);
+                assert_eq!((visible.top().0, visible.bottom().0), (top, bottom));
+            }
+        }
+    }
+
+    #[test]
+    fn daily_tooltip_ancestor_clip_preserves_nested_current_frame_not_local_plot_mask() {
+        let viewport = ContentMask {
+            bounds: Bounds::new(point(px(0.), px(0.)), size(px(800.), px(700.))),
+        };
+        let scroll = ContentMask {
+            bounds: Bounds::new(point(px(30.), px(100.)), size(px(700.), px(400.))),
+        };
+        let nested = ContentMask {
+            bounds: Bounds::new(point(px(50.), px(90.)), size(px(600.), px(380.))),
+        };
+        // Window::with_content_mask uses this exact locked ContentMask intersection.
+        let effective = viewport.intersect(&scroll).intersect(&nested);
+        let clip = TooltipAncestorClip::default();
+        let canvas_consumer = clip.clone();
+        clip.capture(effective);
+        assert_eq!(
+            canvas_consumer.get().bounds,
+            Bounds::new(point(px(50.), px(100.)), size(px(600.), px(370.)))
+        );
+        let g = PlotGeometry {
+            bounds: Bounds::new(point(px(100.), px(150.)), size(px(360.), px(HEIGHT))),
+            start: 0.,
+            intervals: 1.,
+            singleton: false,
+        };
+        let local_mask = effective.intersect(&g.mask());
+        assert_ne!(canvas_consumer.get(), local_mask);
+        let anchor = tooltip_anchor(
+            &g,
+            &[row(Some(30.), None)],
+            Some(0),
+            Extent {
+                min: -10.,
+                max: 30.,
+            },
+        )
+        .unwrap();
+        // A measured tall tooltip may exceed the local plot; ancestor alone clips it.
+        let measured = size(px(178.), px(200.));
+        let origin = tooltip_origin(anchor, tooltip_bounds(g.bounds), measured);
+        let bounds = Bounds::new(origin, measured);
+        assert_eq!(origin.x, px(68.)); // visible across the fixed 36px axis.
+        assert!(bounds.left() < g.bounds.left());
+        assert!(bounds.bottom() > g.bounds.bottom());
+        let scene = tooltip_clip_scene(bounds, &canvas_consumer);
+        assert_eq!(scene.quads.len(), 1);
+        assert_eq!(
+            scene.quads[0]
+                .bounds
+                .intersect(&scene.quads[0].content_mask.bounds),
+            bounds.scale(1.)
+        );
+        let copied_for_deferred = canvas_consumer.get();
+        clip.0.set(None); // same end-of-prepaint clearing as TooltipPlot.
+        assert!(canvas_consumer.0.get().is_none());
+        assert_eq!(copied_for_deferred, effective); // queued draw owns a value, not the cell.
+        // A following traversal takes current moved/resized, nested/fractional bounds.
+        let moved = ContentMask {
+            bounds: Bounds::new(point(px(72.25), px(120.5)), size(px(320.5), px(210.25))),
+        };
+        clip.capture(viewport.intersect(&scroll).intersect(&moved));
+        assert_eq!(canvas_consumer.get(), moved);
+        let next_render = TooltipAncestorClip::default();
+        assert!(next_render.0.get().is_none());
+        assert_eq!(canvas_consumer.get(), moved); // separate plot/render cannot overwrite it.
     }
 
     // Ordinary CPU entrypoints only: no App, Window, platform or graphical harness.
