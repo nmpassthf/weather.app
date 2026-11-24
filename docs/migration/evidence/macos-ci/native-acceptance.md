@@ -1,5 +1,9 @@
 # 当前本机原生验收入口 — NOT_RUN / OPEN
 
+> 2026-11-24 已获本机可见验收新授权，当前独立记录见
+> [本机可见 GPUI 验收](../native-visible-20261124/README.md)。下表及“本轮禁止”
+> 文字保留为原 CI 接线轮次的历史范围，不代表后续授权无效；未覆盖项目仍 OPEN。
+
 本表是待执行记录，不是原生通过证明。Hosted macos-15 的编译、Rust 单测、
 fixture 逻辑与 headless 检查只见同目录 `results.json`，不填写下表 PASS。
 本轮禁止 GUI 启动、权限/锁屏探测、桌面截图和安装操作，所有新原生结果 NOT_RUN。

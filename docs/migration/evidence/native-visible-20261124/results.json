@@ -1,0 +1,251 @@
+{
+  "recorded_at": "2026-11-24T11:00:43.009769+08:00",
+  "source_binary": {
+    "head": "fb12168d63321a038108523b6df2b099bed0466c",
+    "branch": "feat/gpui",
+    "initial_status": "clean",
+    "build_source_commit": "649a9797a8ef814d452d84378c21046d2c3dddbb",
+    "features": "daemon,tui,gui-gpui",
+    "profile": "release",
+    "target": "aarch64-apple-darwin",
+    "binary": "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-app",
+    "sha256": "6c65829f84e36d2f2bf1417f57abfcb144171af1f2a4a8c2dd55ef990500f1e9",
+    "source_tree_equivalence": {
+      "Cargo.toml": {
+        "build_source": "433f68102839751ca82a4522c5802a9cac3752a5",
+        "current": "433f68102839751ca82a4522c5802a9cac3752a5",
+        "equal": true
+      },
+      "Cargo.lock": {
+        "build_source": "adb5916fd808cb1507fb9a2b888c892960de2f23",
+        "current": "adb5916fd808cb1507fb9a2b888c892960de2f23",
+        "equal": true
+      },
+      "weather-schema": {
+        "build_source": "07daf854b9cf0be76ef220825bc1f9b5685504b6",
+        "current": "07daf854b9cf0be76ef220825bc1f9b5685504b6",
+        "equal": true
+      },
+      "weather-core": {
+        "build_source": "7f7ee0cdc9cb40fa1614c2a00177b6720b222666",
+        "current": "7f7ee0cdc9cb40fa1614c2a00177b6720b222666",
+        "equal": true
+      },
+      "weather-renderer": {
+        "build_source": "14c5b9a368ef383a026e7b2b4683d0d13467ae9c",
+        "current": "14c5b9a368ef383a026e7b2b4683d0d13467ae9c",
+        "equal": true
+      },
+      ".cargo": {
+        "build_source": "absent",
+        "current": "absent",
+        "equal": true
+      }
+    },
+    "build_evidence": "/private/tmp/weather-macos11-20261123-bs4ZJp",
+    "reuse": "byte-identical copy; no rebuild, no signature modification; no claim rebuilt at HEAD"
+  },
+  "evidence_root": "/private/tmp/weather-native-visible-20261124-Ggrfz5",
+  "gui_runs": [
+    {
+      "scenario": "production-ready",
+      "controller_pid": 55934,
+      "started": "2026-11-24T10:52:45.004428+08:00",
+      "command": [
+        "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-app",
+        "gui",
+        "--renderer",
+        "gpui"
+      ],
+      "cwd": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready",
+      "environment": {
+        "HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready/home",
+        "TMPDIR": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready/tmp",
+        "XDG_CONFIG_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready/config",
+        "XDG_CACHE_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready/cache",
+        "XDG_DATA_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready/data",
+        "WEATHER_CONFIG": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready/config/weather.toml",
+        "WEATHER_GUI_CONFIG": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready/config/weather-gui.toml",
+        "WEATHER_GUI_DB": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready/data/weather-gui.db",
+        "WEATHER_DAEMON_EXE": "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-app",
+        "WEATHER_RPC_ENDPOINT": "tcp://127.0.0.1:51675",
+        "WEATHER_PUB_ENDPOINT": "tcp://127.0.0.1:51676"
+      },
+      "real_service": true,
+      "synthetic": false,
+      "gui_pid": 55939,
+      "result": {
+        "ended": "2026-11-24T10:53:07.953069+08:00",
+        "exit_code": 0,
+        "normal_close_helper_exit": 0,
+        "fallback": [],
+        "daemon_identity": null
+      },
+      "window_records": [
+        "runs/production-ready/windows-initial.json"
+      ]
+    },
+    {
+      "scenario": "production-ready-final",
+      "controller_pid": 56807,
+      "started": "2026-11-24T10:54:04.435089+08:00",
+      "command": [
+        "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-app",
+        "gui",
+        "--renderer",
+        "gpui"
+      ],
+      "cwd": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final",
+      "environment": {
+        "HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/home",
+        "TMPDIR": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/tmp",
+        "XDG_CONFIG_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/config",
+        "XDG_CACHE_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/cache",
+        "XDG_DATA_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/data",
+        "WEATHER_CONFIG": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/config/weather.toml",
+        "WEATHER_GUI_CONFIG": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/config/weather-gui.toml",
+        "WEATHER_GUI_DB": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/data/weather-gui.db",
+        "WEATHER_DAEMON_EXE": "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-daemon"
+      },
+      "real_service": true,
+      "synthetic": false,
+      "gui_pid": 56809,
+      "result": {
+        "ended": "2026-11-24T10:55:12.240861+08:00",
+        "exit_code": 0,
+        "normal_close_helper_exit": null,
+        "fallback": [],
+        "daemon_identity": {
+          "version": 1,
+          "pid": 56814,
+          "instance_id": "engine-instance-668963cf-0ae3-462b-802d-749751fca732-0000000000000000",
+          "owner_token": "tui-owner-4a71b3ae-950e-4844-9747-a0ceb560a977-0000000000000000",
+          "started_at_unix_ms": 1795488844881,
+          "config_path": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-final/config/weather.toml"
+        },
+        "owned_daemon_present_after": false
+      },
+      "window_records": [
+        "runs/production-ready-final/windows-ready.json"
+      ]
+    },
+    {
+      "scenario": "production-ready-owned",
+      "controller_pid": 56139,
+      "started": "2026-11-24T10:53:10.632004+08:00",
+      "command": [
+        "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-app",
+        "gui",
+        "--renderer",
+        "gpui"
+      ],
+      "cwd": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned",
+      "environment": {
+        "HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned/home",
+        "TMPDIR": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned/tmp",
+        "XDG_CONFIG_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned/config",
+        "XDG_CACHE_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned/cache",
+        "XDG_DATA_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned/data",
+        "WEATHER_CONFIG": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned/config/weather.toml",
+        "WEATHER_GUI_CONFIG": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned/config/weather-gui.toml",
+        "WEATHER_GUI_DB": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-owned/data/weather-gui.db",
+        "WEATHER_DAEMON_EXE": "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-app"
+      },
+      "real_service": true,
+      "synthetic": false,
+      "gui_pid": 56141,
+      "result": {
+        "ended": "2026-11-24T10:54:00.570364+08:00",
+        "exit_code": 0,
+        "normal_close_helper_exit": 0,
+        "fallback": [],
+        "daemon_identity": null
+      },
+      "window_records": [
+        "runs/production-ready-owned/windows-ready.json"
+      ]
+    },
+    {
+      "scenario": "production-ready-visible",
+      "controller_pid": 58357,
+      "started": "2026-11-24T10:57:14.193166+08:00",
+      "command": [
+        "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-app",
+        "gui",
+        "--renderer",
+        "gpui"
+      ],
+      "cwd": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible",
+      "environment": {
+        "HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/home",
+        "TMPDIR": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/tmp",
+        "XDG_CONFIG_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/config",
+        "XDG_CACHE_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/cache",
+        "XDG_DATA_HOME": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/data",
+        "WEATHER_CONFIG": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/config/weather.toml",
+        "WEATHER_GUI_CONFIG": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/config/weather-gui.toml",
+        "WEATHER_GUI_DB": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/data/weather-gui.db",
+        "WEATHER_DAEMON_EXE": "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-daemon"
+      },
+      "real_service": true,
+      "synthetic": false,
+      "gui_pid": 58361,
+      "result": {
+        "ended": "2026-11-24T10:59:01.205660+08:00",
+        "exit_code": 0,
+        "normal_close_helper_exit": 0,
+        "fallback": [],
+        "daemon_identity": {
+          "version": 1,
+          "pid": 58381,
+          "instance_id": "engine-instance-a82617fc-092d-4473-91f4-4f9afdc3c9aa-0000000000000000",
+          "owner_token": "tui-owner-85425524-baec-4306-b73b-0c270aa9d8fd-0000000000000000",
+          "started_at_unix_ms": 1795489034825,
+          "config_path": "/private/tmp/weather-native-visible-20261124-Ggrfz5/runs/production-ready-visible/config/weather.toml"
+        },
+        "owned_daemon_present_after": false
+      },
+      "window_records": [
+        "runs/production-ready-visible/windows-ready.json"
+      ]
+    }
+  ],
+  "cleanup": {
+    "checked_at": "2026-11-24T10:59:27.915838+08:00",
+    "owned_processes_remaining": [],
+    "explicit_gui_launches": 4,
+    "successful_owned_engines": 2,
+    "unintended_probe_processes_observed_at_least": 21,
+    "all_recorded_gui_exit_codes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "post_stop_new_gui_launches": 0,
+    "blocked_supervisor_request": null,
+    "note": "No permissions altered. Only own recorded group56141 cleanup before stop steering used TERM then KILL for 18 residual probes. Latest valid GUI/owned engine closed via normal AppKit lifecycle without fallback."
+  },
+  "functional_ready": "PASS - screenshot observed, real GuiService/engine/provider",
+  "tauri_one_to_one_visual": "NOT_RUN - not accepted; no comparison performed",
+  "complete_daily_dual_series": "NOT_RUN - window clips lower series",
+  "real_image_viewer": "NOT_RUN - resource button visible, image not opened",
+  "fixture_used": false,
+  "production_code_changed": false,
+  "notices_gate": {
+    "packages": 530,
+    "documents": 913,
+    "missing_originals": 22,
+    "strict_exit": 1,
+    "rerun": false
+  },
+  "review_constraint": "Read-only existing evidence and necessary source only; no GUI launches, tests that open windows, user scrolling/click requests, or 1:1 pass claim.",
+  "minimum_os_requirement": {
+    "current_minimum": "macOS 14",
+    "macos_11_12_13_required": false,
+    "actual_test_host": "macOS 26.6.2 (25G83) arm64",
+    "macos_14_runtime_verified": false,
+    "declaration_or_packaging_changed": false,
+    "next_step": "PM separately schedules 14.0 declaration/check alignment; no new build or GUI test in this run"
+  }
+}

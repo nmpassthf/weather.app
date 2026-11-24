@@ -1,0 +1,45 @@
+{
+  "head": "fb12168d63321a038108523b6df2b099bed0466c",
+  "branch": "feat/gpui",
+  "initial_status": "clean",
+  "build_source_commit": "649a9797a8ef814d452d84378c21046d2c3dddbb",
+  "features": "daemon,tui,gui-gpui",
+  "profile": "release",
+  "target": "aarch64-apple-darwin",
+  "binary": "/private/tmp/weather-native-visible-20261124-Ggrfz5/bin/weather-app",
+  "sha256": "6c65829f84e36d2f2bf1417f57abfcb144171af1f2a4a8c2dd55ef990500f1e9",
+  "source_tree_equivalence": {
+    "Cargo.toml": {
+      "build_source": "433f68102839751ca82a4522c5802a9cac3752a5",
+      "current": "433f68102839751ca82a4522c5802a9cac3752a5",
+      "equal": true
+    },
+    "Cargo.lock": {
+      "build_source": "adb5916fd808cb1507fb9a2b888c892960de2f23",
+      "current": "adb5916fd808cb1507fb9a2b888c892960de2f23",
+      "equal": true
+    },
+    "weather-schema": {
+      "build_source": "07daf854b9cf0be76ef220825bc1f9b5685504b6",
+      "current": "07daf854b9cf0be76ef220825bc1f9b5685504b6",
+      "equal": true
+    },
+    "weather-core": {
+      "build_source": "7f7ee0cdc9cb40fa1614c2a00177b6720b222666",
+      "current": "7f7ee0cdc9cb40fa1614c2a00177b6720b222666",
+      "equal": true
+    },
+    "weather-renderer": {
+      "build_source": "14c5b9a368ef383a026e7b2b4683d0d13467ae9c",
+      "current": "14c5b9a368ef383a026e7b2b4683d0d13467ae9c",
+      "equal": true
+    },
+    ".cargo": {
+      "build_source": "absent",
+      "current": "absent",
+      "equal": true
+    }
+  },
+  "build_evidence": "/private/tmp/weather-macos11-20261123-bs4ZJp",
+  "reuse": "byte-identical copy; no rebuild, no signature modification; no claim rebuilt at HEAD"
+}
