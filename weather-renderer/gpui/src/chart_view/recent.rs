@@ -60,7 +60,7 @@ impl Geometry {
 }
 
 pub(super) fn range_label(value: f64) -> String {
-    format!("{value:.1}°")
+    crate::weather_view::value(Some(value), "°", 1)
 }
 
 pub(super) fn tooltip_origin(
@@ -289,6 +289,43 @@ mod tests {
     use super::{Geometry, HEIGHT, projected_samples, range_label, round_line, tooltip_origin};
     use crate::chart_model::Extent;
     use gpui_kit::{Bounds, point, px, size};
+    #[test]
+    fn recent_labels_match_legacy_to_fixed_for_real_observations() {
+        // Fixed old main.ts uses toFixed(1) for both range labels and tooltip.
+        // Keep binary64 boundary cases: multiplying by ten before rounding is not equivalent.
+        for (temperature, expected) in [
+            (2.25, "2.3°"),
+            (-2.25, "-2.3°"),
+            (-0.0, "0.0°"),
+            (-0.001, "-0.0°"),
+            (2.55, "2.5°"),
+            (-2.55, "-2.5°"),
+            (f64::from_bits(2.25_f64.to_bits() - 1), "2.2°"),
+            (f64::from_bits(2.25_f64.to_bits() + 1), "2.3°"),
+        ] {
+            // The review's minimum example [2.25, 3.0] enters the actual recent
+            // model unchanged; no window or graphics test context is needed.
+            let rows = [(temperature, "2026-11-23 09:00"), (3.0, "2026-11-23 10:00")].map(
+                |(temperature, time)| weather_schema::PassedWeatherChart {
+                    temperature: Some(temperature),
+                    time: Some(time.into()),
+                    ..Default::default()
+                },
+            );
+            let (real, _) = crate::chart_model::recent(&rows);
+            let actual = real[0].0.temperature.unwrap();
+            assert_eq!(actual.to_bits(), temperature.to_bits());
+            let extent =
+                Extent::from_values(real.iter().filter_map(|row| row.0.temperature)).unwrap();
+            assert_eq!(range_label(actual), expected, "tooltip {temperature:?}");
+            assert_eq!(
+                range_label(extent.min),
+                expected,
+                "minimum axis {temperature:?}"
+            );
+            assert_eq!(range_label(extent.max), "3.0°");
+        }
+    }
     #[test]
     fn recent_projection_and_hits_share_svg_coordinates_after_resize() {
         for width in [240., 320., 640., 1000.] {
