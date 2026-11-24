@@ -13,6 +13,75 @@ use weather_schema::DailyTemperaturePoint;
 use crate::{chart_model::Extent, legacy_style::Palette};
 use weather_gui_core::presentation::{LocalCalendarDay, multi_day_date_label};
 
+/// Legacy activeIndex survives hideInspector; store the real date so prepends
+/// cannot silently select another day. Visibility is shared by every inspector layer.
+#[derive(Default)]
+pub(super) struct Inspector {
+    active_date: Option<String>,
+    visible: bool,
+    focused: bool,
+}
+impl Inspector {
+    pub(super) fn sync(&mut self, rows: &[DailyTemperaturePoint]) {
+        if self.active_index(rows).is_none() {
+            self.active_date = rows
+                .iter()
+                .find(|p| p.forecast)
+                .or_else(|| rows.last())
+                .map(|p| p.date.clone());
+            self.hide();
+        }
+    }
+    pub(super) fn active_index(&self, rows: &[DailyTemperaturePoint]) -> Option<usize> {
+        let date = self.active_date.as_ref()?;
+        rows.binary_search_by(|p| p.date.cmp(date)).ok()
+    }
+    pub(super) fn visible_index(&self, rows: &[DailyTemperaturePoint]) -> Option<usize> {
+        self.visible.then(|| self.active_index(rows)).flatten()
+    }
+    pub(super) fn show(&mut self, rows: &[DailyTemperaturePoint], index: usize) -> bool {
+        let Some(row) = rows.get(index) else {
+            return false;
+        };
+        self.active_date = Some(row.date.clone());
+        self.visible = true;
+        true
+    }
+    pub(super) fn hide(&mut self) -> bool {
+        std::mem::replace(&mut self.visible, false)
+    }
+    pub(super) fn focus_changed(
+        &mut self,
+        rows: &[DailyTemperaturePoint],
+        focused: bool,
+        keyboard: bool,
+        long_press_active: bool,
+    ) -> bool {
+        let gained = focused && !self.focused;
+        self.focused = focused;
+        if !focused && !long_press_active {
+            self.hide()
+        } else if gained && keyboard {
+            self.active_index(rows).is_some_and(|i| self.show(rows, i))
+        } else {
+            false
+        }
+    }
+    pub(super) fn keyboard_dispatched(
+        &mut self,
+        rows: &[DailyTemperaturePoint],
+        focused: bool,
+        long_press_active: bool,
+    ) -> bool {
+        // Unrelated keys elsewhere are not blur; keys while already focused do
+        // not resurrect an inspector hidden by resize or pointerleave.
+        self.focused != focused && self.focus_changed(rows, focused, true, long_press_active)
+    }
+    pub(super) fn window_resized(&mut self, before: Size<Pixels>, after: Size<Pixels>) -> bool {
+        before != after && self.hide()
+    }
+}
+
 /// One render's daily plot and deferred tooltip share this capture, not Charts state.
 /// Capture before the plot's own overflow mask; Window has already intersected
 /// weather-scroll and any other ancestor masks in window coordinates.
@@ -647,6 +716,198 @@ mod tests {
             min_temperature: low,
             ..Default::default()
         }
+    }
+
+    fn inspection_rows() -> Vec<DailyTemperaturePoint> {
+        (1..=5)
+            .map(|day| DailyTemperaturePoint {
+                date: format!("2026-11-{day:02}"),
+                forecast: day >= 3,
+                ..row(Some(day as f64), Some(-(day as f64)))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn daily_visibility_initial_focus_and_keys_remember_real_selection() {
+        let rows = inspection_rows();
+        let mut state = Inspector::default();
+        state.sync(&rows);
+        assert_eq!(state.active_index(&rows), Some(2));
+        assert_eq!(state.visible_index(&rows), None);
+        assert!(!state.focus_changed(&rows, true, false, false)); // mouse focus alone
+        assert_eq!(state.visible_index(&rows), None);
+        state.focus_changed(&rows, false, false, false);
+        assert!(state.keyboard_dispatched(&rows, true, false)); // Tab dispatch
+        assert_eq!(state.visible_index(&rows), Some(2));
+        assert!(!state.focus_changed(&rows, true, false, false)); // delayed focus + MouseMove
+        assert_eq!(state.visible_index(&rows), Some(2));
+        let g = geometry(320., rows.len());
+        let mut history = crate::chart_model::History::default();
+        history.points = std::sync::Arc::new(rows.clone());
+        let viewport = crate::chart_model::Viewport {
+            intervals: 4.,
+            ..Default::default()
+        };
+        let date = super::super::pointer_selection(
+            point(g.x(0.), g.bounds.top() + px(30.)),
+            g.bounds,
+            true,
+            &viewport,
+            &history,
+            0,
+        )
+        .unwrap();
+        let index = rows.binary_search_by(|p| p.date.cmp(&date)).unwrap();
+        assert!(state.show(&rows, index));
+        assert_eq!(state.active_date.as_deref(), Some("2026-11-01"));
+        state.hide();
+        let next = crate::chart_model::key_index("right", state.active_index(&rows), rows.len());
+        assert_eq!(next, Some(1));
+        state.show(&rows, next.unwrap());
+        assert_eq!(state.active_date.as_deref(), Some("2026-11-02"));
+        state.focus_changed(&rows, false, false, false);
+        state.focus_changed(&rows, true, true, false);
+        assert_eq!(state.visible_index(&rows), Some(1));
+    }
+
+    #[test]
+    fn daily_visibility_blur_respects_only_active_daily_hold_and_serial() {
+        let rows = inspection_rows();
+        let mut state = Inspector::default();
+        let mut touch = super::super::ChartTouch::default();
+        for (daily, activated, stays_visible) in [
+            (true, false, false),
+            (true, true, true),
+            (false, true, false),
+        ] {
+            state.sync(&rows);
+            state.show(&rows, 3);
+            state.focus_changed(&rows, true, false, false);
+            let serial = touch.start(daily, 20., 30.);
+            if activated {
+                assert_eq!(touch.activate(daily, serial), Some((20., 30.)));
+            }
+            state.focus_changed(&rows, false, false, touch.active(true));
+            assert_eq!(state.visible_index(&rows), stays_visible.then_some(3));
+            assert_eq!(state.active_index(&rows), Some(3));
+            let next = touch.start(!daily, 10., 10.);
+            assert_ne!(serial, next);
+            assert!(touch.activate(daily, serial).is_none());
+            touch.clear();
+            assert!(touch.activate(!daily, next).is_none());
+        }
+        assert_eq!(crate::chart_model::LONG_PRESS_MS, 420);
+    }
+
+    #[test]
+    fn daily_visibility_resize_hides_all_layers_without_changing_date_or_anchor() {
+        let rows = inspection_rows();
+        let mut viewport = crate::chart_model::Viewport {
+            intervals: 2.,
+            ..Default::default()
+        };
+        viewport.set(&rows, 1.25);
+        let saved = viewport.clone();
+        let mut state = Inspector::default();
+        state.sync(&rows);
+        state.focus_changed(&rows, true, true, false);
+        state.show(&rows, 2);
+        let before = size(px(800.), px(600.));
+        assert!(!state.window_resized(before, before)); // ordinary redraw / unchanged bounds
+        assert_eq!(state.visible_index(&rows), Some(2));
+        assert!(state.window_resized(before, size(px(800.), px(640.))));
+        let selected = state.visible_index(&rows);
+        assert_eq!(selected, None);
+        assert_eq!(state.active_date.as_deref(), Some("2026-11-03"));
+        assert_eq!(viewport, saved);
+        let g = geometry(320., rows.len());
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        assert!(inspector_paths(&g, &rows, selected, Extent::default(), p).is_empty());
+        assert!(TooltipContent::selected(&rows, selected, None).is_none());
+        assert!(!state.keyboard_dispatched(&rows, true, false)); // not a new focus
+        assert!(!state.focus_changed(&rows, true, true, false)); // no delayed resurrection
+        state.focus_changed(&rows, false, false, false);
+        state.keyboard_dispatched(&rows, true, false);
+        assert_eq!(state.visible_index(&rows), Some(2));
+        assert_eq!(viewport, saved);
+    }
+
+    #[test]
+    fn daily_visibility_prepend_and_data_update_preserve_real_date_or_reinitialize() {
+        let mut rows = inspection_rows();
+        let mut state = Inspector::default();
+        state.sync(&rows);
+        state.show(&rows, 3);
+        state.hide();
+        let mut viewport = crate::chart_model::Viewport {
+            intervals: 2.,
+            ..Default::default()
+        };
+        viewport.set(&rows, 1.25);
+        let anchor = viewport.clone();
+        rows.insert(
+            0,
+            DailyTemperaturePoint {
+                date: "2026-10-31".into(),
+                ..row(Some(10.), None)
+            },
+        );
+        state.sync(&rows);
+        assert_eq!(state.active_index(&rows), Some(4));
+        assert_eq!(state.visible_index(&rows), None);
+        assert_eq!(viewport, anchor);
+        assert_eq!(viewport.start(&rows), 2.25);
+        rows[4].max_temperature = None;
+        rows[4].min_temperature = None;
+        state.sync(&rows);
+        state.focus_changed(&rows, true, true, false);
+        assert_eq!(state.visible_index(&rows), Some(4));
+        let content = TooltipContent::selected(&rows, state.visible_index(&rows), None).unwrap();
+        assert_eq!(content.max, "—");
+        assert_eq!(content.min, "—");
+        rows.remove(4);
+        state.sync(&rows);
+        assert_eq!(state.active_index(&rows), Some(3)); // first remaining forecast
+        assert_eq!(state.visible_index(&rows), None);
+        for row in &mut rows {
+            row.forecast = false;
+        }
+        let mut history_only = Inspector::default();
+        history_only.sync(&rows);
+        assert_eq!(history_only.active_index(&rows), Some(rows.len() - 1));
+        state.sync(&[]);
+        assert_eq!(state.active_date, None);
+        assert_eq!(state.visible_index(&[]), None);
+    }
+
+    #[test]
+    fn daily_visibility_empty_single_missing_and_invalid_selection_are_safe() {
+        let mut state = Inspector::default();
+        state.sync(&[]);
+        assert!(!state.show(&[], 0));
+        assert!(!state.focus_changed(&[], true, true, false));
+        let rows = vec![DailyTemperaturePoint {
+            date: "2026-11-01".into(),
+            ..row(None, None)
+        }];
+        state.sync(&rows);
+        assert_eq!(state.active_index(&rows), Some(0));
+        assert!(state.show(&rows, 0));
+        assert!(!state.show(&rows, usize::MAX));
+        assert_eq!(state.visible_index(&rows), Some(0));
+        let g = geometry(320., 1);
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        assert_eq!(
+            inspector_paths(&g, &rows, state.visible_index(&rows), Extent::default(), p).len(),
+            18
+        );
+        assert!(TooltipContent::selected(&rows, state.visible_index(&rows), None).is_some());
+        assert!(state.focus_changed(&rows, false, false, false));
+        // A key elsewhere is not a blur and cannot hide a pointer inspector.
+        state.show(&rows, 0);
+        assert!(!state.keyboard_dispatched(&rows, false, false));
+        assert_eq!(state.visible_index(&rows), Some(0));
     }
 
     fn geometry(width: f32, len: usize) -> PlotGeometry {

@@ -34,7 +34,9 @@ pub(crate) struct Charts {
     recent: Arc<Vec<Observation>>,
     samples: Arc<Vec<TemperaturePlotSample>>,
     viewport: Viewport,
-    selected: [Option<String>; 2],
+    recent_selected: Option<String>,
+    daily_inspector: daily::Inspector,
+    daily_subscriptions: Vec<Subscription>,
     focus: [FocusHandle; 2],
     bounds: [Rc<Cell<Bounds<Pixels>>>; 2],
     loading: bool,
@@ -68,6 +70,11 @@ impl ChartTouch {
             .as_mut()
             .filter(|(owner, _)| *owner == daily)
             .map(|(_, touch)| touch)
+    }
+    fn active(&self, daily: bool) -> bool {
+        self.current
+            .as_ref()
+            .is_some_and(|(owner, touch)| *owner == daily && touch.active)
     }
     fn activate(&mut self, daily: bool, serial: u64) -> Option<(f32, f32)> {
         if self.serial != serial {
@@ -153,8 +160,11 @@ impl Charts {
             recent: Arc::default(),
             samples: Arc::default(),
             viewport: Viewport::default(),
-            selected: [None, None],
-            focus: [cx.focus_handle(), cx.focus_handle()],
+            recent_selected: None,
+            daily_inspector: daily::Inspector::default(),
+            daily_subscriptions: Vec::new(),
+            // Only daily gains keyboard entry; recent retains its existing policy.
+            focus: [cx.focus_handle(), cx.focus_handle().tab_stop(true)],
             bounds: std::array::from_fn(|_| Rc::new(Cell::new(Bounds::default()))),
             loading: true,
             closed: false,
@@ -173,7 +183,8 @@ impl Charts {
             || self.history.generation != display.history.generation;
         if history_changed {
             self.viewport = Viewport::default();
-            self.selected = [None, None];
+            self.recent_selected = None;
+            self.daily_inspector = daily::Inspector::default();
             self.hold = None;
             self.touch.clear();
         }
@@ -188,12 +199,13 @@ impl Charts {
             );
             self.forecast_boundary = display.history.points.iter().position(|p| p.forecast);
         }
+        self.daily_inspector.sync(&display.history.points);
         self.history = display.history.clone();
         self.viewport.initialize(&self.history.points);
         let (rows_changed, cancel_hold) = self.recent_state.sync_inspection(
             display,
             history_changed,
-            &mut self.selected[0],
+            &mut self.recent_selected,
             &mut self.touch,
         );
         if cancel_hold {
@@ -225,34 +237,73 @@ impl Charts {
             self.recent.len()
         }
     }
-    fn date(&self, daily: bool, index: usize) -> String {
-        if daily {
-            self.history.points[index].date.clone()
-        } else {
-            self.recent[index].0.time.clone().unwrap_or_default()
-        }
-    }
     fn index(&self, daily: bool) -> Option<usize> {
-        let selected = self.selected[usize::from(daily)].as_ref()?;
         if daily {
-            self.history
-                .points
-                .binary_search_by(|p| p.date.cmp(selected))
-                .ok()
+            self.daily_inspector.visible_index(&self.history.points)
         } else {
-            selected
+            self.recent_selected
+                .as_ref()?
                 .parse::<usize>()
                 .ok()
                 .filter(|i| *i < self.recent.len())
         }
     }
     fn select(&mut self, daily: bool, index: usize, cx: &mut Context<Self>) {
-        self.selected[usize::from(daily)] = Some(if daily {
-            self.date(true, index)
+        if daily {
+            self.daily_inspector.show(&self.history.points, index);
         } else {
-            index.to_string()
-        });
+            self.recent_selected = Some(index.to_string());
+        }
         cx.notify();
+    }
+    fn daily_focus_changed(&mut self, focused: bool, keyboard: bool, cx: &mut Context<Self>) {
+        if self.daily_inspector.focus_changed(
+            &self.history.points,
+            focused,
+            keyboard,
+            self.touch.active(true),
+        ) {
+            cx.notify();
+        }
+    }
+    fn bind_daily_events(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.daily_subscriptions.is_empty() {
+            return;
+        }
+        let handle = self.focus[1].clone();
+        let owner_window = window.window_handle().window_id();
+        let mut previous_size = window.viewport_size();
+        self.daily_subscriptions = vec![
+            cx.on_focus(&handle, window, |this, window, cx| {
+                this.daily_focus_changed(true, window.last_input_was_keyboard(), cx);
+            }),
+            cx.on_blur(&handle, window, |this, _, cx| {
+                this.daily_focus_changed(false, false, cx);
+            }),
+            // Tab acquisition is observed synchronously, before a MouseMove can
+            // overwrite modality ahead of GPUI's deferred focus notification.
+            cx.observe_keystrokes(move |this, _, window, cx| {
+                if window.window_handle().window_id() == owner_window
+                    && this.daily_inspector.keyboard_dispatched(
+                        &this.history.points,
+                        this.focus[1].is_focused(window),
+                        this.touch.active(true),
+                    )
+                {
+                    cx.notify();
+                }
+            }),
+            cx.observe_window_bounds(window, move |this, window, cx| {
+                let next_size = window.viewport_size();
+                if this
+                    .daily_inspector
+                    .window_resized(previous_size, next_size)
+                {
+                    cx.notify();
+                }
+                previous_size = next_size;
+            }),
+        ];
     }
     fn reach_past(&self, horizontal_input: Option<f32>, cx: &mut Context<Self>) {
         if history_boundary_request(
@@ -273,7 +324,17 @@ impl Charts {
             &self.history,
             self.recent.len(),
         ) {
-            self.selected[usize::from(daily)] = Some(selection);
+            if daily {
+                if let Ok(index) = self
+                    .history
+                    .points
+                    .binary_search_by(|p| p.date.cmp(&selection))
+                {
+                    self.daily_inspector.show(&self.history.points, index);
+                }
+            } else {
+                self.recent_selected = Some(selection);
+            }
             cx.notify();
         }
     }
@@ -319,11 +380,18 @@ impl Charts {
                 }
             }
             TouchPhase::Ended | TouchPhase::Cancelled => {
+                let was_active = self.touch.active(daily);
                 if self.touch.get_mut(daily).is_some() {
                     self.hold = None;
                     self.touch.clear();
                 }
-                self.selected[usize::from(daily)] = None;
+                if daily {
+                    if was_active {
+                        self.daily_inspector.hide();
+                    }
+                } else {
+                    self.recent_selected = None;
+                }
                 cx.notify();
             }
         }
@@ -554,6 +622,9 @@ impl Charts {
                     let _ = view.update(cx, |this, cx| {
                         if e.phase == TouchPhase::Started {
                             this.focus[slot].focus(window, cx);
+                            if daily {
+                                this.daily_focus_changed(true, false, cx);
+                            }
                         }
                         this.touch_event(daily, e, cx)
                     });
@@ -600,24 +671,42 @@ impl Charts {
                 MouseButton::Left,
                 cx.listener(move |this, e: &MouseDownEvent, window, cx| {
                     this.focus[slot].focus(window, cx);
+                    if daily {
+                        this.daily_focus_changed(true, false, cx);
+                    }
                     this.pointer(daily, e.position, cx);
                 }),
             )
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
                 this.pointer(daily, e.position, cx)
             }))
-            .on_hover(cx.listener(move |this, hovered, _, cx| {
-                if !hovered {
-                    this.selected[slot] = None;
+            .on_hover(cx.listener(move |this, hovered, window, cx| {
+                if !hovered
+                    && (!daily
+                        || (!window.last_input_was_keyboard() && !window.last_input_was_touch()))
+                {
+                    if daily {
+                        this.daily_inspector.hide();
+                    } else {
+                        this.recent_selected = None;
+                    }
                     cx.notify();
                 }
             }))
             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                 this.focus[slot].focus(window, cx);
+                if daily {
+                    this.daily_focus_changed(true, false, cx);
+                }
                 this.pointer(daily, e.position(), cx);
             }))
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
-                if let Some(i) = key_index(&e.keystroke.key, this.index(daily), this.len(daily)) {
+                let active = if daily {
+                    this.daily_inspector.active_index(&this.history.points)
+                } else {
+                    this.index(false)
+                };
+                if let Some(i) = key_index(&e.keystroke.key, active, this.len(daily)) {
                     this.select(daily, i, cx);
                     if daily {
                         this.viewport.reveal(&this.history.points, i);
@@ -997,6 +1086,7 @@ fn daily_swatch(color: Hsla) -> Div {
 impl Render for Charts {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::legacy_style::{Palette, ShellControl, shell_button};
+        self.bind_daily_events(window, cx);
         let daily_empty = self.daily_extent.is_none();
         let p = Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
         let (loading, empty_text) = daily_empty_state(&self.history);
