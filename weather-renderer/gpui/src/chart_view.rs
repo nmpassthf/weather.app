@@ -1619,10 +1619,12 @@ mod tests {
                 assert!(!changed);
                 assert_eq!(cancel_hold, !daily);
                 assert_eq!(selected, None);
-                assert!(Arc::ptr_eq(&history, &display.history.points));
-                assert_eq!(display.history.generation, history_generation);
+                assert!(!Arc::ptr_eq(&history, &display.history.points));
+                assert_eq!(display.history.generation, history_generation + 1);
+                assert!(!display.history.initialized);
                 if daily {
-                    // Existing daily timer/active motion survives a recent-only rebuild.
+                    // This recent-only consumer cannot own the daily timer.
+                    // Charts::sync separately retires daily's changed generation.
                     assert_eq!(touch.get_mut(true).unwrap().active, active);
                     assert_eq!(touch.activate(true, serial), Some((90., 40.)));
                     assert!(touch.get_mut(true).unwrap().active);
@@ -1644,7 +1646,7 @@ mod tests {
     }
 
     #[test]
-    fn accepted_same_weather_events_rekey_effects_and_reset_only_recent_inspection() {
+    fn accepted_same_weather_events_rekey_recent_effects_and_retire_daily_history() {
         let (mut display, snapshot, mut recent, mut selected) = weather_event_fixture();
         let history_points = display.history.points.clone();
         let history_generation = display.history.generation;
@@ -1662,8 +1664,9 @@ mod tests {
             assert!(!recent.sync(&display, false, &mut selected)); // No geometry rebuild.
             assert_ne!(recent.effects_key(), key);
             assert_eq!(selected, None);
-            assert!(Arc::ptr_eq(&display.history.points, &history_points));
-            assert_eq!(display.history.generation, history_generation);
+            assert!(!Arc::ptr_eq(&display.history.points, &history_points));
+            assert_eq!(display.history.generation, history_generation + revision);
+            assert!(!display.history.initialized);
             selected = Some("0".into());
             let key = recent.effects_key();
             for width in [380., 400., 401.25] {

@@ -14,8 +14,8 @@ use weather_schema::DailyTemperaturePoint;
 use crate::{chart_model::Extent, legacy_style::Palette};
 use weather_gui_core::presentation::{LocalCalendarDay, multi_day_date_label};
 
-/// Only an accepted initial History page arms this effect. Weather publications
-/// do not imply a new daily history result (see runtime_bridge::apply_engine_event).
+/// Only an accepted initial History request arms this effect, including when
+/// watch coalesces retirement and success. Weather alone never replays old paths.
 #[derive(Default)]
 pub(super) struct Entrance {
     armed: bool,
@@ -33,7 +33,13 @@ impl Entrance {
         if replaced {
             *self = Self::default();
         }
-        if next.initialized && (replaced || !previous.initialized) {
+        if next.accepted_request != previous.accepted_request
+            && next
+                .accepted_request
+                .as_ref()
+                .is_some_and(|request| request.before.is_none())
+        {
+            *self = Self::default();
             self.armed = true;
         } else if !std::sync::Arc::ptr_eq(&previous.points, &next.points) {
             // Accepted pages replace paths even when their values are identical.
@@ -1581,49 +1587,91 @@ mod tests {
     }
 
     #[test]
-    fn daily_entrance_weather_event_does_not_impersonate_initial_history() {
+    fn daily_entrance_weather_reload_waits_for_fresh_initial_even_when_coalesced() {
         use crate::runtime_bridge::{DisplayState, apply_engine_event};
         use weather_gui_core::GuiEngineEvent;
         use weather_schema::{StationRef, WeatherSnapshot};
-        let (before, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 2]);
-        let mut effect = Entrance::default();
-        effect.sync(&before, &history);
-        let now = std::time::Instant::now();
-        let g = geometry(320., 2);
-        effect.sample(&g, &history.points, entrance_extent(), now, false);
-        effect.sample(
-            &g,
-            &history.points,
-            entrance_extent(),
-            now + std::time::Duration::from_secs(1),
-            false,
-        );
-        let snapshot = WeatherSnapshot {
-            station: Some(StationRef {
-                name: "北京".into(),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        let mut display = DisplayState {
-            station: Some("北京".into()),
-            history: history.clone(),
-            weather: Some(snapshot.clone()),
-            ..Default::default()
-        };
-        for revision in 1..=2 {
-            let previous = display.history.clone();
-            apply_engine_event(
-                &mut display,
-                GuiEngineEvent::Weather {
-                    snapshot: Box::new(snapshot.clone()),
-                },
+        for coalesced in [false, true] {
+            let (before, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 2]);
+            let mut effect = Entrance::default();
+            effect.sync(&before, &history);
+            let now = std::time::Instant::now();
+            let g = geometry(320., 2);
+            effect.sample(&g, &history.points, entrance_extent(), now, false);
+            effect.sample(
+                &g,
+                &history.points,
+                entrance_extent(),
+                now + std::time::Duration::from_secs(1),
+                false,
             );
-            assert_eq!(display.weather_event_revision, revision);
-            assert!(std::sync::Arc::ptr_eq(
-                &previous.points,
-                &display.history.points
-            ));
+            let snapshot = WeatherSnapshot {
+                station: Some(StationRef {
+                    name: "北京".into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            let mut display = DisplayState {
+                station: Some("北京".into()),
+                history: history.clone(),
+                weather: Some(snapshot.clone()),
+                ..Default::default()
+            };
+            for revision in 1..=2 {
+                let previous = display.history.clone();
+                assert!(apply_engine_event(
+                    &mut display,
+                    GuiEngineEvent::Weather {
+                        snapshot: Box::new(snapshot.clone()),
+                    }
+                ));
+                assert_eq!(display.weather_event_revision, revision);
+                assert!(display.history.points.is_empty());
+                assert!(!display.history.initialized);
+                assert!(display.history.accepted_request.is_none());
+                let request = display.history.begin().unwrap();
+                let pending = display.history.clone();
+                if !coalesced {
+                    effect.sync(&previous, &pending);
+                    assert!(
+                        !effect
+                            .sample(&g, &pending.points, entrance_extent(), now, false)
+                            .running
+                    );
+                }
+                // Identical data, but a genuinely new accepted initial request.
+                display.history.complete(
+                    &request,
+                    Ok(weather_schema::GetTemperatureHistoryResponse {
+                        points: history.points.as_ref().clone(),
+                        has_more_history: true,
+                        next_before_date: Some("2026-11-10".into()),
+                        ..Default::default()
+                    }),
+                );
+                effect.sync(
+                    if coalesced { &previous } else { &pending },
+                    &display.history,
+                );
+                let first =
+                    effect.sample(&g, &display.history.points, entrance_extent(), now, false);
+                assert!(first.running);
+                assert_eq!(first.progress, [0., 0.]);
+                effect.sync(&display.history, &display.history);
+                assert!(effect.armed);
+            }
+            // A later accepted pagination response retires, never re-arms.
+            let previous = display.history.clone();
+            let page = display.history.begin().unwrap();
+            assert!(page.before.is_some());
+            display.history.complete(
+                &page,
+                Ok(weather_schema::GetTemperatureHistoryResponse {
+                    points: history.points.as_ref().clone(),
+                    ..Default::default()
+                }),
+            );
             effect.sync(&previous, &display.history);
             assert!(
                 !effect
@@ -1631,6 +1679,38 @@ mod tests {
                     .running
             );
         }
+    }
+
+    #[test]
+    fn daily_entrance_coalesced_pagination_and_unrelated_arc_never_arm() {
+        let (_, old) = entrance_history(vec![row(Some(20.), Some(-5.)); 2]);
+        let mut history = old.clone();
+        history.reset(history.station.clone());
+        let initial = history.begin().unwrap();
+        history.complete(
+            &initial,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: old.points.as_ref().clone(),
+                has_more_history: true,
+                next_before_date: Some("2026-11-10".into()),
+                ..Default::default()
+            }),
+        );
+        let next = history.begin().unwrap();
+        history.complete(
+            &next,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: old.points.as_ref().clone(),
+                ..Default::default()
+            }),
+        );
+        let mut effect = Entrance::default();
+        effect.sync(&old, &history); // reset, initial and page all coalesced
+        assert!(!effect.armed);
+        let previous = history.clone();
+        history.points = std::sync::Arc::new(history.points.as_ref().clone());
+        effect.sync(&previous, &history);
+        assert!(!effect.armed);
     }
 
     fn row(high: Option<f64>, low: Option<f64>) -> DailyTemperaturePoint {

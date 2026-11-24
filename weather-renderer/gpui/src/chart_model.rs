@@ -70,6 +70,9 @@ pub(crate) struct History {
     pub generation: u64,
     pub points: Arc<Vec<DailyTemperaturePoint>>,
     pub pending: Option<Request>,
+    // Last successful request, retained across pending/error publications. This
+    // distinguishes an initial result from pagination even when watch coalesces.
+    pub accepted_request: Option<Request>,
     pub error: Option<String>,
     pub more: bool,
     pub initialized: bool,
@@ -137,6 +140,7 @@ impl History {
                 }
                 self.before = next;
                 self.initialized = true;
+                self.accepted_request = Some(request.clone());
             }
         }
     }

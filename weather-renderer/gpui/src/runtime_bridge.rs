@@ -565,12 +565,8 @@ async fn drive(
                 }
             }
             result = async { history.as_mut().expect("guarded").await }, if history.is_some() => {
-                record_result(states, TaskKind::History, &result);
                 history.take();
-                publish(states, |s| match result {
-                    Ok(Ok(Reply::History(request, result))) => s.history.complete(&request, *result),
-                    other => { if let Some(request) = s.history.pending.clone() { s.history.complete(&request, Err(reply_error(other))); } }
-                });
+                complete_history(states, result);
             }
             result = async { search.as_mut().expect("guarded").await }, if search.is_some() => {
                 record_result(states, TaskKind::Search, &result);
@@ -596,18 +592,13 @@ async fn drive(
             event = events.recv() => match event {
                 Ok(ServiceEvent::Connection(connection)) => publish(states, |s| s.connection = connection.into()),
                 Ok(ServiceEvent::Resynchronized(config)) => { publish(states, |s| s.config = Some(*config)); if read.is_none() && mutation.is_none() { read = Some(bootstrap(service.clone())); } }
-                Ok(ServiceEvent::Engine(event)) => publish(states, |s| apply_engine_event(s, *event)),
+                Ok(ServiceEvent::Engine(event)) => handle_engine_event(states, &mut history, *event, |states| start_history(service.clone(), states)).await,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => { publish(states, |s| log(s, format!("遗漏 {skipped} 条事件，重新读取"))); if read.is_none() && mutation.is_none() { read = Some(bootstrap(service.clone())); } }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
         }
     }
-    publish(states, |s| {
-        s.phase = Phase::Closing;
-        s.tasks.closing();
-        s.image = ImageState::default();
-        s.connection = "正在清理本窗口拥有的会话…".into();
-    });
+    begin_close(states);
     eprintln!("weather-gpui: Closing; waiting for core shutdown_owned");
     cancel(&mut read).await;
     cancel_image(&mut image).await;
@@ -633,8 +624,70 @@ async fn drive(
     }
     finish_close(service_closed, states, completion).await
 }
+fn begin_close(states: &watch::Sender<DisplayState>) {
+    publish(states, |s| {
+        s.phase = Phase::Closing;
+        // Retire identities before joining, including already-finished jobs.
+        s.history.reset(None);
+        s.tasks.closing();
+        s.image = ImageState::default();
+        s.connection = "正在清理本窗口拥有的会话…".into();
+    });
+}
+
+fn complete_history(
+    states: &watch::Sender<DisplayState>,
+    result: Result<Result<Reply, String>, tokio::task::JoinError>,
+) {
+    record_result(states, TaskKind::History, &result);
+    publish(states, |s| match result {
+        Ok(Ok(Reply::History(request, result))) => s.history.complete(&request, *result),
+        other => {
+            if let Some(request) = s.history.pending.clone() {
+                s.history.complete(&request, Err(reply_error(other)));
+            }
+        }
+    });
+}
+
+// Accept and retire atomically, then abort AND join the old task before starting
+// its replacement. The driver is the sole owner; bursts never accumulate jobs.
+async fn handle_engine_event(
+    states: &watch::Sender<DisplayState>,
+    history: &mut Option<Job>,
+    event: GuiEngineEvent,
+    start: impl FnOnce(&watch::Sender<DisplayState>) -> Option<Job>,
+) {
+    let mut reload = false;
+    publish(states, |s| reload = apply_engine_event(s, event));
+    if reload {
+        cancel(history).await;
+        *history = start(states);
+    }
+}
+
 // One owned history task, cancelled and awaited with the rest of this window's reads.
 fn start_history(service: GuiService, states: &watch::Sender<DisplayState>) -> Option<Job> {
+    start_history_with(states, move |request, uuid, size| async move {
+        service
+            .temperature_history(request.station, uuid, request.before, size)
+            .await
+    })
+}
+// The production begin/dispatch/completion envelope, with only transport injected
+// for offline tests. No alternative request identity or scheduling model.
+fn start_history_with<F>(
+    states: &watch::Sender<DisplayState>,
+    fetch: impl FnOnce(Request, Option<String>, u32) -> F + Send + 'static,
+) -> Option<Job>
+where
+    F: std::future::Future<Output = Result<weather_schema::GetTemperatureHistoryResponse, String>>
+        + Send
+        + 'static,
+{
+    if matches!(states.borrow().phase, Phase::Closing | Phase::Closed) {
+        return None;
+    }
     let mut request = None;
     publish(states, |s| request = s.history.begin());
     let request = request?;
@@ -651,9 +704,7 @@ fn start_history(service: GuiService, states: &watch::Sender<DisplayState>) -> O
             "weather-gpui: history request station={:?} generation={} id={} page_size={size} before={:?}",
             request.station, request.generation, request.id, request.before
         );
-        let result = service
-            .temperature_history(request.station.clone(), uuid, request.before.clone(), size)
-            .await;
+        let result = fetch(request.clone(), uuid, size).await;
         match &result {
             Ok(page) => eprintln!(
                 "weather-gpui: history response id={} points={} has_more={} next={:?}",
@@ -799,7 +850,10 @@ pub(crate) fn apply_weather_reply(
     }
 }
 // Service publication already gates session/config epochs; retain the UI station gate.
-pub(crate) fn apply_engine_event(s: &mut DisplayState, event: GuiEngineEvent) {
+pub(crate) fn apply_engine_event(s: &mut DisplayState, event: GuiEngineEvent) -> bool {
+    if matches!(s.phase, Phase::Closing | Phase::Closed) {
+        return false;
+    }
     match event {
         GuiEngineEvent::Weather { snapshot } => {
             if let Some(station) = &snapshot.station {
@@ -809,6 +863,10 @@ pub(crate) fn apply_engine_event(s: &mut DisplayState, event: GuiEngineEvent) {
                 s.weather_event_revision = s.weather_event_revision.wrapping_add(1);
                 s.weather = Some(*snapshot);
                 s.source = "引擎实时事件";
+                // Legacy renderExtra discards loaded points/cursor and requests
+                // initial7 even for identical weather or an in-flight page.
+                s.history.reset(s.station.clone());
+                return true;
             }
         }
         GuiEngineEvent::Status { status } => {
@@ -836,6 +894,7 @@ pub(crate) fn apply_engine_event(s: &mut DisplayState, event: GuiEngineEvent) {
             log(s, format!("服务日志 · {level}（详细内容已脱敏）"))
         }
     }
+    false
 }
 fn matching_station(selected: Option<&str>, snapshot: &WeatherSnapshot) -> bool {
     selected.is_some_and(|name| snapshot.station.as_ref().is_some_and(|s| s.name == name))
@@ -1073,6 +1132,282 @@ mod tests {
         signal.request();
         assert!(*receiver.borrow());
         assert!(!signal.completed.load(Ordering::Acquire));
+    }
+}
+
+#[cfg(test)]
+mod daily_history_reload_tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+    use tokio::sync::oneshot;
+    use weather_schema::{DailyTemperaturePoint, GetTemperatureHistoryResponse};
+
+    type Page = Result<GetTemperatureHistoryResponse, String>;
+    type Dispatch = (Request, Option<String>, u32, oneshot::Sender<Page>);
+    struct Live(Arc<AtomicUsize>);
+    impl Drop for Live {
+        fn drop(&mut self) {
+            self.0.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+    fn page() -> GetTemperatureHistoryResponse {
+        GetTemperatureHistoryResponse {
+            points: (11..=12)
+                .map(|day| DailyTemperaturePoint {
+                    date: format!("2026-11-{day}"),
+                    max_temperature: Some(20.),
+                    min_temperature: Some(-5.),
+                    ..Default::default()
+                })
+                .collect(),
+            has_more_history: true,
+            next_before_date: Some("2026-11-10".into()),
+        }
+    }
+    fn snapshot(name: &str) -> WeatherSnapshot {
+        WeatherSnapshot {
+            station: Some(StationRef {
+                name: name.into(),
+                unified_uuid: format!("uuid-{name}"),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+    fn event(name: &str) -> GuiEngineEvent {
+        GuiEngineEvent::Weather {
+            snapshot: Box::new(snapshot(name)),
+        }
+    }
+    fn state() -> DisplayState {
+        let mut s = DisplayState {
+            phase: Phase::Ready,
+            station: Some("北京".into()),
+            weather: Some(snapshot("北京")),
+            ..Default::default()
+        };
+        s.history.reset(s.station.clone());
+        let request = s.history.begin().unwrap();
+        s.history.complete(&request, Ok(page()));
+        s
+    }
+    fn start_fake(
+        states: &watch::Sender<DisplayState>,
+        tx: &mpsc::UnboundedSender<Dispatch>,
+        live: &Arc<AtomicUsize>,
+    ) -> Option<Job> {
+        // Checked before replacement spawn, not merely when its future is polled:
+        // handle_engine_event must have joined destruction of the retired job.
+        assert_eq!(live.load(Ordering::SeqCst), 0);
+        let tx = tx.clone();
+        let live = live.clone();
+        start_history_with(states, move |request, uuid, size| async move {
+            assert_eq!(live.fetch_add(1, Ordering::SeqCst), 0);
+            let _guard = Live(live);
+            let (reply, response) = oneshot::channel();
+            tx.send((request, uuid, size, reply)).unwrap();
+            response.await.unwrap()
+        })
+    }
+    async fn dispatched(rx: &mut mpsc::UnboundedReceiver<Dispatch>) -> Dispatch {
+        tokio::time::timeout(std::time::Duration::from_secs(1), rx.recv())
+            .await
+            .unwrap()
+            .unwrap()
+    }
+    fn late(states: &watch::Sender<DisplayState>, request: Request) {
+        complete_history(
+            states,
+            Ok(Ok(Reply::History(request, Box::new(Ok(page()))))),
+        );
+    }
+
+    #[tokio::test]
+    async fn daily_history_reload_identical_burst_retires_initial_and_next_page_single_flight() {
+        let (states, updates) = watch::channel(state());
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let live = Arc::new(AtomicUsize::new(0));
+        let mut job = start_fake(&states, &tx, &live);
+        let (mut retired, _, size, mut cancelled) = dispatched(&mut rx).await;
+        assert_eq!(size, 31);
+        assert_eq!(retired.before.as_deref(), Some("2026-11-10"));
+        // One pending next-page, then seven pending initials; identical events
+        // must each replace the generation without accumulating owned tasks.
+        for revision in 1..=8 {
+            handle_engine_event(&states, &mut job, event("北京"), |s| {
+                start_fake(s, &tx, &live)
+            })
+            .await;
+            assert!(cancelled.is_closed());
+            let (request, uuid, size, respond) = dispatched(&mut rx).await;
+            assert_eq!(size, 7);
+            assert_eq!(uuid.as_deref(), Some("uuid-北京"));
+            assert!(request.before.is_none());
+            assert!(request.generation > retired.generation);
+            assert_eq!(updates.borrow().weather_event_revision, revision);
+            assert!(updates.borrow().history.points.is_empty());
+            assert!(!updates.borrow().history.initialized);
+            late(&states, retired);
+            assert_eq!(updates.borrow().history.pending.as_ref(), Some(&request));
+            assert!(updates.borrow().history.accepted_request.is_none());
+            retired = request;
+            cancelled = respond;
+        }
+        cancelled.send(Ok(page())).unwrap();
+        complete_history(&states, job.take().unwrap().await);
+        assert_eq!(live.load(Ordering::SeqCst), 0);
+        assert_eq!(updates.borrow().history.points.as_ref(), &page().points);
+        assert_eq!(
+            updates.borrow().history.accepted_request.as_ref(),
+            Some(&retired)
+        );
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[tokio::test]
+    async fn daily_history_reload_failure_explicit_retry_and_coalesced_success() {
+        let (states, updates) = watch::channel(state());
+        let mut updates = Updates(updates);
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let live = Arc::new(AtomicUsize::new(0));
+        let mut job = None;
+        handle_engine_event(&states, &mut job, event("北京"), |s| {
+            start_fake(s, &tx, &live)
+        })
+        .await;
+        let (failed, _, _, respond) = dispatched(&mut rx).await;
+        respond.send(Err("synthetic failure".into())).unwrap();
+        complete_history(&states, job.take().unwrap().await);
+        assert!(job.is_none());
+        assert!(states.borrow().history.points.is_empty());
+        assert!(!states.borrow().history.initialized);
+        assert_eq!(
+            states.borrow().history.error.as_deref(),
+            Some("synthetic failure")
+        );
+        assert!(states.borrow().history.accepted_request.is_none());
+        handle_engine_event(
+            &states,
+            &mut job,
+            GuiEngineEvent::Status {
+                status: EngineStatus::default(),
+            },
+            |_| panic!("status must not retry"),
+        )
+        .await;
+        assert!(rx.try_recv().is_err());
+        // Command::History uses this same begin/dispatch path; failure does not
+        // create an automatic retry loop or retain the pre-reload viewport/data.
+        job = start_fake(&states, &tx, &live);
+        let (retry, _, size, respond) = dispatched(&mut rx).await;
+        assert_eq!(size, 7);
+        assert_eq!(retry.generation, failed.generation);
+        assert!(retry.id > failed.id);
+        late(&states, failed);
+        assert_eq!(states.borrow().history.pending.as_ref(), Some(&retry));
+        assert!(!states.borrow().history.initialized);
+        respond.send(Ok(page())).unwrap();
+        complete_history(&states, job.take().unwrap().await);
+        // No earlier watch consumption: retirement/error/retry/success coalesced.
+        let display = updates.next().await.unwrap();
+        assert_eq!(display.history.accepted_request, Some(retry));
+        assert!(display.history.initialized && display.history.error.is_none());
+        assert_eq!(live.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn daily_history_reload_rejected_events_keep_pending_job_and_cursor() {
+        let (states, updates) = watch::channel(state());
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let live = Arc::new(AtomicUsize::new(0));
+        let mut job = start_fake(&states, &tx, &live);
+        let (request, _, _, respond) = dispatched(&mut rx).await;
+        let points = updates.borrow().history.points.clone();
+        for rejected in [
+            event("上海"),
+            GuiEngineEvent::Weather {
+                snapshot: Box::default(),
+            },
+            GuiEngineEvent::Status {
+                status: EngineStatus::default(),
+            },
+        ] {
+            handle_engine_event(&states, &mut job, rejected, |_| {
+                panic!("rejected event reloaded history")
+            })
+            .await;
+            assert!(!respond.is_closed());
+            assert_eq!(updates.borrow().history.pending.as_ref(), Some(&request));
+            assert!(Arc::ptr_eq(&points, &updates.borrow().history.points));
+            assert_eq!(updates.borrow().weather_event_revision, 0);
+        }
+        publish(&states, |s| {
+            apply_weather_reply(s, 9, "北京".into(), 8, snapshot("北京"))
+        });
+        assert_eq!(updates.borrow().history.pending.as_ref(), Some(&request));
+        assert!(rx.try_recv().is_err());
+        cancel(&mut job).await;
+        assert!(respond.is_closed());
+        assert_eq!(live.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn daily_history_reload_late_completion_after_switch_and_close_is_rejected() {
+        let (states, updates) = watch::channel(state());
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let live = Arc::new(AtomicUsize::new(0));
+        let mut job = None;
+        handle_engine_event(&states, &mut job, event("北京"), |s| {
+            start_fake(s, &tx, &live)
+        })
+        .await;
+        let (old, _, _, respond) = dispatched(&mut rx).await;
+        // Existing selection command owns abort/join then History::reset.
+        cancel(&mut job).await;
+        publish(&states, |s| {
+            s.station = Some("上海".into());
+            s.history.reset(s.station.clone());
+        });
+        assert!(respond.is_closed());
+        late(&states, old.clone());
+        assert!(updates.borrow().history.points.is_empty());
+        handle_engine_event(&states, &mut job, event("北京"), |_| {
+            panic!("old station event reloaded history")
+        })
+        .await;
+        assert!(job.is_none());
+        // stale=true is accepted cached WEATHER, not an obsolete request epoch.
+        let mut cached = snapshot("上海");
+        cached.stale = true;
+        handle_engine_event(
+            &states,
+            &mut job,
+            GuiEngineEvent::Weather {
+                snapshot: Box::new(cached),
+            },
+            |s| start_fake(s, &tx, &live),
+        )
+        .await;
+        let (current, _, _, respond) = dispatched(&mut rx).await;
+        late(&states, old);
+        assert_eq!(updates.borrow().history.pending.as_ref(), Some(&current));
+        // Close while pending: same production retirement used by drive.
+        begin_close(&states);
+        cancel(&mut job).await;
+        assert!(respond.is_closed());
+        late(&states, current);
+        assert!(updates.borrow().history.points.is_empty());
+        assert!(updates.borrow().history.pending.is_none());
+        assert!(updates.borrow().history.accepted_request.is_none());
+        for phase in [Phase::Closing, Phase::Closed] {
+            publish(&states, |s| s.phase = phase);
+            handle_engine_event(&states, &mut job, event("上海"), |_| {
+                panic!("closed event reloaded history")
+            })
+            .await;
+            assert!(start_fake(&states, &tx, &live).is_none());
+        }
+        assert_eq!(live.load(Ordering::SeqCst), 0);
     }
 }
 
