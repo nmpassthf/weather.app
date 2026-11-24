@@ -14,6 +14,184 @@ use weather_schema::DailyTemperaturePoint;
 use crate::{chart_model::Extent, legacy_style::Palette};
 use weather_gui_core::presentation::{LocalCalendarDay, multi_day_date_label};
 
+/// Only an accepted initial History page arms this effect. Weather publications
+/// do not imply a new daily history result (see runtime_bridge::apply_engine_event).
+#[derive(Default)]
+pub(super) struct Entrance {
+    armed: bool,
+    started: Option<std::time::Instant>,
+    width: Option<f32>,
+    metrics: Option<std::rc::Rc<EntranceMetrics>>,
+}
+impl Entrance {
+    pub(super) fn sync(
+        &mut self,
+        previous: &crate::chart_model::History,
+        next: &crate::chart_model::History,
+    ) {
+        let replaced = previous.station != next.station || previous.generation != next.generation;
+        if replaced {
+            *self = Self::default();
+        }
+        if next.initialized && (replaced || !previous.initialized) {
+            self.armed = true;
+        } else if !std::sync::Arc::ptr_eq(&previous.points, &next.points) {
+            // Accepted pages replace paths even when their values are identical.
+            // Loading/error publications retain the Arc and do not cancel.
+            self.cancel();
+        }
+    }
+    fn cancel(&mut self) {
+        self.armed = false;
+        self.started = None;
+        self.metrics = None;
+    }
+    pub(super) fn sample(
+        &mut self,
+        geometry: &super::PlotGeometry,
+        rows: &[DailyTemperaturePoint],
+        extent: Extent,
+        now: std::time::Instant,
+        reduced: bool,
+    ) -> EntranceFrame {
+        if !self.armed {
+            return EntranceFrame::finished();
+        }
+        let width = f32::from(geometry.bounds.size.width);
+        if self.width.is_some_and(|old| (width - old).abs() >= 1.) {
+            self.cancel();
+            return EntranceFrame::finished();
+        }
+        self.width.get_or_insert(width);
+        // Legacy checks reduced motion only when animateChartPaths starts.
+        if self.started.is_none() && reduced {
+            self.cancel();
+            return EntranceFrame::finished();
+        }
+        let spacing = (width - 60.).max(1.) / geometry.intervals;
+        if self.metrics.as_ref().is_none_or(|m| m.spacing != spacing) {
+            self.metrics = Some(std::rc::Rc::new(EntranceMetrics::new(
+                rows, spacing, extent,
+            )));
+        }
+        let metrics = self.metrics.as_ref().unwrap().clone();
+        let started = *self.started.get_or_insert(now);
+        let elapsed = now.saturating_duration_since(started).as_secs_f32();
+        let ease = gpui_kit::base::animation::cubic_bezier(0.23, 1., 0.32, 1.);
+        let mut progress = [1.; 2];
+        let mut running = false;
+        for series in 0..2 {
+            if metrics.total[series] > 0. {
+                let delay = series as f32 * 0.035;
+                progress[series] = ease(((elapsed - delay) / 0.380).clamp(0., 1.));
+                running |= elapsed < delay + 0.380;
+            }
+        }
+        if !running {
+            self.cancel();
+            return EntranceFrame::finished();
+        }
+        EntranceFrame {
+            progress,
+            metrics: Some(metrics),
+            running,
+        }
+    }
+}
+
+/// One length per genuine M/L subpath; dash phase restarts at every M. The
+/// dasharray length is the SUM of all subpath lengths, never viewport width.
+struct EntranceMetrics {
+    spacing: f32,
+    distances: Vec<[Option<f32>; 2]>,
+    total: [f32; 2],
+}
+impl EntranceMetrics {
+    fn new(rows: &[DailyTemperaturePoint], spacing: f32, extent: Extent) -> Self {
+        let mut distances = vec![[None; 2]; rows.len()];
+        let mut total = [0.; 2];
+        for series in 0..2 {
+            let mut previous = None;
+            let mut distance = 0.;
+            for (i, row) in rows.iter().enumerate() {
+                let value = if series == 0 {
+                    row.max_temperature
+                } else {
+                    row.min_temperature
+                };
+                if let Some(value) = value {
+                    let next_y = f32::from(y(extent, value));
+                    if let Some(previous_y) = previous {
+                        let length = spacing.hypot(next_y - previous_y);
+                        distance += length;
+                        total[series] += length;
+                    } else {
+                        distance = 0.;
+                    }
+                    distances[i][series] = Some(distance);
+                    previous = Some(next_y);
+                } else {
+                    previous = None;
+                }
+            }
+        }
+        Self {
+            spacing,
+            distances,
+            total,
+        }
+    }
+}
+
+pub(super) struct EntranceFrame {
+    progress: [f32; 2],
+    metrics: Option<std::rc::Rc<EntranceMetrics>>,
+    pub(super) running: bool,
+}
+impl EntranceFrame {
+    fn finished() -> Self {
+        Self {
+            progress: [1.; 2],
+            metrics: None,
+            running: false,
+        }
+    }
+    fn line_opacity(&self, series: usize) -> f32 {
+        0.45 + 0.55 * self.progress[series]
+    }
+    fn revealed_segment<'a>(
+        &self,
+        series: usize,
+        start: usize,
+        points: &'a [Point<Pixels>],
+    ) -> std::borrow::Cow<'a, [Point<Pixels>]> {
+        let Some(metrics) = &self.metrics else {
+            return std::borrow::Cow::Borrowed(points);
+        };
+        if self.progress[series] >= 1. {
+            return std::borrow::Cow::Borrowed(points);
+        }
+        let limit = metrics.total[series] * self.progress[series];
+        let mut result = Vec::new();
+        for (offset, &point) in points.iter().enumerate() {
+            let distance = metrics.distances[start + offset][series].expect("genuine series point");
+            if distance > limit {
+                if offset > 0 && !result.is_empty() {
+                    let before = metrics.distances[start + offset - 1][series].unwrap();
+                    result.push(
+                        points[offset - 1]
+                            + (point - points[offset - 1])
+                                * ((limit - before) / (distance - before)),
+                    );
+                }
+                break;
+            }
+            result.push(point);
+        }
+        std::borrow::Cow::Owned(result)
+    }
+}
+
 /// Legacy activeIndex survives hideInspector; store the real date so prepends
 /// cannot silently select another day. The visible gate controls tooltip/accessibility;
 /// the isolated SVG group may finish fading after that gate closes.
@@ -865,6 +1043,7 @@ fn paint_labels(labels: Vec<Text>, origin: Point<Pixels>, window: &mut Window, c
 
 /// The painter consumes these paths in SVG order: both lines, then real markers.
 /// Forecast is deliberately not a style input: the old SVG uses identical classes.
+#[cfg(test)]
 pub(super) fn paths(
     points: &[DailyTemperaturePoint],
     first: usize,
@@ -872,27 +1051,62 @@ pub(super) fn paths(
     project: impl Fn(usize, f64) -> Point<Pixels>,
     palette: Palette,
 ) -> Vec<(Path<Pixels>, Hsla)> {
+    animated_paths(
+        points,
+        first,
+        last,
+        project,
+        palette,
+        &EntranceFrame::finished(),
+    )
+}
+
+pub(super) fn animated_paths(
+    points: &[DailyTemperaturePoint],
+    first: usize,
+    last: usize,
+    project: impl Fn(usize, f64) -> Point<Pixels>,
+    palette: Palette,
+    entrance: &EntranceFrame,
+) -> Vec<(Path<Pixels>, Hsla)> {
     let mut paths = Vec::new();
     let range_start = first.saturating_sub(1).min(points.len());
     let range_end = (last + 1).min(points.len());
     let visible = &points[range_start..range_end];
-    for (high, color) in super::daily_series_colors(palette) {
+    for (series, (high, mut color)) in super::daily_series_colors(palette).into_iter().enumerate() {
+        color.a *= entrance.line_opacity(series);
         let mut segment = Vec::new();
+        let mut segment_start = range_start;
+        // SVG opacity applies to ONE series path, including disconnected
+        // subpaths that can overlap at narrow spacing. Tessellate their union
+        // once rather than alpha-compositing each run separately.
+        let mut animated_line = (entrance.progress[series] < 1.).then(round_line_builder);
+        let mut has_line = false;
+        let mut emit = |segment: &[Point<Pixels>], start| {
+            let revealed = entrance.revealed_segment(series, start, segment);
+            if let Some(path) = &mut animated_line {
+                has_line |= append_round_line(path, &revealed);
+            } else if let Some(path) = round_line(&revealed) {
+                paths.push((path, color));
+            }
+        };
         for (offset, p) in visible.iter().enumerate() {
             if let Some(value) = if high {
                 p.max_temperature
             } else {
                 p.min_temperature
             } {
+                if segment.is_empty() {
+                    segment_start = range_start + offset;
+                }
                 segment.push(project(range_start + offset, value));
             } else {
-                if let Some(path) = round_line(&segment) {
-                    paths.push((path, color));
-                }
+                emit(&segment, segment_start);
                 segment.clear();
             }
         }
-        if let Some(path) = round_line(&segment) {
+        emit(&segment, segment_start);
+        if has_line && let Some(path) = animated_line.and_then(|path| path.build().ok()) {
             paths.push((path, color));
         }
     }
@@ -933,16 +1147,24 @@ fn circle(path: &mut PathBuilder, center: Point<Pixels>, radius: f32) {
     path.close();
 }
 
+fn round_line_builder() -> PathBuilder {
+    PathBuilder::fill().with_style(PathStyle::Fill(
+        FillOptions::default().with_fill_rule(FillRule::NonZero),
+    ))
+}
 fn round_line(points: &[Point<Pixels>]) -> Option<Path<Pixels>> {
+    let mut path = round_line_builder();
+    append_round_line(&mut path, points)
+        .then(|| path.build().ok())
+        .flatten()
+}
+fn append_round_line(path: &mut PathBuilder, points: &[Point<Pixels>]) -> bool {
     if points.len() < 2 {
-        return None;
+        return false;
     }
     // As in the recent adapter, nonzero union of segment rectangles and disks
     // supplies round joins/caps without new dependencies. Here the 2.5px stroke
     // is built AFTER projection, matching daily SVG non-scaling-stroke.
-    let mut path = PathBuilder::fill().with_style(PathStyle::Fill(
-        FillOptions::default().with_fill_rule(FillRule::NonZero),
-    ));
     for pair in points.windows(2) {
         let dx = f32::from(pair[1].x - pair[0].x);
         let dy = f32::from(pair[1].y - pair[0].y);
@@ -958,9 +1180,9 @@ fn round_line(points: &[Point<Pixels>]) -> Option<Path<Pixels>> {
         path.close();
     }
     for &p in points {
-        circle(&mut path, p, 1.25);
+        circle(path, p, 1.25);
     }
-    path.build().ok()
+    true
 }
 
 #[cfg(test)]
@@ -969,6 +1191,447 @@ mod tests {
     use crate::chart_view::PlotGeometry;
     use gpui_kit::{Bounds, size};
     use weather_gui_core::presentation::weather::WeatherAtmosphere;
+
+    fn entrance_history(
+        rows: Vec<DailyTemperaturePoint>,
+    ) -> (crate::chart_model::History, crate::chart_model::History) {
+        let mut history = crate::chart_model::History::default();
+        history.reset(Some("北京".into()));
+        let request = history.begin().unwrap();
+        let before = history.clone();
+        history.complete(
+            &request,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: rows
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, mut r)| {
+                        r.date = format!("2026-11-{:02}", i + 10);
+                        r
+                    })
+                    .collect(),
+                has_more_history: true,
+                next_before_date: Some("2026-11-10".into()),
+                ..Default::default()
+            }),
+        );
+        (before, history)
+    }
+    fn entrance_extent() -> Extent {
+        Extent {
+            min: -10.,
+            max: 30.,
+        }
+    }
+
+    #[test]
+    fn daily_entrance_elapsed_stagger_easing_completion_and_cache() {
+        use std::time::{Duration, Instant};
+        let (before, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 3]);
+        let g = geometry(320., 3);
+        let now = Instant::now();
+        let mut effect = Entrance::default();
+        effect.sync(&before, &history);
+        let first = effect.sample(&g, &history.points, entrance_extent(), now, false);
+        assert_eq!(first.progress, [0., 0.]);
+        assert_eq!(first.line_opacity(0), 0.45);
+        assert!(first.running);
+        effect.sync(&history, &history); // ordinary display redraw, not replacement
+        let middle = effect.sample(
+            &g,
+            &history.points,
+            entrance_extent(),
+            now + Duration::from_millis(190),
+            true,
+        );
+        assert!((middle.progress[0] - 0.96598256).abs() < 0.00001);
+        assert!(middle.progress[1] < middle.progress[0]);
+        assert!(std::rc::Rc::ptr_eq(
+            first.metrics.as_ref().unwrap(),
+            middle.metrics.as_ref().unwrap()
+        ));
+        // A preference change does not cancel a running Web Animation.
+        let high_done = effect.sample(
+            &g,
+            &history.points,
+            entrance_extent(),
+            now + Duration::from_millis(380),
+            false,
+        );
+        assert_eq!(high_done.progress[0], 1.);
+        assert!(high_done.progress[1] < 1. && high_done.running);
+        let done = effect.sample(
+            &g,
+            &history.points,
+            entrance_extent(),
+            now + Duration::from_millis(415),
+            false,
+        );
+        assert_eq!(done.progress, [1., 1.]);
+        assert!(!done.running && effect.metrics.is_none());
+        effect.sync(&history, &history);
+        assert!(
+            !effect
+                .sample(
+                    &g,
+                    &history.points,
+                    entrance_extent(),
+                    now + Duration::from_secs(2),
+                    false
+                )
+                .running
+        );
+    }
+
+    #[test]
+    fn daily_entrance_initial_acceptance_failure_retry_generation_and_stale_result() {
+        use std::time::Instant;
+        let (before, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 2]);
+        let mut effect = Entrance::default();
+        effect.sync(&crate::chart_model::History::default(), &before);
+        let g = geometry(320., 2);
+        let now = Instant::now();
+        assert!(
+            !effect
+                .sample(&g, &before.points, entrance_extent(), now, false)
+                .running
+        );
+        let mut failed = before.clone();
+        let old = failed.pending.clone().unwrap();
+        failed.complete(&old, Err("offline fixture failure".into()));
+        effect.sync(&before, &failed);
+        assert!(!effect.armed);
+        let retry = failed.begin().unwrap();
+        let pending = failed.clone();
+        failed.complete(
+            &retry,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: history.points.as_ref().clone(),
+                ..Default::default()
+            }),
+        );
+        effect.sync(&pending, &failed);
+        assert!(
+            effect
+                .sample(&g, &failed.points, entrance_extent(), now, false)
+                .running
+        );
+        let previous = failed.clone();
+        failed.reset(Some("上海".into()));
+        effect.sync(&previous, &failed);
+        assert!(!effect.armed);
+        let reset = failed.clone();
+        failed.complete(
+            &old,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: history.points.as_ref().clone(),
+                ..Default::default()
+            }),
+        );
+        effect.sync(&reset, &failed);
+        assert!(!effect.armed && failed.points.is_empty());
+        let request = failed.begin().unwrap();
+        let pending = failed.clone();
+        failed.complete(
+            &request,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: history.points.as_ref().clone(),
+                ..Default::default()
+            }),
+        );
+        effect.sync(&pending, &failed);
+        assert!(
+            effect
+                .sample(&g, &failed.points, entrance_extent(), now, false)
+                .running
+        );
+    }
+
+    #[test]
+    fn daily_entrance_accepted_replacement_and_resize_cancel_without_replay() {
+        use std::time::Instant;
+        for prepend in [false, true] {
+            let (before, mut history) = entrance_history(vec![row(Some(20.), Some(-5.)); 2]);
+            let mut effect = Entrance::default();
+            let g = geometry(320., 2);
+            let now = Instant::now();
+            effect.sync(&before, &history);
+            assert!(
+                effect
+                    .sample(&g, &history.points, entrance_extent(), now, false)
+                    .running
+            );
+            let request = history.begin().unwrap();
+            let pending = history.clone();
+            effect.sync(&pending, &history);
+            assert!(effect.armed); // in-flight page does not replace paths
+            let mut rows = history.points.as_ref().clone();
+            if prepend {
+                let mut r = rows[0].clone();
+                r.date = "2026-11-09".into();
+                rows.insert(0, r);
+            }
+            history.complete(
+                &request,
+                Ok(weather_schema::GetTemperatureHistoryResponse {
+                    points: rows,
+                    ..Default::default()
+                }),
+            );
+            assert!(!std::sync::Arc::ptr_eq(&pending.points, &history.points));
+            effect.sync(&pending, &history);
+            assert!(
+                !effect
+                    .sample(&g, &history.points, entrance_extent(), now, false)
+                    .running
+            );
+            effect.sync(&history, &history);
+            assert!(!effect.armed);
+        }
+        let (before, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 2]);
+        let mut effect = Entrance::default();
+        let now = Instant::now();
+        effect.sync(&before, &history);
+        assert!(
+            effect
+                .sample(
+                    &geometry(320., 2),
+                    &history.points,
+                    entrance_extent(),
+                    now,
+                    false
+                )
+                .running
+        );
+        assert!(
+            effect
+                .sample(
+                    &geometry(320.5, 2),
+                    &history.points,
+                    entrance_extent(),
+                    now,
+                    false
+                )
+                .running
+        );
+        assert!(
+            !effect
+                .sample(
+                    &geometry(321., 2),
+                    &history.points,
+                    entrance_extent(),
+                    now,
+                    false
+                )
+                .running
+        );
+        effect.sync(&history, &history);
+        assert!(
+            !effect
+                .sample(
+                    &geometry(320., 2),
+                    &history.points,
+                    entrance_extent(),
+                    now,
+                    false
+                )
+                .running
+        );
+    }
+
+    #[test]
+    fn daily_entrance_reduced_motion_and_zero_length_do_not_schedule() {
+        use std::time::Instant;
+        for rows in [
+            vec![],
+            vec![row(Some(20.), None)],
+            vec![row(Some(20.), Some(-5.)); 2],
+        ] {
+            let (before, history) = entrance_history(rows);
+            let mut effect = Entrance::default();
+            effect.sync(&before, &history);
+            let g = geometry(320., history.points.len());
+            assert!(
+                !effect
+                    .sample(&g, &history.points, entrance_extent(), Instant::now(), true)
+                    .running
+            );
+            assert!(
+                !effect
+                    .sample(
+                        &g,
+                        &history.points,
+                        entrance_extent(),
+                        Instant::now(),
+                        false
+                    )
+                    .running
+            );
+        }
+        let (before, history) = entrance_history(vec![row(Some(20.), None)]);
+        let mut effect = Entrance::default();
+        effect.sync(&before, &history);
+        assert!(
+            !effect
+                .sample(
+                    &geometry(320., 1),
+                    &history.points,
+                    entrance_extent(),
+                    Instant::now(),
+                    false
+                )
+                .running
+        );
+    }
+
+    #[test]
+    fn daily_entrance_real_lengths_subpath_dash_reset_and_markers() {
+        let rows = vec![
+            row(Some(20.), Some(-5.)),
+            row(Some(30.), Some(-5.)),
+            row(None, Some(-5.)),
+            row(Some(20.), None),
+            row(Some(30.), None),
+        ];
+        let g = geometry(320., rows.len());
+        let spacing = 65.;
+        let metrics = std::rc::Rc::new(EntranceMetrics::new(&rows, spacing, entrance_extent()));
+        let segment_length = spacing.hypot(23.5);
+        assert!((metrics.total[0] - segment_length * 2.).abs() < 0.001);
+        assert_eq!(metrics.total[1], 130.);
+        assert_eq!(metrics.distances[2][0], None);
+        assert_eq!(metrics.distances[3][0], Some(0.));
+        let frame = EntranceFrame {
+            progress: [0.25, 0.5],
+            metrics: Some(metrics),
+            running: true,
+        };
+        for start in [0, 3] {
+            let line = vec![project(&g, start, 20.), project(&g, start + 1, 30.)];
+            let revealed = frame.revealed_segment(0, start, &line);
+            assert_eq!(revealed.len(), 2);
+            close(revealed[1].x, f32::from((line[0].x + line[1].x) / 2.));
+            close(revealed[1].y, f32::from((line[0].y + line[1].y) / 2.));
+        }
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        let output = animated_paths(&rows, 0, 4, |i, v| project(&g, i, v), p, &frame);
+        let finished = animated_paths(
+            &rows,
+            0,
+            4,
+            |i, v| project(&g, i, v),
+            p,
+            &EntranceFrame::finished(),
+        );
+        assert_eq!(finished.len(), 17); // three static runs, fourteen marker primitives
+        assert_eq!(output.len(), 16); // one compound path per animated series
+        assert!((output[0].1.a - 0.5875).abs() < 0.00001);
+        assert!((output[1].1.a - 0.725).abs() < 0.00001);
+        for (animated, ordinary) in output[2..].iter().zip(&finished[3..]) {
+            assert_eq!(animated.0.bounds, ordinary.0.bounds);
+            assert_eq!(animated.1, ordinary.1);
+            assert_eq!(animated.1.a, 1.);
+        }
+        // Offscreen predecessors still count: slicing visible geometry cannot restart a dash.
+        let line = vec![project(&g, 1, -5.), project(&g, 2, -5.)];
+        let clipped = frame.revealed_segment(1, 1, &line);
+        assert!(clipped.iter().all(|p| p.x == line[0].x));
+    }
+
+    #[test]
+    fn daily_entrance_compound_subpaths_apply_series_opacity_once() {
+        let rows = vec![
+            row(Some(20.), None),
+            row(Some(20.), None),
+            row(None, None),
+            row(Some(20.), None),
+            row(Some(20.), None),
+        ];
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        for width in [61., 320.] {
+            let g = geometry(width, rows.len());
+            let metrics = std::rc::Rc::new(EntranceMetrics::new(
+                &rows,
+                (width - 60.) / 4.,
+                entrance_extent(),
+            ));
+            let frame = EntranceFrame {
+                progress: [0.9, 1.],
+                metrics: Some(metrics),
+                running: true,
+            };
+            let output = animated_paths(&rows, 0, 4, |i, v| project(&g, i, v), p, &frame);
+            let ordinary = animated_paths(
+                &rows,
+                0,
+                4,
+                |i, v| project(&g, i, v),
+                p,
+                &EntranceFrame::finished(),
+            );
+            assert_eq!(output.len(), 9); // one series path, eight real marker primitives
+            assert_eq!(ordinary.len(), 10);
+            let separate_area = area(&ordinary[0].0) + area(&ordinary[1].0);
+            if width == 61. {
+                assert!(area(&output[0].0) < separate_area - 1.); // union, not two alpha layers
+            } else {
+                assert!((area(&output[0].0) - separate_area).abs() < 0.1); // no false gap connector
+            }
+        }
+    }
+
+    #[test]
+    fn daily_entrance_weather_event_does_not_impersonate_initial_history() {
+        use crate::runtime_bridge::{DisplayState, apply_engine_event};
+        use weather_gui_core::GuiEngineEvent;
+        use weather_schema::{StationRef, WeatherSnapshot};
+        let (before, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 2]);
+        let mut effect = Entrance::default();
+        effect.sync(&before, &history);
+        let now = std::time::Instant::now();
+        let g = geometry(320., 2);
+        effect.sample(&g, &history.points, entrance_extent(), now, false);
+        effect.sample(
+            &g,
+            &history.points,
+            entrance_extent(),
+            now + std::time::Duration::from_secs(1),
+            false,
+        );
+        let snapshot = WeatherSnapshot {
+            station: Some(StationRef {
+                name: "北京".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let mut display = DisplayState {
+            station: Some("北京".into()),
+            history: history.clone(),
+            weather: Some(snapshot.clone()),
+            ..Default::default()
+        };
+        for revision in 1..=2 {
+            let previous = display.history.clone();
+            apply_engine_event(
+                &mut display,
+                GuiEngineEvent::Weather {
+                    snapshot: Box::new(snapshot.clone()),
+                },
+            );
+            assert_eq!(display.weather_event_revision, revision);
+            assert!(std::sync::Arc::ptr_eq(
+                &previous.points,
+                &display.history.points
+            ));
+            effect.sync(&previous, &display.history);
+            assert!(
+                !effect
+                    .sample(&g, &display.history.points, entrance_extent(), now, false)
+                    .running
+            );
+        }
+    }
 
     fn row(high: Option<f64>, low: Option<f64>) -> DailyTemperaturePoint {
         DailyTemperaturePoint {

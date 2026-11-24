@@ -36,6 +36,7 @@ pub(crate) struct Charts {
     viewport: Viewport,
     recent_selected: Option<String>,
     daily_inspector: daily::Inspector,
+    daily_entrance: Rc<RefCell<daily::Entrance>>,
     daily_subscriptions: Vec<Subscription>,
     focus: [FocusHandle; 2],
     bounds: [Rc<Cell<Bounds<Pixels>>>; 2],
@@ -162,6 +163,7 @@ impl Charts {
             viewport: Viewport::default(),
             recent_selected: None,
             daily_inspector: daily::Inspector::default(),
+            daily_entrance: Rc::default(),
             daily_subscriptions: Vec::new(),
             // Only daily gains keyboard entry; recent retains its existing policy.
             focus: [cx.focus_handle(), cx.focus_handle().tab_stop(true)],
@@ -199,6 +201,9 @@ impl Charts {
             );
             self.forecast_boundary = display.history.points.iter().position(|p| p.forecast);
         }
+        self.daily_entrance
+            .borrow_mut()
+            .sync(&self.history, &display.history);
         self.daily_inspector.sync(&display.history.points);
         self.history = display.history.clone();
         self.viewport.initialize(&self.history.points);
@@ -463,6 +468,7 @@ impl Charts {
         let tooltip_rows = points.clone();
         let daily_rows = points.clone();
         let daily_fade = self.daily_inspector.fade.clone();
+        let daily_entrance = self.daily_entrance.clone();
         let recent_len = recent.len();
         let view = cx.entity().downgrade();
         let drawing = canvas(
@@ -547,6 +553,24 @@ impl Charts {
                         )
                     })
                 });
+                let daily_entrance = daily.then(|| {
+                    let frame = daily_entrance.borrow_mut().sample(
+                        &PlotGeometry {
+                            bounds,
+                            start,
+                            intervals,
+                            singleton,
+                        },
+                        &daily_rows,
+                        extent,
+                        cx.background_executor().now(),
+                        cx.reduce_motion(),
+                    );
+                    if frame.running {
+                        window.request_animation_frame();
+                    }
+                    frame
+                });
                 let daily_inspector = daily
                     .then(|| {
                         daily::inspector(
@@ -566,9 +590,18 @@ impl Charts {
                         )
                     })
                     .flatten();
-                (entrance, tooltip, inspector, daily_inspector)
+                (
+                    entrance,
+                    tooltip,
+                    inspector,
+                    daily_inspector,
+                    daily_entrance,
+                )
             },
-            move |bounds, (entrance, tooltip, inspector, daily_inspector), window, cx| {
+            move |bounds,
+                  (entrance, tooltip, inspector, daily_inspector, daily_entrance),
+                  window,
+                  cx| {
                 let geometry = PlotGeometry {
                     bounds,
                     start,
@@ -609,12 +642,15 @@ impl Charts {
                         }
                         daily::paint_grid(&geometry, points.len(), palette, window);
                         daily::paint_dates(&geometry, &points, first, last, palette, window, cx);
-                        for (path, color) in daily::paths(
+                        for (path, color) in daily::animated_paths(
                             &points,
                             first,
                             last,
                             |i, v| point(x(i as f32), y(v)),
                             palette,
+                            daily_entrance
+                                .as_ref()
+                                .expect("daily prepaint samples entrance"),
                         ) {
                             window.paint_path(path, color);
                         }
