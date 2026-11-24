@@ -1,10 +1,11 @@
 //! Daily-only SVG adapters from Tauri 3e9ba8c; horizontal anchors stay with the caller.
 use gpui_kit::{
-    AnyElement, App, Bounds, ContentMask, Div, Element, ElementId, FillOptions, FillRule,
-    FontFeatures, GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, PaintQuad,
-    Path, PathBuilder, PathStyle, Pixels, Point, Role, Size, TextAlign, TextRun, Window,
+    AnyElement, App, AvailableSpace, Bounds, ContentMask, DevicePixels, Div, Element, ElementId,
+    FillOptions, FillRule, FontFeatures, GlobalElementId, Hsla, InspectorElementId, IntoElement,
+    LayoutId, ObjectFit, PaintQuad, Path, PathBuilder, PathStyle, Pixels, Point, RenderImage, Rgba,
+    Role, Size, TextAlign, TextRun, Window,
     base::plot::{Grid, label::Text},
-    canvas, div, fill, point,
+    canvas, div, fill, img, point,
     prelude::*,
     px, size,
 };
@@ -14,12 +15,14 @@ use crate::{chart_model::Extent, legacy_style::Palette};
 use weather_gui_core::presentation::{LocalCalendarDay, multi_day_date_label};
 
 /// Legacy activeIndex survives hideInspector; store the real date so prepends
-/// cannot silently select another day. Visibility is shared by every inspector layer.
+/// cannot silently select another day. The visible gate controls tooltip/accessibility;
+/// the isolated SVG group may finish fading after that gate closes.
 #[derive(Default)]
 pub(super) struct Inspector {
     active_date: Option<String>,
     visible: bool,
     focused: bool,
+    pub(super) fade: std::rc::Rc<std::cell::RefCell<InspectorFade>>,
 }
 impl Inspector {
     // Keep GPUI's physical hover edge across keyboard frames, rather than
@@ -91,6 +94,250 @@ impl Inspector {
     pub(super) fn window_resized(&mut self, before: Size<Pixels>, after: Size<Pixels>) -> bool {
         before != after && self.hide()
     }
+}
+
+/// Daily-only CSS opacity state. Reset with Inspector, independently of recent effects.
+#[derive(Default)]
+pub(super) struct InspectorFade {
+    started: Option<std::time::Instant>,
+    from: f32,
+    target: f32,
+    reversing_start: f32,
+    factor: f32,
+    duration: f32,
+    retained: Option<DailyTemperaturePoint>,
+}
+impl InspectorFade {
+    fn sample(
+        &mut self,
+        selected: Option<&DailyTemperaturePoint>,
+        now: std::time::Instant,
+        reduced: bool,
+    ) -> (f32, bool) {
+        let elapsed = self
+            .started
+            .map_or(1., |t| now.saturating_duration_since(t).as_secs_f32());
+        let progress = if self.duration > 0. {
+            (elapsed / self.duration).min(1.)
+        } else {
+            1.
+        };
+        let eased = gpui_kit::base::animation::cubic_bezier(0.25, 0.1, 0.25, 1.)(progress);
+        let value = self.from + (self.target - self.from) * eased;
+        let target = if selected.is_some() { 1. } else { 0. };
+        if let Some(row) = selected
+            && self.retained.as_ref() != Some(row)
+        {
+            self.retained = Some(row.clone());
+        }
+        if self.target != target {
+            // CSS reversing-adjusted start value and shortening factor. Moving to
+            // another date while visible updates geometry, not this transition.
+            self.factor = if progress < 1. && target == self.reversing_start {
+                (eased * self.factor + 1. - self.factor).abs().clamp(0., 1.)
+            } else {
+                1.
+            };
+            self.reversing_start = self.target;
+            self.from = value;
+            self.target = target;
+            self.started = Some(now);
+            self.duration = (if reduced { 0.00001 } else { 0.100 }) * self.factor;
+            return (value, self.duration > 0.);
+        }
+        (value, progress < 1.)
+    }
+    fn geometry(
+        &self,
+        geometry: &super::PlotGeometry,
+        rows: &[DailyTemperaturePoint],
+        extent: Extent,
+    ) -> Option<(Point<Pixels>, [Option<f32>; 2])> {
+        let row = self.retained.as_ref()?;
+        // Never reinterpret a retained index after history is prepended.
+        let index = rows.binary_search_by(|p| p.date.cmp(&row.date)).ok()?;
+        Some((
+            point(geometry.x(index as f32), geometry.bounds.top()),
+            [row.max_temperature, row.min_temperature].map(|v| v.map(|v| f32::from(y(extent, v)))),
+        ))
+    }
+}
+
+// A bounded, transparent strip containing the whole SVG group. Compositing this
+// once is essential: independently fading overlapping guide/halos/points is wrong.
+const INSPECTOR_WIDTH: f32 = 21.; // radius 7 + stroke/2 2.5 + one pixel of padding per side
+const INSPECTOR_OBJECT_FIT: ObjectFit = ObjectFit::Fill;
+#[derive(Clone, Copy, PartialEq)]
+struct InspectorKey {
+    ys: [Option<f32>; 2],
+    scale: f32,
+    palette: Palette,
+}
+impl InspectorKey {
+    fn image_bounds(self, anchor: Point<Pixels>, image_size: Size<DevicePixels>) -> Bounds<Pixels> {
+        // Ceil padding belongs on the right/bottom. Do not recenter on the
+        // padded bitmap or fit it back into the unpadded SVG dimensions.
+        Bounds::new(
+            anchor - point(px(INSPECTOR_WIDTH / 2.), px(0.)),
+            image_size.map(|v| px(u32::from(v) as f32 / self.scale)),
+        )
+    }
+}
+#[derive(Default)]
+struct InspectorCache {
+    image: Option<(InspectorKey, std::sync::Arc<RenderImage>)>,
+}
+impl InspectorCache {
+    fn release(&mut self, release: impl FnOnce(std::sync::Arc<RenderImage>)) {
+        if let Some((_, image)) = self.image.take() {
+            release(image);
+        }
+    }
+    fn get(
+        &mut self,
+        key: InspectorKey,
+        release: impl FnOnce(std::sync::Arc<RenderImage>),
+    ) -> anyhow::Result<std::sync::Arc<RenderImage>> {
+        if let Some((old, image)) = &self.image
+            && *old == key
+        {
+            return Ok(image.clone());
+        }
+        // Failure leaves the old owner intact, but the caller never displays a
+        // stale image at new geometry. Release only after a successful replacement.
+        let image = inspector_raster(key)?;
+        self.release(release);
+        self.image = Some((key, image.clone()));
+        Ok(image)
+    }
+}
+fn inspector_raster(key: InspectorKey) -> anyhow::Result<std::sync::Arc<RenderImage>> {
+    anyhow::ensure!(
+        key.scale.is_finite() && key.scale > 0. && key.ys.iter().flatten().all(|y| y.is_finite()),
+        "invalid daily inspector geometry"
+    );
+    let pw = (INSPECTOR_WIDTH * key.scale).ceil() as u32;
+    let ph = (HEIGHT * key.scale).ceil() as u32;
+    anyhow::ensure!(
+        pw > 0
+            && ph > 0
+            && pw <= 8192
+            && ph <= 8192
+            && u64::from(pw) * u64::from(ph) <= 1024 * 1024,
+        "daily inspector exceeds pixel budget"
+    );
+    let color = |c: Hsla| {
+        let c: Rgba = c.into();
+        format!("rgb({}%,{}%,{}%)", c.r * 100., c.g * 100., c.b * 100.)
+    };
+    let x = INSPECTOR_WIDTH / 2.;
+    let p = key.palette;
+    let mut svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{INSPECTOR_WIDTH}" height="{HEIGHT}"><path d="M{x} 8V116" fill="none" stroke="{}" stroke-opacity="{}" stroke-dasharray="3 3"/>"#,
+        color(p.accent),
+        p.accent.a * 0.58
+    );
+    for (y, (_, c)) in key.ys.into_iter().zip(super::daily_series_colors(p)) {
+        if let Some(y) = y {
+            svg.push_str(&format!(r#"<circle cx="{x}" cy="{y}" r="7" fill="{}" fill-opacity="{}" stroke="{}" stroke-opacity="{}" stroke-width="5"/><circle cx="{x}" cy="{y}" r="3.5" fill="{}" fill-opacity="{}" stroke="white" stroke-width="1.5"/>"#, color(p.solid), p.solid.a * 0.95, color(c), c.a * 0.32, color(c), c.a));
+        }
+    }
+    svg.push_str("</svg>");
+    let tree = resvg::usvg::Tree::from_str(&svg, &resvg::usvg::Options::default())?;
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(pw, ph)
+        .ok_or_else(|| anyhow::anyhow!("daily inspector allocation failed"))?;
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(key.scale, key.scale),
+        &mut pixmap.as_mut(),
+    );
+    let mut data = pixmap.take();
+    // Locked RenderImage consumes straight-alpha BGRA, not tiny-skia premultiplied RGBA.
+    for pixel in data.as_chunks_mut::<4>().0 {
+        if pixel[3] != 0 {
+            for c in 0..3 {
+                pixel[c] = (u32::from(pixel[c]) * 255 / u32::from(pixel[3])).min(255) as u8;
+            }
+        }
+        pixel.swap(0, 2);
+    }
+    let image = image::RgbaImage::from_raw(pw, ph, data)
+        .ok_or_else(|| anyhow::anyhow!("invalid daily inspector buffer"))?;
+    Ok(std::sync::Arc::new(RenderImage::new(smallvec::smallvec![
+        image::Frame::new(image)
+    ])))
+}
+fn release_inspector(window: &mut Window, image: std::sync::Arc<RenderImage>) {
+    if let Err(error) = window.drop_image(image) {
+        eprintln!("daily inspector atlas release: {error}");
+    }
+}
+pub(super) fn inspector(
+    geometry: &super::PlotGeometry,
+    rows: &[DailyTemperaturePoint],
+    selected: Option<usize>,
+    fade: &mut InspectorFade,
+    extent: Extent,
+    palette: Palette,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
+    // One registration per mounted cache, including hidden frames; no captured
+    // strong entity, no per-frame release registration and no full-chart raster.
+    let cache = window.use_keyed_state("daily-inspector-image", cx, |window, cx| {
+        cx.on_release_in(window, |cache: &mut InspectorCache, window, _| {
+            cache.release(|image| release_inspector(window, image));
+        })
+        .detach();
+        InspectorCache::default()
+    });
+    let (opacity, running) = fade.sample(
+        selected.and_then(|i| rows.get(i)),
+        cx.background_executor().now(),
+        cx.reduce_motion(),
+    );
+    if running {
+        window.request_animation_frame();
+    }
+    if opacity == 0. {
+        return None;
+    }
+    let (anchor, ys) = fade.geometry(geometry, rows, extent)?;
+    let key = InspectorKey {
+        ys,
+        scale: window.scale_factor(),
+        palette,
+    };
+    let image = match cache.update(cx, |cache, _| {
+        cache.get(key, |image| release_inspector(window, image))
+    }) {
+        Ok(image) => image,
+        Err(error) => {
+            eprintln!("daily inspector raster: {error}");
+            return None;
+        }
+    };
+    let bounds = key.image_bounds(anchor, image.size(0));
+    let mut element = inspector_image(image, bounds, opacity).into_any_element();
+    element.layout_as_root(
+        size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+        window,
+        cx,
+    );
+    element.prepaint_at(bounds.origin, window, cx);
+    Some(element)
+}
+
+fn inspector_image(
+    image: std::sync::Arc<RenderImage>,
+    bounds: Bounds<Pixels>,
+    opacity: f32,
+) -> gpui_kit::Img {
+    img(image)
+        .w(bounds.size.width)
+        .h(bounds.size.height)
+        .object_fit(INSPECTOR_OBJECT_FIT)
+        .opacity(opacity)
 }
 
 /// One render's daily plot and deferred tooltip share this capture, not Charts state.
@@ -400,7 +647,8 @@ pub(super) fn forecast_annotation(
     Some(ForecastAnnotation { region, boundary })
 }
 
-/// The static visible inspector guide overlays real markers; None stays hidden.
+/// Reference paths for geometry regression tests; production composites the cached group.
+#[cfg(test)]
 pub(super) fn guide_paths(
     geometry: &super::PlotGeometry,
     len: usize,
@@ -422,6 +670,7 @@ pub(super) fn guide_paths(
 
 /// Static SVG inspector order: guide, max halo/point, then min halo/point.
 /// The halo is a filled circle with a translucent 5px stroke, not a blur filter.
+#[cfg(test)]
 pub(super) fn inspector_paths(
     geometry: &super::PlotGeometry,
     points: &[DailyTemperaturePoint],
@@ -737,6 +986,269 @@ mod tests {
                 ..row(Some(day as f64), Some(-(day as f64)))
             })
             .collect()
+    }
+
+    #[test]
+    fn daily_inspector_fade_css_ease_reversal_reselection_and_reduced_motion() {
+        use std::time::{Duration, Instant};
+        let now = Instant::now();
+        let rows = inspection_rows();
+        let mut fade = InspectorFade::default();
+        assert_eq!(fade.sample(None, now, false), (0., false));
+        assert_eq!(fade.sample(Some(&rows[0]), now, false), (0., true));
+        let half = fade
+            .sample(Some(&rows[1]), now + Duration::from_millis(50), false)
+            .0;
+        assert!((half - 0.8024).abs() < 0.0001);
+        assert_eq!(fade.started, Some(now)); // moving selection does not restart opacity
+        assert_eq!(
+            fade.sample(None, now + Duration::from_millis(50), false).0,
+            half
+        );
+        assert!((fade.duration - half * 0.100).abs() < 0.00001);
+        assert_eq!(fade.retained.as_ref().unwrap().date, rows[1].date);
+        let t = now + Duration::from_millis(70);
+        let before = fade.sample(None, t, false).0;
+        assert_eq!(fade.sample(Some(&rows[2]), t, false).0, before);
+        assert_eq!(
+            fade.sample(Some(&rows[2]), now + Duration::from_secs(1), false),
+            (1., false)
+        );
+        fade.sample(None, now + Duration::from_secs(1), false);
+        assert_eq!(
+            fade.sample(None, now + Duration::from_millis(1100), false),
+            (0., false)
+        );
+        let mut reduced = InspectorFade::default();
+        reduced.sample(Some(&rows[0]), now, true);
+        assert_eq!(reduced.duration, 0.00001);
+        assert_eq!(
+            reduced.sample(Some(&rows[0]), now + Duration::from_micros(10), true),
+            (1., false)
+        );
+        reduced.sample(None, now + Duration::from_micros(10), true);
+        assert_eq!(
+            reduced.sample(None, now + Duration::from_micros(20), true),
+            (0., false)
+        );
+        // A preference change alone does not restart an already running transition.
+        let mut changing = InspectorFade::default();
+        changing.sample(Some(&rows[0]), now, false);
+        assert!(
+            (changing
+                .sample(Some(&rows[0]), now + Duration::from_millis(50), true)
+                .0
+                - half)
+                .abs()
+                < 0.0001
+        );
+    }
+
+    #[test]
+    fn daily_inspector_fade_retains_real_date_not_tooltip_gate_or_prepend_index() {
+        use std::time::{Duration, Instant};
+        let now = Instant::now();
+        let mut rows = inspection_rows();
+        rows[1].min_temperature = None;
+        let mut state = Inspector::default();
+        state.show(&rows, 1);
+        state
+            .fade
+            .borrow_mut()
+            .sample(state.visible_index(&rows).map(|i| &rows[i]), now, false);
+        state.hide();
+        assert!(TooltipContent::selected(&rows, state.visible_index(&rows), None).is_none());
+        assert!(
+            state
+                .fade
+                .borrow_mut()
+                .sample(None, now + Duration::from_millis(50), false)
+                .0
+                > 0.
+        );
+        let extent = Extent { min: -5., max: 5. };
+        let mut g = geometry(320., rows.len());
+        g.start = 0.25;
+        let before = state.fade.borrow().geometry(&g, &rows, extent).unwrap();
+        rows.insert(
+            0,
+            DailyTemperaturePoint {
+                date: "2026-10-31".into(),
+                ..row(Some(99.), Some(-99.))
+            },
+        );
+        g.start += 1.;
+        state.sync(&rows);
+        let after = state.fade.borrow().geometry(&g, &rows, extent).unwrap();
+        assert_eq!(before, after);
+        assert_eq!(after.1, [Some(f32::from(y(extent, 2.))), None]);
+        assert_eq!(state.active_index(&rows), Some(2));
+        assert!(state.visible_index(&rows).is_none());
+        rows.remove(2);
+        assert!(state.fade.borrow().geometry(&g, &rows, extent).is_none());
+        // Station/generation reset uses Inspector::default, dropping retained geometry.
+        assert!(Inspector::default().fade.borrow().retained.is_none());
+    }
+
+    #[test]
+    fn daily_inspector_fade_bitmap_mapping_padding_and_missing_series() {
+        for dark in [false, true] {
+            let palette = Palette::new(dark, WeatherAtmosphere::Snow);
+            for dpi in [1., 1.3, 1.999, 2., 2.001] {
+                for ys in [
+                    [Some(16.25), Some(110.)],
+                    [Some(63.), None],
+                    [None, Some(63.)],
+                    [None, None],
+                ] {
+                    let key = InspectorKey {
+                        ys,
+                        scale: dpi,
+                        palette,
+                    };
+                    let image = inspector_raster(key).unwrap();
+                    assert_eq!(
+                        u32::from(image.size(0).width),
+                        (INSPECTOR_WIDTH * dpi).ceil() as u32
+                    );
+                    assert_eq!(
+                        u32::from(image.size(0).height),
+                        (HEIGHT * dpi).ceil() as u32
+                    );
+                    for anchor_x in [-10.25, 30., 123.45, 340.75] {
+                        let anchor = point(px(anchor_x), px(19.5));
+                        let layout = key.image_bounds(anchor, image.size(0));
+                        let displayed = INSPECTOR_OBJECT_FIT.get_bounds(layout, image.size(0));
+                        let sx =
+                            f32::from(displayed.size.width) / u32::from(image.size(0).width) as f32;
+                        let sy = f32::from(displayed.size.height)
+                            / u32::from(image.size(0).height) as f32;
+                        for y in [8., 16.25, 63., 110., 116.] {
+                            let actual = displayed.origin
+                                + point(px(INSPECTOR_WIDTH / 2. * dpi * sx), px(y * dpi * sy));
+                            assert!(f32::from(actual.x - anchor.x).abs() < 0.00005);
+                            assert!(f32::from(actual.y - anchor.y - px(y)).abs() < 0.00005);
+                        }
+                        for stroke in [1., 1.5, 5.] {
+                            assert!((stroke * dpi * sx - stroke).abs() < 0.00001);
+                            assert!((stroke * dpi * sy - stroke).abs() < 0.00001);
+                        }
+                    }
+                    let bytes = image.as_bytes(0).unwrap();
+                    let width = u32::from(image.size(0).width) as usize;
+                    for row in bytes.chunks_exact(width * 4) {
+                        assert_eq!(row[3], 0);
+                        assert_eq!(row[(width - 1) * 4 + 3], 0);
+                    }
+                    assert!(bytes.chunks_exact(4).any(|p| p[3] > 0)); // guide even with both series absent
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn daily_inspector_fade_group_composites_min_last_and_only_then_fades() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Rain);
+            let key = InspectorKey {
+                ys: [Some(63.), Some(63.)],
+                scale: 2.,
+                palette: p,
+            };
+            let image = inspector_raster(key).unwrap();
+            let width = u32::from(image.size(0).width) as usize;
+            let center = (126 * width + 21) * 4;
+            let bytes = image.as_bytes(0).unwrap();
+            let accent: Rgba = p.accent.into();
+            let expected = [accent.b, accent.g, accent.r, 1.];
+            for (actual, expected) in bytes[center..center + 4].iter().zip(expected) {
+                assert!((*actual as f32 / 255. - expected).abs() < 0.01);
+            }
+            // The opaque overlap has ONE 0.5 opacity at paint, not the 0.75+
+            // coverage that independent half-alpha max/min primitives would yield.
+            let bounds = key.image_bounds(point(px(30.), px(0.)), image.size(0));
+            let mut consumer = inspector_image(image.clone(), bounds, 0.5);
+            let style = consumer.style();
+            assert_eq!(style.opacity, Some(0.5));
+            assert_eq!(style.size.width, Some(bounds.size.width.into()));
+            assert_eq!(style.size.height, Some(bounds.size.height.into()));
+            assert_eq!(
+                bytes[center + 3] as f32 / 255. * style.opacity.unwrap(),
+                0.5
+            );
+            let high_only = inspector_raster(InspectorKey {
+                ys: [Some(63.), None],
+                ..key
+            })
+            .unwrap();
+            let warning: Rgba = p.warning.into();
+            let high = high_only.as_bytes(0).unwrap();
+            assert!((high[center] as f32 / 255. - warning.b).abs() < 0.01);
+            let missing = inspector_raster(InspectorKey {
+                ys: [None, None],
+                ..key
+            })
+            .unwrap();
+            // Away from the guide there can be no fabricated missing-series marker.
+            assert_eq!(missing.as_bytes(0).unwrap()[(126 * width + 25) * 4 + 3], 0);
+        }
+    }
+
+    #[test]
+    fn daily_inspector_fade_cache_reuses_invalidates_and_releases_owned_images() {
+        use std::sync::Arc;
+        let mut key = InspectorKey {
+            ys: [Some(16.), Some(110.)],
+            scale: 1.,
+            palette: Palette::new(false, WeatherAtmosphere::Unknown),
+        };
+        let mut cache = InspectorCache::default();
+        let first = cache.get(key, |_| panic!("empty cache")).unwrap();
+        for _ in 0..10 {
+            assert!(Arc::ptr_eq(
+                &first,
+                &cache.get(key, |_| panic!("fade frames reuse")).unwrap()
+            ));
+        }
+        let mut released = 0;
+        key.ys[0] = Some(17.25);
+        cache.get(key, |_| released += 1).unwrap();
+        key.ys[1] = None;
+        cache.get(key, |_| released += 1).unwrap();
+        key.palette = Palette::new(true, WeatherAtmosphere::Snow);
+        cache.get(key, |_| released += 1).unwrap();
+        key.scale = 1.3;
+        let last = cache.get(key, |_| released += 1).unwrap();
+        assert_eq!(released, 4);
+        for bad in [
+            InspectorKey {
+                scale: 10000.,
+                ..key
+            },
+            InspectorKey {
+                scale: f32::NAN,
+                ..key
+            },
+            InspectorKey {
+                ys: [Some(f32::INFINITY), None],
+                ..key
+            },
+        ] {
+            assert!(
+                cache
+                    .get(bad, |_| panic!("failed replacement retains owner"))
+                    .is_err()
+            );
+            assert!(Arc::ptr_eq(&last, &cache.image.as_ref().unwrap().1));
+        }
+        cache.release(|_| released += 1);
+        cache.release(|_| panic!("already released"));
+        assert_eq!(released, 5);
+        assert!(cache.image.is_none());
+        assert!(!Arc::ptr_eq(
+            &last,
+            &cache.get(key, |_| panic!("new mount")).unwrap()
+        ));
     }
 
     #[test]
@@ -1507,7 +2019,8 @@ mod tests {
                     g.start = (30. - left_offset) * intervals / 260.;
                     let center = project(&g, 0, 20.);
                     close(center.x, 10.25 + left_offset);
-                    // Production paints ordinary geometry first, then this inspector adapter.
+                    // Reference path ordering: production paints ordinary geometry before
+                    // the isolated inspector image, whose raster is tested separately.
                     let ordinary = paths(&rows, 0, 1, |i, v| project(&g, i, v), p);
                     let ordinary_count = ordinary.len();
                     let output =

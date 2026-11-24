@@ -461,6 +461,8 @@ impl Charts {
         let tooltip_clip = daily.then(daily::TooltipAncestorClip::default);
         let captured_tooltip_clip = tooltip_clip.clone();
         let tooltip_rows = points.clone();
+        let daily_rows = points.clone();
+        let daily_fade = self.daily_inspector.fade.clone();
         let recent_len = recent.len();
         let view = cx.entity().downgrade();
         let drawing = canvas(
@@ -545,9 +547,28 @@ impl Charts {
                         )
                     })
                 });
-                (entrance, tooltip, inspector)
+                let daily_inspector = daily
+                    .then(|| {
+                        daily::inspector(
+                            &PlotGeometry {
+                                bounds,
+                                start,
+                                intervals,
+                                singleton,
+                            },
+                            &daily_rows,
+                            selected,
+                            &mut daily_fade.borrow_mut(),
+                            extent,
+                            palette,
+                            window,
+                            cx,
+                        )
+                    })
+                    .flatten();
+                (entrance, tooltip, inspector, daily_inspector)
             },
-            move |bounds, (entrance, tooltip, inspector), window, cx| {
+            move |bounds, (entrance, tooltip, inspector, daily_inspector), window, cx| {
                 let geometry = PlotGeometry {
                     bounds,
                     start,
@@ -597,10 +618,8 @@ impl Charts {
                         ) {
                             window.paint_path(path, color);
                         }
-                        for (path, color) in
-                            daily::inspector_paths(&geometry, &points, selected, extent, palette)
-                        {
-                            window.paint_path(path, color);
+                        if let Some(mut inspector) = daily_inspector {
+                            inspector.paint(window, cx);
                         }
                     });
                 }
