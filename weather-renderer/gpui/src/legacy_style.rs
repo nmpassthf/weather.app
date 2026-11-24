@@ -325,14 +325,20 @@ impl ShellControl {
 }
 
 /// A keyboard-visible focus survives mouse movement, but not a pointer press
-/// or a focus change. GPUI's global modality also changes on MouseMove, so it
-/// is only an acquisition signal here, never the sole visibility condition.
+/// or a focus change. Keyboard acquisition is recorded after key dispatch,
+/// before another platform event can overwrite GPUI's global input modality.
 #[derive(Default)]
 struct ShellFocusVisibility(std::cell::Cell<bool>);
 
 impl ShellFocusVisibility {
+    fn keyboard_dispatched(&self, focused: bool) {
+        self.0.set(focused);
+    }
+
     fn focus_changed(&self, focused: bool, keyboard: bool) {
-        self.0.set(focused && keyboard);
+        // focus_in is delivered at draw end, not when Window::focus changes.
+        // Its current modality must not erase the earlier keyboard signal.
+        self.outline_visible(focused, keyboard);
     }
 
     fn outline_visible(&self, focused: bool, keyboard: bool) -> bool {
@@ -349,7 +355,7 @@ impl ShellFocusVisibility {
 struct ShellFocus {
     handle: FocusHandle,
     visibility: std::rc::Rc<ShellFocusVisibility>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl ShellFocus {
@@ -358,7 +364,18 @@ impl ShellFocus {
         let visibility = std::rc::Rc::new(ShellFocusVisibility::default());
         let gained = visibility.clone();
         let lost = visibility.clone();
+        let owner_window = window.window_handle().window_id();
         let subscriptions = [
+            // Kit's Tab/Shift-Tab actions change Window::focus before this
+            // synchronous observer runs. Unlike focus_in, it does not wait
+            // for drawing, so a following MouseMove cannot lose acquisition.
+            cx.observe_keystrokes(move |this, _, window, _| {
+                if window.window_handle().window_id() == owner_window {
+                    this.visibility
+                        .keyboard_dispatched(this.handle.is_focused(window));
+                    window.refresh();
+                }
+            }),
             window.on_focus_in(&handle, cx, move |window, _| {
                 gained.focus_changed(true, window.last_input_was_keyboard());
                 window.refresh();
@@ -505,11 +522,43 @@ mod tests {
     }
 
     #[test]
+    fn shell_keyboard_acquisition_survives_mouse_move_before_first_paint() {
+        let state = ShellFocusVisibility::default();
+        assert!(!state.outline_visible(false, false));
+        // Tab changes Window::focus; the real post-dispatch keystroke observer
+        // records that target synchronously. No focus_in has been delivered.
+        state.keyboard_dispatched(true);
+        // MouseMove arrives before the first draw and before Tab keyup.
+        let first_draw = state.outline_visible(true, false);
+        state.focus_changed(true, false); // Delayed focus_in, mouse modality.
+        let subsequent_draw = state.outline_visible(true, false);
+        assert!(
+            first_draw,
+            "keyboard acquisition must be visible on its first paint"
+        );
+        assert!(
+            subsequent_draw,
+            "delayed focus_in must not erase acquisition"
+        );
+
+        let pressed_before_paint = ShellFocusVisibility::default();
+        pressed_before_paint.keyboard_dispatched(true);
+        assert!(pressed_before_paint.pointer_down());
+        assert!(!pressed_before_paint.outline_visible(true, false));
+        pressed_before_paint.focus_changed(true, false);
+        assert!(
+            !pressed_before_paint.outline_visible(true, false),
+            "a real pointer press must clear acquisition before the delayed callback"
+        );
+    }
+
+    #[test]
     fn shell_keyboard_outline_survives_mouse_move_until_press_or_blur() {
         let state = ShellFocusVisibility::default();
         assert!(!state.outline_visible(false, false));
-        state.focus_changed(true, true); // Tab acquires focus.
+        state.keyboard_dispatched(true); // Tab action and post-dispatch observer.
         assert!(state.outline_visible(true, true));
+        state.focus_changed(true, true); // Draw-end notification.
         // MouseMove clears GPUI's keyboard flag, not the FocusHandle.
         assert!(state.outline_visible(true, false));
         assert!(state.outline_visible(true, false));
@@ -522,17 +571,14 @@ mod tests {
         assert!(!state.pointer_down());
         state.focus_changed(false, true);
         assert!(!state.outline_visible(false, true));
-        state.focus_changed(true, true);
-        assert!(
-            state.outline_visible(true, false),
-            "movement before next render must not erase keyboard acquisition"
-        );
-        state.focus_changed(false, false);
+        state.keyboard_dispatched(true);
+        assert!(state.outline_visible(true, false));
+        state.focus_changed(false, false); // Delivered blur clears the latch.
         state.focus_changed(true, false);
-        assert!(
-            !state.outline_visible(true, false),
-            "blur/refocus between renders must clear the old outline"
-        );
+        assert!(!state.outline_visible(true, false));
+        state.keyboard_dispatched(true);
+        state.keyboard_dispatched(false); // Next Tab selects a different control.
+        assert!(!state.outline_visible(false, false));
     }
 
     #[test]
