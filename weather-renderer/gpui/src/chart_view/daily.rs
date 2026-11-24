@@ -1224,6 +1224,218 @@ mod tests {
     }
 
     #[test]
+    fn daily_eligible_projection_w640_real_consumers() {
+        let palette = Palette::new(false, WeatherAtmosphere::Unknown);
+        let today = LocalCalendarDay::new(2026, 11, 24);
+        for (input, dates, forecast, boundary, path_count) in [
+            (
+                vec![
+                    (22, Some(12.), Some(-2.), false),
+                    (23, None, None, true),
+                    (24, Some(0.), Some(-5.), true),
+                ],
+                vec![22, 24],
+                1,
+                320.,
+                10,
+            ),
+            (
+                vec![
+                    (21, None, None, false),
+                    (22, Some(12.), Some(-2.), false),
+                    (23, Some(0.), None, true),
+                    (24, None, Some(-5.), true),
+                ],
+                vec![22, 23, 24],
+                1,
+                175.,
+                9,
+            ),
+            (
+                vec![
+                    (21, Some(12.), Some(-2.), false),
+                    (22, None, Some(-3.), false),
+                    (23, Some(10.), Some(-4.), true),
+                ],
+                vec![21, 22, 23],
+                2,
+                465.,
+                11,
+            ),
+        ] {
+            let mut history = crate::chart_model::History::default();
+            history.reset(Some("北京".into()));
+            let previous = history.clone();
+            let request = history.begin().unwrap();
+            let raw_len = input.len();
+            history.complete(
+                &request,
+                Ok(weather_schema::GetTemperatureHistoryResponse {
+                    points: input
+                        .into_iter()
+                        .map(|(day, max_temperature, min_temperature, forecast)| {
+                            DailyTemperaturePoint {
+                                date: format!("2026-11-{day}"),
+                                max_temperature,
+                                min_temperature,
+                                forecast,
+                            }
+                        })
+                        .collect(),
+                    ..Default::default()
+                }),
+            );
+            assert_eq!(history.points.len(), raw_len);
+            let rows = &crate::chart_model::daily_chart_rows(&history.points);
+            let mut viewport = crate::chart_model::Viewport::default();
+            viewport.sync_history(&previous, &history, rows, 640.);
+            let g = PlotGeometry {
+                bounds: Bounds::new(point(px(0.), px(0.)), size(px(640.), px(148.))),
+                start: viewport.start(rows),
+                intervals: viewport.intervals,
+                len: rows.len(),
+            };
+            let labels = date_labels(&g, rows, 0, rows.len(), today, palette);
+            assert_eq!(labels.len(), dates.len());
+            assert_eq!(rows.iter().position(|r| r.forecast), Some(forecast));
+            assert_eq!(viewport.intervals, (dates.len() - 1) as f32);
+            assert_eq!(g.metrics().visible_range(g.start), (0, dates.len() - 1));
+            let mut inspector = Inspector::default();
+            inspector.sync(rows);
+            assert_eq!(inspector.active_index(rows), Some(forecast));
+            let projected = std::cell::RefCell::new(Vec::new());
+            let extent = Extent::from_values(
+                rows.iter()
+                    .flat_map(|r| [r.max_temperature, r.min_temperature])
+                    .flatten(),
+            )
+            .unwrap();
+            let paths = paths(
+                rows,
+                0,
+                rows.len() - 1,
+                |i, v| {
+                    projected.borrow_mut().push((rows[i].date.clone(), v));
+                    point(g.x(i as f32), y(extent, v))
+                },
+                palette,
+            );
+            assert_eq!(paths.len(), path_count);
+            for (i, day) in dates.iter().enumerate() {
+                let date = format!("2026-11-{day}");
+                let label = multi_day_date_label(Some(&date), today);
+                assert_eq!(rows[i].date, date);
+                assert_eq!(labels[i].text.as_ref(), label);
+                assert_eq!(
+                    g.x(i as f32),
+                    px(30. + i as f32 * 580. / (dates.len() - 1) as f32)
+                );
+                assert_eq!(labels[i].origin.x, g.x(i as f32));
+                assert_eq!(
+                    super::super::pointer_selection_rows(
+                        point(g.x(i as f32), px(50.)),
+                        g.bounds,
+                        true,
+                        &viewport,
+                        rows,
+                        0
+                    ),
+                    Some(date.clone())
+                );
+                inspector.show(rows, i);
+                let tooltip =
+                    TooltipContent::selected(rows, inspector.visible_index(rows), today).unwrap();
+                assert_eq!(tooltip.date, label);
+                assert!(tooltip.accessible_name().contains(&label));
+                assert!(projected.borrow().iter().any(|(d, _)| d == &date));
+                let selected_shapes = inspector_paths(&g, rows, Some(i), extent, palette);
+                assert!(!selected_shapes.is_empty());
+                let anchor = tooltip_anchor(&g, rows, Some(i), extent).unwrap();
+                assert_eq!(anchor.x, g.x(i as f32));
+            }
+            assert_eq!(
+                forecast_annotation(&g, rows.len(), Some(forecast), palette)
+                    .unwrap()
+                    .region
+                    .bounds
+                    .left(),
+                px(boundary)
+            );
+            assert!(
+                projected
+                    .borrow()
+                    .iter()
+                    .all(|(d, _)| rows.iter().any(|r| &r.date == d))
+            );
+            if dates == [22, 24] {
+                assert!(projected.borrow().contains(&("2026-11-24".into(), 0.)));
+            }
+        }
+    }
+
+    #[test]
+    fn daily_eligible_projection_inspector_removal_and_fade_resolve_dates() {
+        let raw = vec![
+            DailyTemperaturePoint {
+                date: "2026-11-22".into(),
+                max_temperature: Some(12.),
+                min_temperature: Some(-2.),
+                forecast: false,
+            },
+            DailyTemperaturePoint {
+                date: "2026-11-23".into(),
+                max_temperature: Some(0.),
+                min_temperature: None,
+                forecast: true,
+            },
+            DailyTemperaturePoint {
+                date: "2026-11-24".into(),
+                max_temperature: None,
+                min_temperature: Some(-5.),
+                forecast: true,
+            },
+        ];
+        let rows = crate::chart_model::daily_chart_rows(&raw);
+        let mut inspector = Inspector::default();
+        inspector.sync(&rows);
+        inspector.show(&rows, 1);
+        let now = std::time::Instant::now();
+        let mut fade = InspectorFade::default();
+        fade.sample(Some(&rows[1]), now, false);
+        let mut replaced = raw.clone();
+        replaced[1].max_temperature = None;
+        let rows = crate::chart_model::daily_chart_rows(&replaced);
+        inspector.sync(&rows);
+        assert_eq!(inspector.active_date.as_deref(), Some("2026-11-24"));
+        assert_eq!(inspector.visible_index(&rows), None);
+        let g = geometry(640., rows.len());
+        assert!(fade.geometry(&g, &rows, entrance_extent()).is_none());
+        assert!(TooltipContent::selected(&rows, inspector.visible_index(&rows), None).is_none());
+        inspector.show(&rows, 1);
+        fade.sample(Some(&rows[1]), now, false);
+        let mut prepended = vec![DailyTemperaturePoint {
+            date: "2026-11-21".into(),
+            max_temperature: Some(-0.),
+            ..Default::default()
+        }];
+        prepended.extend(rows);
+        let rows = crate::chart_model::daily_chart_rows(&prepended);
+        inspector.sync(&rows);
+        assert_eq!(inspector.visible_index(&rows), Some(2));
+        let g = geometry(640., rows.len());
+        assert_eq!(
+            fade.geometry(&g, &rows, entrance_extent()).unwrap().0.x,
+            g.x(2.)
+        );
+        inspector.sync(&[]);
+        assert_eq!(inspector.active_date, None);
+        assert!(fade.geometry(&g, &[], entrance_extent()).is_none());
+        inspector.sync(&rows[..1]);
+        assert_eq!(inspector.active_index(&rows[..1]), Some(0)); // no forecast: last
+        assert_eq!(inspector.visible_index(&rows[..1]), None);
+    }
+
+    #[test]
     fn daily_entrance_elapsed_stagger_easing_completion_and_cache() {
         use std::time::{Duration, Instant};
         let (before, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 3]);
@@ -2068,12 +2280,12 @@ mod tests {
             intervals: 4.,
             ..Default::default()
         };
-        let date = super::super::pointer_selection(
+        let date = super::super::pointer_selection_rows(
             point(g.x(0.), g.bounds.top() + px(30.)),
             g.bounds,
             true,
             &viewport,
-            &history,
+            &history.points,
             0,
         )
         .unwrap();
@@ -3027,7 +3239,7 @@ mod tests {
     #[test]
     fn daily_narrow_metrics_consumers_share_content_x_and_physical_clip() {
         use crate::chart_model::Viewport;
-        use crate::chart_view::pointer_selection;
+        use crate::chart_view::pointer_selection_rows;
         let (_, history) = entrance_history(vec![row(Some(20.), Some(-5.)); 19]);
         let rows = &history.points;
         let p = Palette::new(false, WeatherAtmosphere::Unknown);
@@ -3074,7 +3286,7 @@ mod tests {
                 g.bounds.top() + px(50.),
             );
             assert_eq!(
-                pointer_selection(at, g.bounds, true, &v, &history, 0),
+                pointer_selection_rows(at, g.bounds, true, &v, &history.points, 0),
                 Some(rows[6].date.clone())
             );
             for x in [
@@ -3083,7 +3295,7 @@ mod tests {
                 g.bounds.left(),
             ] {
                 assert_eq!(
-                    pointer_selection(point(x, at.y), g.bounds, true, &v, &history, 0),
+                    pointer_selection_rows(point(x, at.y), g.bounds, true, &v, &history.points, 0),
                     None
                 );
             }
@@ -3095,7 +3307,7 @@ mod tests {
     #[test]
     fn daily_narrow_metrics_singleton_pointer_resize_and_reveal_adapter() {
         use crate::chart_model::Viewport;
-        use crate::chart_view::pointer_selection;
+        use crate::chart_view::pointer_selection_rows;
         let (_, history) = entrance_history(vec![row(Some(20.), Some(-5.))]);
         let mut v = Viewport::default();
         v.initialize(&history.points, 60.);
@@ -3104,7 +3316,7 @@ mod tests {
         g.start = v.start(&history.points);
         assert_eq!(g.start, 1.);
         assert_eq!(
-            pointer_selection(g.bounds.center(), g.bounds, true, &v, &history, 0),
+            pointer_selection_rows(g.bounds.center(), g.bounds, true, &v, &history.points, 0),
             None
         );
         let grid = grid_bounds(&g, 1);
@@ -3123,7 +3335,7 @@ mod tests {
         );
         v.reveal(&history.points, 0, 60.);
         assert_eq!(
-            pointer_selection(g.bounds.center(), g.bounds, true, &v, &history, 0),
+            pointer_selection_rows(g.bounds.center(), g.bounds, true, &v, &history.points, 0),
             Some(history.points[0].date.clone())
         );
         v.pan(&history.points, -1000., 60.);
@@ -3133,7 +3345,7 @@ mod tests {
         assert_eq!(g.start, 0.);
         assert_eq!(g.x(0.), g.bounds.center().x);
         assert_eq!(
-            pointer_selection(g.bounds.center(), g.bounds, true, &v, &history, 0),
+            pointer_selection_rows(g.bounds.center(), g.bounds, true, &v, &history.points, 0),
             Some(history.points[0].date.clone())
         );
     }
@@ -3310,7 +3522,7 @@ mod tests {
     #[test]
     fn daily_projection_labels_and_pointer_hits_preserve_resize_anchors() {
         use crate::chart_model::{History, Viewport};
-        use crate::chart_view::pointer_selection;
+        use crate::chart_view::pointer_selection_rows;
         use std::sync::Arc;
 
         let p = Palette::new(false, WeatherAtmosphere::Rain);
@@ -3348,8 +3560,14 @@ mod tests {
                     let at = point(g.x(i as f32), g.bounds.top() + y(extent, value));
                     assert_eq!(label.origin.x + g.bounds.left(), at.x);
                     if g.bounds.contains(&at) {
-                        let selected =
-                            pointer_selection(at, g.bounds, true, &viewport, &history, 0);
+                        let selected = pointer_selection_rows(
+                            at,
+                            g.bounds,
+                            true,
+                            &viewport,
+                            &history.points,
+                            0,
+                        );
                         assert_eq!(selected.as_deref(), Some(history.points[i].date.as_str()));
                         assert_eq!(viewport, anchor);
                         assert!(history.pending.is_none());

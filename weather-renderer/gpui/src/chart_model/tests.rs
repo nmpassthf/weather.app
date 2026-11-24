@@ -24,6 +24,195 @@ fn history() -> History {
     h
 }
 #[test]
+fn daily_eligible_projection_empty_acceptance_keeps_unestablished_span() {
+    let mut h = history();
+    let previous = h.clone();
+    let request = h.begin().unwrap();
+    h.complete(
+        &request,
+        Ok(page(
+            vec![point("2026-11-23", None, None, true)],
+            Some("2026-11-23"),
+            true,
+        )),
+    );
+    let mut viewport = Viewport::default();
+    viewport.sync_history(&previous, &h, &daily_chart_rows(&h.points), 640.);
+    assert_eq!(viewport.intervals, 0.);
+    assert_eq!(viewport.date, None);
+    assert_eq!(h.points.len(), 1);
+    assert!(h.more);
+    assert_eq!(h.accepted_request, Some(request));
+}
+
+#[test]
+fn daily_eligible_projection_preserves_merge_and_finite_members() {
+    let raw = vec![
+        point("2026-11-20", None, None, true),
+        point("2026-11-21", Some(f64::NAN), Some(f64::INFINITY), false),
+        point("2026-11-22", Some(-0.), None, false),
+        point("2026-11-23", None, Some(-5.), true),
+        point("2026-11-24", Some(0.), Some(f64::NEG_INFINITY), false),
+    ];
+    let eligible = daily_chart_rows(&raw);
+    assert_eq!(eligible.len(), 3);
+    assert!(eligible[0].max_temperature.unwrap().is_sign_negative());
+    assert_eq!(eligible[1].min_temperature, Some(-5.));
+    assert_eq!(eligible[2].max_temperature, Some(0.));
+    assert_eq!(raw.len(), 5);
+    for reversed in [false, true] {
+        let missing = point("2026-11-23", None, None, true);
+        let finite = point("2026-11-23", Some(0.), None, false);
+        let pair = if reversed {
+            vec![finite, missing]
+        } else {
+            vec![missing, finite]
+        };
+        let merged = merge(&[], pair);
+        let merged = merge(&merged, vec![point("2026-11-23", None, Some(-5.), false)]);
+        let merged = merge(
+            &merged,
+            vec![
+                point("2026-11-23", Some(f64::NAN), None, false),
+                point("2026-11-22", None, None, false),
+            ],
+        );
+        assert_eq!(merged.len(), 2);
+        let rows = daily_chart_rows(&merged);
+        assert_eq!(rows, vec![point("2026-11-23", Some(0.), Some(-5.), true)]);
+        assert_eq!(merged[0].date, "2026-11-22");
+    }
+}
+
+fn daily_eligible_history_rows(forecast: usize) -> Vec<DailyTemperaturePoint> {
+    let first = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+    (0..40)
+        .map(|i| {
+            point(
+                &(first + chrono::Days::new(i)).to_string(),
+                Some(10.),
+                Some(-2.),
+                i as usize >= forecast,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn daily_eligible_projection_mixed_prepend_uses_dates_and_zoom_ownership() {
+    for input in [
+        None,
+        Some(DailyZoom::In),
+        Some(DailyZoom::Out),
+        Some(DailyZoom::Pinch(0.2)),
+    ] {
+        let mut h = history();
+        let mut v = Viewport::default();
+        daily_default_span_accept(
+            &mut h,
+            &mut v,
+            daily_eligible_history_rows(30),
+            "2026-01-01",
+            640.,
+        );
+        let rows = daily_chart_rows(&h.points);
+        if let Some(input) = input {
+            v.zoom(&rows, 640., input);
+        }
+        v.set(&rows, 10.25, 640.);
+        let anchor = v.clone();
+        let previous = h.clone();
+        let request = h.begin().unwrap();
+        h.complete(
+            &request,
+            Ok(page(
+                vec![
+                    point("2025-12-29", None, None, false),
+                    point("2025-12-30", Some(0.), None, false),
+                    point("2025-12-31", None, None, false),
+                ],
+                Some("2025-12-29"),
+                true,
+            )),
+        );
+        let rows = daily_chart_rows(&h.points);
+        assert_eq!(h.points.len(), 43);
+        assert_eq!(rows.len(), 41);
+        v.sync_history(&previous, &h, &rows, 640.);
+        assert_eq!(v.date, anchor.date);
+        assert_eq!(v.fraction, 0.25);
+        near(v.start(&rows), 11.25);
+        near(v.intervals, anchor.intervals);
+        assert_eq!(v.explicit_zoom, input.is_some());
+        for width in [800., 640.] {
+            v.clamp(&rows, width);
+            assert_eq!(v.date, anchor.date);
+        }
+    }
+}
+
+#[test]
+fn daily_eligible_projection_empty_and_removed_anchor_repair_without_rescale() {
+    for manual in [false, true] {
+        let mut h = history();
+        let mut v = Viewport::default();
+        daily_default_span_accept(
+            &mut h,
+            &mut v,
+            daily_eligible_history_rows(30),
+            "2026-01-01",
+            640.,
+        );
+        let rows = daily_chart_rows(&h.points);
+        if manual {
+            v.zoom(&rows, 640., DailyZoom::Out);
+        }
+        v.set(&rows, 10.25, 640.);
+        let intervals = v.intervals;
+        // Direct replacement seam, not a fabricated Weather reset/merge removal.
+        let previous = h.clone();
+        h.points = Arc::new(
+            rows.iter()
+                .filter(|r| Some(&r.date) != v.date.as_ref())
+                .cloned()
+                .collect(),
+        );
+        let rows = daily_chart_rows(&h.points);
+        v.sync_history(&previous, &h, &rows, 640.);
+        assert_eq!(v.date.as_ref(), Some(&rows[0].date));
+        assert_eq!((v.fraction, v.trailing_intervals), (0., 0));
+        near(v.intervals, intervals);
+        let previous = h.clone();
+        h.points = Arc::new(vec![point("2026-01-01", None, None, false)]);
+        v.sync_history(&previous, &h, &daily_chart_rows(&h.points), 640.);
+        assert_eq!(v.date, None);
+        near(v.intervals, intervals);
+        assert_eq!(v.explicit_zoom, manual);
+        let previous = h.clone();
+        h.points = Arc::new(daily_eligible_history_rows(0)); // would default to I=7, B=0
+        let rows = daily_chart_rows(&h.points);
+        v.sync_history(&previous, &h, &rows, 640.);
+        assert_eq!(v.date.as_ref(), Some(&rows[0].date));
+        near(v.intervals, intervals); // same accepted identity must not own scale
+        assert_eq!(v.explicit_zoom, manual);
+        let previous = h.clone();
+        let request = h.begin().unwrap();
+        h.complete(
+            &request,
+            Ok(page(
+                vec![point("2025-12-31", Some(1.), None, false)],
+                Some("2025-12-31"),
+                true,
+            )),
+        );
+        let rows = daily_chart_rows(&h.points);
+        v.sync_history(&previous, &h, &rows, 640.);
+        near(v.intervals, if manual { intervals } else { 8. });
+        assert_eq!(v.date.as_deref(), Some("2026-01-01"));
+    }
+}
+
+#[test]
 fn recent_sorted_filtered_real_values_and_virtual_samples_stay_separate() {
     let rows = [
         ("2026-11-23 11:00", Some(-3.)),
@@ -506,7 +695,12 @@ fn daily_default_span_accept(
     let request = history.begin().unwrap();
     history.complete(&request, Ok(page(rows, Some(cursor), true)));
     assert_eq!(history.accepted_request.as_ref(), Some(&request));
-    viewport.sync_history(&previous, history, width);
+    viewport.sync_history(
+        &previous,
+        history,
+        &daily_chart_rows(&history.points),
+        width,
+    );
 }
 
 #[test]
@@ -541,7 +735,7 @@ fn daily_default_span_singleton_tail_normalizes_only_when_real_date_arrives() {
     v.set(&h.points, 1.001, 59.);
     assert_eq!(v.trailing_intervals, 1);
     let saved = v.clone();
-    v.sync_history(&h, &h, 59.);
+    v.sync_history(&h, &h, &daily_chart_rows(&h.points), 59.);
     assert_eq!(v, saved);
     // History accepts the page but closes pagination when it adds no earlier date.
     daily_default_span_accept(
@@ -620,41 +814,41 @@ fn daily_default_span_sync_failure_rejection_and_existing_generation_reset() {
         }
         let saved = v.clone();
         for _ in 0..3 {
-            v.sync_history(&h, &h, 640.);
+            v.sync_history(&h, &h, &daily_chart_rows(&h.points), 640.);
         }
         assert_eq!(v, saved);
         let previous = h.clone();
         let stale = h.accepted_request.clone().unwrap();
         let request = h.begin().unwrap();
-        v.sync_history(&previous, &h, 640.);
+        v.sync_history(&previous, &h, &daily_chart_rows(&h.points), 640.);
         let pending = h.clone();
         h.complete(&stale, Ok(page(daily_rows(20, 0), None, false)));
         assert_eq!(h.pending.as_ref(), Some(&request));
-        v.sync_history(&pending, &h, 640.);
+        v.sync_history(&pending, &h, &daily_chart_rows(&h.points), 640.);
         assert_eq!(v, saved);
         h.complete(&request, Err("offline fixture".into()));
-        v.sync_history(&pending, &h, 640.);
+        v.sync_history(&pending, &h, &daily_chart_rows(&h.points), 640.);
         assert_eq!(v, saved);
         // Even different rows in an unrelated Arc cannot stand in for an
         // accepted request identity (an adversarial publication, not a new ID).
         let previous = h.clone();
         h.points = Arc::new(daily_rows(9, 0));
-        v.sync_history(&previous, &h, 640.);
+        v.sync_history(&previous, &h, &daily_chart_rows(&h.points), 640.);
         assert_eq!(v, saved);
         let retry = h.begin().unwrap();
         let pending = h.clone();
         h.complete(&retry, Ok(page(daily_rows(9, 0), None, false)));
-        v.sync_history(&pending, &h, 640.);
+        v.sync_history(&pending, &h, &daily_chart_rows(&h.points), 640.);
         assert_eq!(v.intervals, if manual { 7.5 } else { 7. });
         assert_eq!(v.explicit_zoom, manual);
         for station in ["北京", "上海"] {
             let previous = h.clone();
             h.reset(Some(station.into()));
-            v.sync_history(&previous, &h, 640.);
+            v.sync_history(&previous, &h, &daily_chart_rows(&h.points), 640.);
             assert_eq!(v, Viewport::default());
             let reset = h.clone();
             h.complete(&retry, Ok(page(daily_rows(20, 0), None, false)));
-            v.sync_history(&reset, &h, 640.);
+            v.sync_history(&reset, &h, &daily_chart_rows(&h.points), 640.);
             assert_eq!(v, Viewport::default());
             // No-forecast fallback is the last real point: B=4, E=6, I=2.
             daily_default_span_accept(&mut h, &mut v, daily_rows(7, 7), "2026-11-01", 640.);

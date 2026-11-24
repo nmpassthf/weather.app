@@ -13,7 +13,7 @@ use std::{
 use weather_gui_core::presentation::{
     LocalCalendarDay, TemperaturePlotSample, multi_day_date_time_label,
 };
-use weather_schema::PassedWeatherChart;
+use weather_schema::{DailyTemperaturePoint, PassedWeatherChart};
 
 use crate::{
     chart_model::{self, DailyMetrics, DailyZoom, History, Observation, Viewport, hit, key_index},
@@ -31,6 +31,7 @@ pub(crate) struct LoadHistory;
 pub(crate) struct ScrollPage(pub f32);
 pub(crate) struct Charts {
     history: History,
+    daily_rows: Arc<Vec<DailyTemperaturePoint>>,
     recent: Arc<Vec<Observation>>,
     samples: Arc<Vec<TemperaturePlotSample>>,
     viewport: Viewport,
@@ -158,6 +159,7 @@ impl Charts {
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
             history: History::default(),
+            daily_rows: Arc::default(),
             recent: Arc::default(),
             samples: Arc::default(),
             viewport: Viewport::default(),
@@ -190,22 +192,25 @@ impl Charts {
             self.touch.clear();
         }
         if !Arc::ptr_eq(&self.history.points, &display.history.points) {
+            self.daily_rows = Arc::new(chart_model::daily_chart_rows(&display.history.points));
             self.daily_extent = chart_model::Extent::from_values(
-                display
-                    .history
-                    .points
+                self.daily_rows
                     .iter()
                     .flat_map(|p| [p.max_temperature, p.min_temperature])
                     .flatten(),
             );
-            self.forecast_boundary = display.history.points.iter().position(|p| p.forecast);
+            self.forecast_boundary = self.daily_rows.iter().position(|p| p.forecast);
         }
         self.daily_entrance
             .borrow_mut()
             .sync(&self.history, &display.history);
-        self.daily_inspector.sync(&display.history.points);
-        self.viewport
-            .sync_history(&self.history, &display.history, self.daily_width());
+        self.daily_inspector.sync(&self.daily_rows);
+        self.viewport.sync_history(
+            &self.history,
+            &display.history,
+            &self.daily_rows,
+            self.daily_width(),
+        );
         self.history = display.history.clone();
         let (rows_changed, cancel_hold) = self.recent_state.sync_inspection(
             display,
@@ -237,14 +242,14 @@ impl Charts {
     }
     fn len(&self, daily: bool) -> usize {
         if daily {
-            self.history.points.len()
+            self.daily_rows.len()
         } else {
             self.recent.len()
         }
     }
     fn index(&self, daily: bool) -> Option<usize> {
         if daily {
-            self.daily_inspector.visible_index(&self.history.points)
+            self.daily_inspector.visible_index(&self.daily_rows)
         } else {
             self.recent_selected
                 .as_ref()?
@@ -255,7 +260,7 @@ impl Charts {
     }
     fn select(&mut self, daily: bool, index: usize, cx: &mut Context<Self>) {
         if daily {
-            self.daily_inspector.show(&self.history.points, index);
+            self.daily_inspector.show(&self.daily_rows, index);
         } else {
             self.recent_selected = Some(index.to_string());
         }
@@ -263,7 +268,7 @@ impl Charts {
     }
     fn daily_focus_changed(&mut self, focused: bool, keyboard: bool, cx: &mut Context<Self>) {
         if self.daily_inspector.focus_changed(
-            &self.history.points,
+            &self.daily_rows,
             focused,
             keyboard,
             self.touch.active(true),
@@ -290,7 +295,7 @@ impl Charts {
             cx.observe_keystrokes(move |this, _, window, cx| {
                 if window.window_handle().window_id() == owner_window
                     && this.daily_inspector.keyboard_dispatched(
-                        &this.history.points,
+                        &this.daily_rows,
                         this.focus[1].is_focused(window),
                         this.touch.active(true),
                     )
@@ -316,36 +321,32 @@ impl Charts {
     }
     fn zoom_daily(&mut self, input: DailyZoom) {
         self.viewport
-            .zoom(&self.history.points, self.daily_width(), input);
+            .zoom(&self.daily_rows, self.daily_width(), input);
     }
     fn reach_past(&self, horizontal_input: Option<f32>, cx: &mut Context<Self>) {
         if history_boundary_request(
             &self.history,
             self.closed,
             self.viewport
-                .metrics(&self.history.points, self.daily_width())
-                .clamp_start(self.viewport.start(&self.history.points)),
+                .metrics(&self.daily_rows, self.daily_width())
+                .clamp_start(self.viewport.start(&self.daily_rows)),
             horizontal_input,
         ) {
             cx.emit(LoadHistory);
         }
     }
     fn pointer(&mut self, daily: bool, position: Point<Pixels>, cx: &mut Context<Self>) {
-        if let Some(selection) = pointer_selection(
+        if let Some(selection) = pointer_selection_rows(
             position,
             self.bounds[usize::from(daily)].get(),
             daily,
             &self.viewport,
-            &self.history,
+            &self.daily_rows,
             self.recent.len(),
         ) {
             if daily {
-                if let Ok(index) = self
-                    .history
-                    .points
-                    .binary_search_by(|p| p.date.cmp(&selection))
-                {
-                    self.daily_inspector.show(&self.history.points, index);
+                if let Ok(index) = self.daily_rows.binary_search_by(|p| p.date.cmp(&selection)) {
+                    self.daily_inspector.show(&self.daily_rows, index);
                 }
             } else {
                 self.recent_selected = Some(selection);
@@ -385,7 +386,7 @@ impl Charts {
                             cx.emit(ScrollPage(dy));
                         } else if daily && dx.is_finite() && dx != 0. {
                             let width = f32::from(self.bounds[1].get().size.width);
-                            self.viewport.pan(&self.history.points, dx, width);
+                            self.viewport.pan(&self.daily_rows, dx, width);
                             self.reach_past(Some(dx), cx);
                             cx.notify();
                         }
@@ -417,7 +418,7 @@ impl Charts {
             return "悬停 / 点按查看真实数据；← → Home End Enter 空格；横向滚动浏览历史".into();
         };
         if daily {
-            daily::TooltipContent::selected(&self.history.points, Some(index), local_day())
+            daily::TooltipContent::selected(&self.daily_rows, Some(index), local_day())
                 .expect("selected daily row")
                 .accessible_name()
         } else {
@@ -431,7 +432,7 @@ impl Charts {
     }
     fn plot(&self, daily: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let slot = usize::from(daily);
-        let points = self.history.points.clone();
+        let points = self.daily_rows.clone();
         let recent = self.recent.clone();
         let samples = self.samples.clone();
         let start = if daily {
@@ -499,7 +500,7 @@ impl Charts {
                     // width. No notify, history request, or render/resize retry loop.
                     let _ = measure_view.update(cx, |this, _| {
                         this.viewport
-                            .clamp(&this.history.points, f32::from(bounds.size.width));
+                            .clamp(&this.daily_rows, f32::from(bounds.size.width));
                     });
                 }
                 let effects = (!daily).then(|| {
@@ -764,7 +765,7 @@ impl Charts {
             }))
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
                 let active = if daily {
-                    this.daily_inspector.active_index(&this.history.points)
+                    this.daily_inspector.active_index(&this.daily_rows)
                 } else {
                     this.index(false)
                 };
@@ -772,7 +773,7 @@ impl Charts {
                     this.select(daily, i, cx);
                     if daily {
                         this.viewport
-                            .reveal(&this.history.points, i, this.daily_width());
+                            .reveal(&this.daily_rows, i, this.daily_width());
                         this.reach_past(None, cx);
                     }
                     cx.stop_propagation();
@@ -791,7 +792,7 @@ impl Charts {
                     let width = f32::from(this.bounds[slot].get().size.width);
                     let dx = f32::from(delta.x);
                     if dx.is_finite() && dx != 0. {
-                        this.viewport.pan(&this.history.points, dx, width);
+                        this.viewport.pan(&this.daily_rows, dx, width);
                         this.reach_past(Some(dx), cx);
                         cx.notify();
                         cx.stop_propagation();
@@ -816,12 +817,12 @@ impl Charts {
 }
 /// Pointer inspection has no mutable viewport or event context: only keyboard
 /// navigation may reveal a selected point or ask for older history.
-fn pointer_selection(
+fn pointer_selection_rows(
     position: Point<Pixels>,
     bounds: Bounds<Pixels>,
     daily: bool,
     viewport: &Viewport,
-    history: &History,
+    rows: &[DailyTemperaturePoint],
     recent_len: usize,
 ) -> Option<String> {
     if !bounds.contains(&position) {
@@ -838,10 +839,10 @@ fn pointer_selection(
     }
     let (start, intervals, len) = (
         viewport
-            .metrics(&history.points, f32::from(bounds.size.width))
-            .clamp_start(viewport.start(&history.points)),
+            .metrics(rows, f32::from(bounds.size.width))
+            .clamp_start(viewport.start(rows)),
         viewport.intervals,
-        history.points.len(),
+        rows.len(),
     );
     let index = hit(
         f32::from(position.x - bounds.left()),
@@ -860,7 +861,28 @@ fn pointer_selection(
     if point_x < bounds.left() || point_x > bounds.right() {
         return None;
     }
-    Some(history.points[index].date.clone())
+    Some(rows[index].date.clone())
+}
+
+// Preserve the unrelated recent CPU test's adapter without giving production
+// daily consumers a raw History index space.
+#[cfg(test)]
+fn pointer_selection(
+    position: Point<Pixels>,
+    bounds: Bounds<Pixels>,
+    daily: bool,
+    viewport: &Viewport,
+    history: &History,
+    recent_len: usize,
+) -> Option<String> {
+    pointer_selection_rows(
+        position,
+        bounds,
+        daily,
+        viewport,
+        &chart_model::daily_chart_rows(&history.points),
+        recent_len,
+    )
 }
 
 struct PlotGeometry {
@@ -1235,12 +1257,145 @@ impl Render for Charts {
 #[cfg(test)]
 mod tests {
     use super::RecentState;
-    use super::{History, PlotGeometry, Viewport, key_index, pointer_selection};
+    use super::{History, PlotGeometry, Viewport, key_index, pointer_selection_rows};
+    use crate::chart_model::daily_chart_rows;
     use crate::runtime_bridge::{DisplayState, apply_engine_event, apply_weather_reply};
     use gpui_kit::{Bounds, Pixels, point, px, size};
     use std::sync::Arc;
     use weather_gui_core::GuiEngineEvent;
     use weather_schema::{PassedWeatherChart, StationRef, WeatherSnapshot};
+
+    #[test]
+    fn daily_eligible_projection_raw_pages_keep_loading_and_entrance_identity() {
+        use super::{daily_source, history_boundary_request};
+        let mut h = History::default();
+        h.reset(Some("北京".into()));
+        let reset = h.clone();
+        let mut viewport = Viewport::default();
+        let mut entrance = super::daily::Entrance::default();
+        // No new pause: even consecutive all-missing raw pages remain eligible
+        // for existing boundary dispatch, including keyboard reach_past(None).
+        for day in [24, 23, 22] {
+            let previous = h.clone();
+            let request = h.begin().unwrap();
+            assert!(!history_boundary_request(&h, false, 0., None));
+            assert!(h.begin().is_none());
+            let date = format!("2026-11-{day}");
+            h.complete(
+                &request,
+                Ok(weather_schema::GetTemperatureHistoryResponse {
+                    points: vec![weather_schema::DailyTemperaturePoint {
+                        date: date.clone(),
+                        forecast: true,
+                        ..Default::default()
+                    }],
+                    next_before_date: Some(date.clone()),
+                    has_more_history: true,
+                }),
+            );
+            let rows = daily_chart_rows(&h.points);
+            assert!(rows.is_empty());
+            entrance.sync(&previous, &h);
+            viewport.sync_history(&previous, &h, &rows, 640.);
+            assert_eq!(viewport.intervals, 0.);
+            assert_eq!(viewport.date, None);
+            assert_eq!(h.points.len(), (25 - day) as usize);
+            assert_eq!(h.accepted_request.as_ref(), Some(&request));
+            assert_eq!(h.before.as_ref(), Some(&date));
+            assert!(h.more && h.initialized);
+            for input in [None, Some(12.)] {
+                assert!(history_boundary_request(&h, false, 0., input));
+                assert!(!history_boundary_request(&h, true, 0., input));
+            }
+        }
+        let previous = h.clone();
+        let failed = h.begin().unwrap();
+        h.complete(&failed, Err("offline".into()));
+        entrance.sync(&previous, &h);
+        assert_eq!(h.accepted_request, previous.accepted_request);
+        for input in [None, Some(0.), Some(f32::NAN), Some(12.)] {
+            assert!(!history_boundary_request(&h, false, 0., input));
+        }
+        assert!(daily_source(&h, false).contains("重试"));
+        let previous = h.clone();
+        let retry = h.begin().unwrap(); // explicit load remains available
+        assert_ne!(retry.id, failed.id);
+        assert_eq!(retry.before, failed.before);
+        h.complete(
+            &retry,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: (1..=21)
+                    .map(|day| weather_schema::DailyTemperaturePoint {
+                        date: format!("2026-11-{day:02}"),
+                        max_temperature: Some(0.),
+                        min_temperature: None,
+                        forecast: day >= 11,
+                    })
+                    .collect(),
+                next_before_date: Some("2026-11-01".into()),
+                has_more_history: true,
+            }),
+        );
+        let rows = daily_chart_rows(&h.points);
+        viewport.sync_history(&previous, &h, &rows, 640.);
+        assert_eq!(rows.len(), 21);
+        assert_eq!(viewport.intervals, 9.);
+        assert_eq!(viewport.date.as_deref(), Some("2026-11-09"));
+        let g = PlotGeometry {
+            bounds: Bounds::new(point(px(0.), px(0.)), size(px(640.), px(148.))),
+            start: viewport.start(&rows),
+            intervals: viewport.intervals,
+            len: rows.len(),
+        };
+        let extent = super::chart_model::Extent { min: -1., max: 1. };
+        for before in [&previous, &reset] {
+            // ordinary and coalesced pagination
+            entrance.sync(before, &h);
+            assert!(
+                !entrance
+                    .sample(&g, &rows, extent, std::time::Instant::now(), false)
+                    .running
+            );
+        }
+        // An accepted missing-only page with unchanged projection still cancels.
+        let (initial, mut finite) = daily_default_span_history();
+        entrance.sync(&initial, &finite);
+        let finite_rows = daily_chart_rows(&finite.points);
+        let g = daily_default_span_geometry(
+            &finite,
+            &Viewport {
+                intervals: 6.,
+                ..Default::default()
+            },
+            640.,
+        );
+        assert!(
+            entrance
+                .sample(&g, &finite_rows, extent, std::time::Instant::now(), false)
+                .running
+        );
+        let previous = finite.clone();
+        let request = finite.begin().unwrap();
+        finite.complete(
+            &request,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: vec![weather_schema::DailyTemperaturePoint {
+                    date: "2026-10-31".into(),
+                    ..Default::default()
+                }],
+                next_before_date: Some("2026-10-31".into()),
+                has_more_history: true,
+            }),
+        );
+        assert_eq!(daily_chart_rows(&finite.points), finite_rows);
+        entrance.sync(&previous, &finite);
+        assert!(
+            !entrance
+                .sample(&g, &finite_rows, extent, std::time::Instant::now(), false)
+                .running
+        );
+        assert!(history_boundary_request(&finite, false, 0., None));
+    }
 
     fn daily_default_span_history() -> (History, History) {
         let mut h = History::default();
@@ -1285,11 +1440,12 @@ mod tests {
         assert_eq!(h.accepted_request.as_ref(), Some(&request));
     }
     fn daily_default_span_geometry(h: &History, v: &Viewport, width: f32) -> PlotGeometry {
+        let rows = daily_chart_rows(&h.points);
         PlotGeometry {
             bounds: Bounds::new(point(px(0.), px(0.)), size(px(width), px(148.))),
-            start: v.metrics(&h.points, width).clamp_start(v.start(&h.points)),
+            start: v.metrics(&rows, width).clamp_start(v.start(&rows)),
             intervals: v.intervals,
-            len: h.points.len(),
+            len: rows.len(),
         }
     }
 
@@ -1323,20 +1479,48 @@ mod tests {
         assert!(next.pending.is_none());
         // Charts::sync ordering and its unmeasured width fallback, followed by
         // the actual measured-prepaint normalization. No App/Window is needed.
+        let rows = daily_chart_rows(&next.points);
         entrance.sync(previous, next);
-        viewport.sync_history(previous, next, 320.);
-        viewport.clamp(&next.points, 640.);
+        viewport.sync_history(previous, next, &rows, 320.);
+        viewport.clamp(&rows, 640.);
         assert!(
             !entrance
                 .sample(
                     &daily_default_span_geometry(next, viewport, 640.),
-                    &next.points,
+                    &rows,
                     crate::chart_model::Extent { min: -5., max: 20. },
                     std::time::Instant::now(),
                     false,
                 )
                 .running
         );
+    }
+
+    #[test]
+    fn daily_eligible_projection_direct_fixture_empty_then_initial_default() {
+        let mut history = daily_fixture_history(40, 30);
+        history.points = Arc::new(
+            history
+                .points
+                .iter()
+                .cloned()
+                .map(|mut row| {
+                    row.max_temperature = None;
+                    row.min_temperature = None;
+                    row
+                })
+                .collect(),
+        );
+        let mut viewport = Viewport::default();
+        let mut entrance = super::daily::Entrance::default();
+        daily_fixture_sync(&History::default(), &history, &mut viewport, &mut entrance);
+        assert_eq!(viewport, Viewport::default());
+        let previous = history.clone();
+        history.points = daily_fixture_history(40, 30).points;
+        daily_fixture_sync(&previous, &history, &mut viewport, &mut entrance);
+        assert_eq!(viewport.intervals, 9.);
+        assert_eq!(viewport.start(&daily_chart_rows(&history.points)), 28.);
+        assert!(!viewport.explicit_zoom);
     }
 
     #[test]
@@ -1415,7 +1599,12 @@ mod tests {
             let previous = history.clone();
             history.reset(Some(station.into()));
             entrance.sync(&previous, &history);
-            viewport.sync_history(&previous, &history, 320.);
+            viewport.sync_history(
+                &previous,
+                &history,
+                &daily_chart_rows(&history.points),
+                320.,
+            );
             assert_eq!(viewport, Viewport::default());
             let previous = history.clone();
             history.points = daily_fixture_history(40, 30).points;
@@ -1471,7 +1660,7 @@ mod tests {
         let mut entrance = super::daily::Entrance::default();
         // Same ordering as Charts::sync; begin and completion may be coalesced.
         entrance.sync(&before, &h);
-        v.sync_history(&before, &h, 640.);
+        v.sync_history(&before, &h, &daily_chart_rows(&h.points), 640.);
         assert_eq!(v.intervals, 6.);
         assert!(!v.explicit_zoom);
         assert_eq!(h.points.len(), 7);
@@ -1486,7 +1675,7 @@ mod tests {
         assert_eq!(h.points.iter().position(|p| p.forecast), Some(31));
         assert_eq!(v.start(&h.points), 31.); // Date restored before recomputing I.
         entrance.sync(&old, &h);
-        v.sync_history(&old, &h, 640.);
+        v.sync_history(&old, &h, &daily_chart_rows(&h.points), 640.);
         assert_eq!(v.intervals, 8.);
         assert_eq!(v.start(&h.points), 29.);
         assert_ne!(v.date, anchor); // Explicit unavoidable physical-extent exception.
@@ -1494,14 +1683,14 @@ mod tests {
         let g = daily_default_span_geometry(&h, &v, 640.);
         assert_eq!(f32::from(g.x(31.)), 175.);
         assert_eq!(
-            pointer_selection(point(g.x(31.), px(50.)), g.bounds, true, &v, &h, 0),
+            pointer_selection_rows(point(g.x(31.), px(50.)), g.bounds, true, &v, &h.points, 0),
             Some("2026-11-01".into())
         );
         assert!(!entrance.sample(&g, &h.points, extent, now, false).running);
         let saved = v.clone();
         for _ in 0..3 {
             entrance.sync(&h, &h);
-            v.sync_history(&h, &h, 640.);
+            v.sync_history(&h, &h, &daily_chart_rows(&h.points), 640.);
             v.clamp(&h.points, 640.); // Ordinary measured render normalization.
             let g = daily_default_span_geometry(&h, &v, 640.);
             assert_eq!(f32::from(g.x(31.)), 175.);
@@ -1520,7 +1709,7 @@ mod tests {
         ] {
             let (before, mut h) = daily_default_span_history();
             let mut v = Viewport::default();
-            v.sync_history(&before, &h, 640.);
+            v.sync_history(&before, &h, &daily_chart_rows(&h.points), 640.);
             let initial = v.intervals;
             v.zoom(&h.points, 640., inputs[0]);
             assert_ne!(v.intervals, initial); // Real effective prior user zoom.
@@ -1530,14 +1719,14 @@ mod tests {
             let date = v.date.clone();
             let previous = h.clone();
             daily_default_span_prepend(&mut h);
-            v.sync_history(&previous, &h, 640.);
+            v.sync_history(&previous, &h, &daily_chart_rows(&h.points), 640.);
             assert_eq!(v.date, date);
             assert_eq!(v.intervals, 6.);
             assert_eq!(v.start(&h.points), 31.);
             let g = daily_default_span_geometry(&h, &v, 640.);
             assert_eq!(f32::from(g.x(31.)), 30.);
             assert_eq!(
-                pointer_selection(point(g.x(31.), px(50.)), g.bounds, true, &v, &h, 0),
+                pointer_selection_rows(point(g.x(31.), px(50.)), g.bounds, true, &v, &h.points, 0),
                 Some("2026-11-01".into())
             );
             // Move off the right extent before checking exact resize identity;
@@ -1547,7 +1736,7 @@ mod tests {
             let saved = v.clone();
             for width in [200., 320., 1280., 640.] {
                 v.clamp(&h.points, width);
-                v.sync_history(&h, &h, width);
+                v.sync_history(&h, &h, &daily_chart_rows(&h.points), width);
                 assert_eq!(v, saved);
             }
             // Further accepted pagination must keep the override as well.
@@ -1565,7 +1754,7 @@ mod tests {
                     ..Default::default()
                 }),
             );
-            v.sync_history(&previous, &h, 640.);
+            v.sync_history(&previous, &h, &daily_chart_rows(&h.points), 640.);
             assert_eq!(v, saved);
             assert_eq!(v.start(&h.points), 31.25);
         }
@@ -1575,7 +1764,7 @@ mod tests {
     fn daily_default_span_coalesced_generation_page_initializes_without_entrance_replay() {
         let (before, old) = daily_default_span_history();
         let mut v = Viewport::default();
-        v.sync_history(&before, &old, 640.);
+        v.sync_history(&before, &old, &daily_chart_rows(&old.points), 640.);
         v.zoom(&old.points, 640., super::DailyZoom::Out);
         assert!(v.explicit_zoom);
         let mut h = old.clone();
@@ -1592,7 +1781,7 @@ mod tests {
         daily_default_span_prepend(&mut h);
         let mut entrance = super::daily::Entrance::default();
         entrance.sync(&old, &h);
-        v.sync_history(&old, &h, 640.);
+        v.sync_history(&old, &h, &daily_chart_rows(&h.points), 640.);
         assert!(!v.explicit_zoom);
         assert_eq!(v.intervals, 8.);
         assert_eq!(v.start(&h.points), 29.);
@@ -2255,12 +2444,12 @@ mod tests {
         let before = viewport.clone();
         for (x, index) in [(21.6667, 5), (355., 15)] {
             assert_eq!(
-                pointer_selection(
+                pointer_selection_rows(
                     point(bounds.left() + px(x), px(80.)),
                     bounds,
                     true,
                     &viewport,
-                    &history,
+                    &history.points,
                     0
                 ),
                 Some(history.points[index].date.clone())
@@ -2270,12 +2459,12 @@ mod tests {
         }
         // Rounding must not inspect an adjacent raw point hidden by the plot clip.
         assert_eq!(
-            pointer_selection(
+            pointer_selection_rows(
                 point(bounds.left(), px(80.)),
                 bounds,
                 true,
                 &viewport,
-                &history,
+                &history.points,
                 0
             ),
             None
@@ -2287,7 +2476,7 @@ mod tests {
             point(bounds.left() + px(50.), bounds.bottom() + px(1.)),
         ] {
             assert_eq!(
-                pointer_selection(position, bounds, true, &viewport, &history, 0),
+                pointer_selection_rows(position, bounds, true, &viewport, &history.points, 0),
                 None
             );
             assert_eq!(viewport, before);

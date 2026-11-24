@@ -57,6 +57,14 @@ pub(crate) fn merge(
     }
     points.into_values().collect()
 }
+/// Chart eligibility is derived after raw date merge; raw paging stays on History.
+pub(crate) fn daily_chart_rows(points: &[DailyTemperaturePoint]) -> Vec<DailyTemperaturePoint> {
+    points
+        .iter()
+        .filter(|p| finite(p.max_temperature).is_some() || finite(p.min_temperature).is_some())
+        .cloned()
+        .collect()
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Request {
     pub station: String,
@@ -250,25 +258,42 @@ impl Viewport {
     /// Establish the initial viewport even for direct fixture publications.
     /// Only accepted identity changes recompute an established automatic span.
     /// The existing station/generation boundary also retires user zoom ownership.
-    pub fn sync_history(&mut self, previous: &History, next: &History, width: f32) {
+    pub fn sync_history(
+        &mut self,
+        previous: &History,
+        next: &History,
+        rows: &[DailyTemperaturePoint],
+        width: f32,
+    ) {
         if previous.station != next.station || previous.generation != next.generation {
             *self = Self::default();
         }
-        // Zero is the unestablished span; a later empty payload can clear the
-        // date but must not reinitialize an already chosen auto or manual span.
-        if self.intervals == 0. {
-            self.initialize(&next.points, width);
-        }
-        if next.accepted_request.is_none() || next.accepted_request == previous.accepted_request {
+        // Empty chart data clears only its anchor, not an established scale or
+        // ownership. Keep zero as the never-established sentinel for fixtures
+        // and initial all-missing pages followed by eligible pagination.
+        if rows.is_empty() {
+            self.set(rows, 0., width);
             return;
         }
-        if !self.explicit_zoom {
-            self.intervals = Self::default_span(&next.points).1;
+        if self.intervals == 0. {
+            self.initialize(rows, width);
+        } else if !self.explicit_zoom
+            && next.accepted_request.is_some()
+            && next.accepted_request != previous.accepted_request
+        {
+            self.intervals = Self::default_span(rows).1;
         }
-        self.initialize(&next.points, width);
-        // Keep date + fraction + tail first. A changed span may necessarily
-        // move that anchor only at the existing physical content-extent boundary.
-        self.clamp(&next.points, width);
+        // Anchor repair is independent of acceptance and default-scale choice.
+        // An unaccepted replacement can remove a date without owning the scale.
+        if self
+            .date
+            .as_ref()
+            .is_none_or(|date| rows.binary_search_by(|p| p.date.cmp(date)).is_err())
+        {
+            self.set(rows, 0., width);
+        }
+        // Keep surviving date + fraction + tail, except at the physical extent.
+        self.clamp(rows, width);
     }
     pub fn zoom(&mut self, points: &[DailyTemperaturePoint], width: f32, input: DailyZoom) {
         if points.is_empty() {
