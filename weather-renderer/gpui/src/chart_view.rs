@@ -477,13 +477,16 @@ impl Charts {
                         let y = |v: f64| bounds.top() + daily::y(extent, v);
                         let first = start.floor().max(0.) as usize;
                         let last = (start + intervals).ceil() as usize + 1;
-                        for quad in daily::forecast_quads(
+                        if let Some(forecast) = daily::forecast_annotation(
                             &geometry,
                             points.len(),
                             forecast_boundary,
                             palette,
                         ) {
-                            window.paint_quad(quad);
+                            window.paint_quad(forecast.region);
+                            for dash in forecast.boundary {
+                                window.paint_path(dash.path, dash.color);
+                            }
                         }
                         daily::paint_grid(&geometry, points.len(), palette, window);
                         daily::paint_dates(&geometry, &points, first, last, palette, window, cx);
@@ -496,8 +499,8 @@ impl Charts {
                         ) {
                             window.paint_path(path, color);
                         }
-                        for quad in daily::guide_quads(&geometry, points.len(), selected, palette) {
-                            window.paint_quad(quad);
+                        for dash in daily::guide_paths(&geometry, points.len(), selected, palette) {
+                            window.paint_path(dash.path, dash.color);
                         }
                     });
                 }
