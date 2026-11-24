@@ -19,6 +19,11 @@ use crate::{
     runtime_bridge::{DisplayState, Phase},
 };
 
+// Keep the legend keyed to the current daily painter until legacy curve skin migrates.
+const DAILY_MAX_COLOR: u32 = 0xef7459;
+const DAILY_MIN_COLOR: u32 = 0x50b5ed;
+const HISTORY_RETRY_LABEL: &str = "历史加载失败 · 重试";
+
 pub(crate) struct LoadHistory;
 pub(crate) struct ScrollPage(pub f32);
 pub(crate) struct Charts {
@@ -503,7 +508,8 @@ impl Charts {
                                     0xc89d62,
                                 );
                             }
-                            for (high, color) in [(true, 0xef7459), (false, 0x50b5ed)] {
+                            for (high, color) in [(true, DAILY_MAX_COLOR), (false, DAILY_MIN_COLOR)]
+                            {
                                 let mut segment = Vec::new();
                                 let range_start = first.saturating_sub(1).min(points.len());
                                 let range_end = (last + 1).min(points.len());
@@ -924,7 +930,7 @@ fn daily_source(history: &History) -> &'static str {
             // Legacy leaves the first-request source unchanged on failure.
             "正在读取历史…"
         } else {
-            "历史分段加载失败 · 可重试滑动"
+            "历史分段加载失败 · 请点击「历史加载失败 · 重试」"
         }
     } else if history.initialized {
         if history.more {
@@ -996,21 +1002,21 @@ fn daily_legend(p: crate::legacy_style::Palette) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(5.))
-                .child(daily_swatch(p.warning))
+                .child(daily_swatch(DAILY_MAX_COLOR))
                 .child("最高温")
-                .child(daily_swatch(p.accent).ml(px(5.)))
+                .child(daily_swatch(DAILY_MIN_COLOR).ml(px(5.)))
                 .child("最低温"),
         )
         .child(div().opacity(0.78).child("左右滑动 · 悬停 / 长按查看"))
 }
 
-fn daily_swatch(color: Hsla) -> Div {
+fn daily_swatch(color: u32) -> Div {
     div()
         .w(px(13.))
         .h(px(3.))
         .flex_shrink_0()
         .rounded_full()
-        .bg(color)
+        .bg(rgb(color))
 }
 
 impl Render for Charts {
@@ -1033,7 +1039,7 @@ impl Render for Charts {
                     .child(
                         shell_button("history-load", p, ShellControl::Quiet, window, cx)
                             .child(if self.history.error.is_some() {
-                                "历史加载失败 · 重试"
+                                HISTORY_RETRY_LABEL
                             } else if self.history.pending.is_some() {
                                 "正在加载历史…"
                             } else if self.history.more {
@@ -1146,11 +1152,15 @@ mod tests {
             assert_eq!(legend.style().margin.top, Some(px(6.).into()));
             assert_eq!(legend.style().padding.left, Some(px(28.).into()));
             assert_eq!(legend.style().text.color, Some(p.muted));
-            for color in [p.warning, p.accent] {
+            // These same constants feed the real daily painter's high/low loop.
+            // Freeze its pre-fix colors rather than testing palette self-consistency.
+            assert_eq!(super::DAILY_MAX_COLOR, 0xef7459);
+            assert_eq!(super::DAILY_MIN_COLOR, 0x50b5ed);
+            for color in [super::DAILY_MAX_COLOR, super::DAILY_MIN_COLOR] {
                 let mut swatch = super::daily_swatch(color);
                 assert_eq!(swatch.style().size.width, Some(px(13.).into()));
                 assert_eq!(swatch.style().size.height, Some(px(3.).into()));
-                assert_eq!(swatch.style().background, Some(color.into()));
+                assert_eq!(swatch.style().background, Some(gpui_kit::rgb(color).into()));
             }
             let mut loading = super::daily_placeholder(true, "—".into(), p);
             assert_eq!(loading.style().size.height, Some(px(108.).into()));
@@ -1201,13 +1211,24 @@ mod tests {
         let next = h.begin().unwrap();
         assert_eq!(daily_source(&h), "正在加载更早历史…");
         h.complete(&next, Err("timeout".into()));
-        assert_eq!(daily_source(&h), "历史分段加载失败 · 可重试滑动");
+        assert_eq!(
+            daily_source(&h),
+            "历史分段加载失败 · 请点击「历史加载失败 · 重试」"
+        );
+        assert!(daily_source(&h).contains(super::HISTORY_RETRY_LABEL));
+        assert!(!daily_source(&h).contains("滑动"));
+        // Same failed page: the open chart's explicit button is enabled by
+        // its production guard, whereas reach_past rejects this error state.
+        assert!(h.initialized && h.more && h.pending.is_none());
+        assert_eq!(h.error.as_deref(), Some("timeout"));
         assert_eq!(
             h.points.len(),
             1,
             "presentation cannot discard loaded points"
         );
         let retry = h.begin().unwrap();
+        assert!(h.error.is_none());
+        assert_eq!(daily_source(&h), "正在加载更早历史…");
         assert_eq!(retry.before, next.before);
         h.complete(&retry, Ok(GetTemperatureHistoryResponse::default()));
         assert_eq!(daily_source(&h), "DB 全部历史 · 最新预报");
