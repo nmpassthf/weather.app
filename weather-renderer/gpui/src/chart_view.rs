@@ -32,13 +32,50 @@ pub(crate) struct Charts {
     loading: bool,
     closed: bool,
     hold: Option<Task<()>>,
-    touch: Option<chart_model::TouchInspection>,
+    touch: ChartTouch,
     daily_extent: Option<chart_model::Extent>,
     recent_extent: Option<chart_model::Extent>,
     forecast_boundary: Option<usize>,
     recent_state: RecentState,
     recent_path: Rc<RefCell<PathCache>>,
     atmosphere: weather_gui_core::presentation::WeatherAtmosphere,
+}
+/// The shared timer may inspect only the gesture that scheduled it.
+#[derive(Default)]
+struct ChartTouch {
+    serial: u64,
+    current: Option<(bool, chart_model::TouchInspection)>,
+}
+impl ChartTouch {
+    fn start(&mut self, daily: bool, x: f32, y: f32) -> u64 {
+        self.serial = self.serial.wrapping_add(1);
+        self.current = Some((daily, chart_model::TouchInspection::new(x, y)));
+        self.serial
+    }
+    fn clear(&mut self) {
+        self.current = None;
+    }
+    fn get_mut(&mut self, daily: bool) -> Option<&mut chart_model::TouchInspection> {
+        self.current
+            .as_mut()
+            .filter(|(owner, _)| *owner == daily)
+            .map(|(_, touch)| touch)
+    }
+    fn activate(&mut self, daily: bool, serial: u64) -> Option<(f32, f32)> {
+        if self.serial != serial {
+            return None;
+        }
+        self.get_mut(daily)
+            .and_then(|touch| touch.activate().then_some(touch.last))
+    }
+    fn invalidate_recent(&mut self) -> bool {
+        if self.current.as_ref().is_some_and(|(daily, _)| !daily) {
+            self.clear();
+            true
+        } else {
+            false
+        }
+    }
 }
 /// Event identity survives coalesced display updates without treating render/resize as events.
 #[derive(Default)]
@@ -74,6 +111,18 @@ impl RecentState {
         }
         rows_changed
     }
+    fn sync_inspection(
+        &mut self,
+        display: &DisplayState,
+        history_changed: bool,
+        selected: &mut Option<String>,
+        touch: &mut ChartTouch,
+    ) -> (bool, bool) {
+        let previous_key = self.effects_key();
+        let rows_changed = self.sync(display, history_changed, selected);
+        let cancel_hold = previous_key != self.effects_key() && touch.invalidate_recent();
+        (rows_changed, cancel_hold)
+    }
     fn effects_key(&self) -> (&'static str, usize) {
         ("recent-chart-effects", self.effect_generation)
     }
@@ -102,7 +151,7 @@ impl Charts {
             loading: true,
             closed: false,
             hold: None,
-            touch: None,
+            touch: ChartTouch::default(),
             daily_extent: None,
             recent_extent: None,
             forecast_boundary: None,
@@ -118,7 +167,7 @@ impl Charts {
             self.viewport = Viewport::default();
             self.selected = [None, None];
             self.hold = None;
-            self.touch = None;
+            self.touch.clear();
         }
         if !Arc::ptr_eq(&self.history.points, &display.history.points) {
             self.daily_extent = chart_model::Extent::from_values(
@@ -133,10 +182,16 @@ impl Charts {
         }
         self.history = display.history.clone();
         self.viewport.initialize(&self.history.points);
-        if self
-            .recent_state
-            .sync(display, history_changed, &mut self.selected[0])
-        {
+        let (rows_changed, cancel_hold) = self.recent_state.sync_inspection(
+            display,
+            history_changed,
+            &mut self.selected[0],
+            &mut self.touch,
+        );
+        if cancel_hold {
+            self.hold = None;
+        }
+        if rows_changed {
             let (recent, samples) = chart_model::recent(&self.recent_state.source);
             self.recent_extent =
                 chart_model::Extent::from_values(recent.iter().filter_map(|p| p.0.temperature));
@@ -145,7 +200,7 @@ impl Charts {
         }
         if matches!(display.phase, Phase::Closing | Phase::Closed) {
             self.hold = None;
-            self.touch = None;
+            self.touch.clear();
         }
         self.atmosphere = weather_gui_core::presentation::weather_atmosphere(
             crate::weather_view::description(display.weather.as_ref()),
@@ -218,19 +273,17 @@ impl Charts {
     fn touch_event(&mut self, daily: bool, event: &TouchDragEvent, cx: &mut Context<Self>) {
         match event.phase {
             TouchPhase::Started => {
-                self.touch = Some(chart_model::TouchInspection::new(
+                let serial = self.touch.start(
+                    daily,
                     f32::from(event.position.x),
                     f32::from(event.position.y),
-                ));
+                );
                 self.hold = Some(cx.spawn(async move |weak, cx| {
                     cx.background_executor()
                         .timer(std::time::Duration::from_millis(chart_model::LONG_PRESS_MS))
                         .await;
                     let _ = weak.update(cx, |this, cx| {
-                        let position = this
-                            .touch
-                            .as_mut()
-                            .and_then(|t| t.activate().then_some(t.last));
+                        let position = this.touch.activate(daily, serial);
                         if let Some((x, y)) = position {
                             this.pointer(daily, point(px(x), px(y)), cx);
                         }
@@ -238,7 +291,7 @@ impl Charts {
                 }));
             }
             TouchPhase::Moved => {
-                if let Some(touch) = self.touch.as_mut() {
+                if let Some(touch) = self.touch.get_mut(daily) {
                     let dy = f32::from(event.position.y) - touch.last.1;
                     let dx = touch.moved(f32::from(event.position.x), f32::from(event.position.y));
                     if touch.active {
@@ -259,8 +312,10 @@ impl Charts {
                 }
             }
             TouchPhase::Ended | TouchPhase::Cancelled => {
-                self.hold = None;
-                self.touch = None;
+                if self.touch.get_mut(daily).is_some() {
+                    self.hold = None;
+                    self.touch.clear();
+                }
                 self.selected[usize::from(daily)] = None;
                 cx.notify();
             }
@@ -962,6 +1017,75 @@ mod tests {
         assert!(recent.sync(&display, true, &mut selected));
         assert_eq!(display.weather_event_revision, 0);
         (display, snapshot, recent, selected)
+    }
+
+    #[test]
+    fn weather_reset_invalidates_only_owned_recent_touch_and_old_timer() {
+        use super::ChartTouch;
+        assert_eq!(crate::chart_model::LONG_PRESS_MS, 420);
+        for daily in [false, true] {
+            for active in [false, true] {
+                let (mut display, snapshot, mut recent, _) = weather_event_fixture();
+                let mut selected = Some("0".into());
+                let mut touch = ChartTouch::default();
+                let serial = touch.start(daily, 90., 40.);
+                if active {
+                    assert_eq!(touch.activate(daily, serial), Some((90., 40.)));
+                }
+                let history = display.history.points.clone();
+                let history_generation = display.history.generation;
+                // Repeated sync and a rejected other-station event cannot cancel either owner.
+                assert_eq!(
+                    recent.sync_inspection(&display, false, &mut selected, &mut touch),
+                    (false, false)
+                );
+                let mut rejected = snapshot.clone();
+                rejected.station.as_mut().unwrap().name = "上海".into();
+                apply_engine_event(
+                    &mut display,
+                    GuiEngineEvent::Weather {
+                        snapshot: Box::new(rejected),
+                    },
+                );
+                assert_eq!(
+                    recent.sync_inspection(&display, false, &mut selected, &mut touch),
+                    (false, false)
+                );
+                assert_eq!(selected.as_deref(), Some("0"));
+                assert_eq!(touch.get_mut(daily).unwrap().active, active);
+                apply_engine_event(
+                    &mut display,
+                    GuiEngineEvent::Weather {
+                        snapshot: Box::new(snapshot),
+                    },
+                );
+                let (changed, cancel_hold) =
+                    recent.sync_inspection(&display, false, &mut selected, &mut touch);
+                assert!(!changed);
+                assert_eq!(cancel_hold, !daily);
+                assert_eq!(selected, None);
+                assert!(Arc::ptr_eq(&history, &display.history.points));
+                assert_eq!(display.history.generation, history_generation);
+                if daily {
+                    // Existing daily timer/active motion survives a recent-only rebuild.
+                    assert_eq!(touch.get_mut(true).unwrap().active, active);
+                    assert_eq!(touch.activate(true, serial), Some((90., 40.)));
+                    assert!(touch.get_mut(true).unwrap().active);
+                    assert_eq!(touch.get_mut(true).unwrap().moved(95., 40.), 5.);
+                    assert!(touch.get_mut(false).is_none());
+                } else {
+                    // Same methods used by the scheduled callback and Moved handler.
+                    assert_eq!(touch.activate(false, serial), None);
+                    assert!(touch.get_mut(false).is_none());
+                    let new_serial = touch.start(false, 100., 40.);
+                    assert_eq!(touch.activate(false, serial), None); // Old callback cannot activate replacement.
+                    assert!(!touch.get_mut(false).unwrap().active);
+                    assert_eq!(touch.activate(false, new_serial), Some((100., 40.)));
+                    assert_eq!(touch.get_mut(false).unwrap().moved(104., 40.), 4.);
+                    assert!(touch.get_mut(false).unwrap().active);
+                }
+            }
+        }
     }
 
     #[test]
