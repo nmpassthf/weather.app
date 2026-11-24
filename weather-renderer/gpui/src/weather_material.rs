@@ -140,7 +140,7 @@ fn svg(material: Material, w: f32, h: f32, p: Palette) -> String {
                 w,
                 h,
                 112.,
-                &[(0.18, transparent_black()), (1., p.bg_deep.opacity(0.58))],
+                &[(0.18, p.bg_deep.opacity(0.)), (1., p.bg_deep.opacity(0.58))],
             ));
             defs.push_str(&format!(r#"<radialGradient id="wash" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="{}" gradientTransform="translate({} {}) scale(1 {})">{}{}</radialGradient>"#,
                 w*0.68,w*0.82,h*0.10,h*0.54/(w*0.68),stop(0.,p.weather_wash),stop(0.72,p.weather_wash.opacity(0.))));
@@ -181,7 +181,11 @@ fn svg(material: Material, w: f32, h: f32, p: Palette) -> String {
         Material::WeatherRing => {
             let c = w / 2.;
             let inner = w * 0.41;
-            defs.push_str(&format!(r#"<radialGradient id="aura">{}{}{}</radialGradient><clipPath id="arc"><path d="M{} {}H{}V{}H{}Z"/></clipPath>"#,
+            // 3e9ba8c styles.css:266: 9% inset, 1px border; background-origin
+            // is padding-box. The centered circle's farthest corner is the
+            // half-diagonal of that square, not the circular clip radius.
+            let aura_radius = (inner - 1.).max(0.) * std::f32::consts::SQRT_2;
+            defs.push_str(&format!(r#"<radialGradient id="aura" gradientUnits="userSpaceOnUse" cx="{c}" cy="{c}" r="{aura_radius}">{}{}{}</radialGradient><clipPath id="arc"><path d="M{} {}H{}V{}H{}Z"/></clipPath>"#,
                 stop(0.,p.weather_wash.opacity(0.9)),stop(0.45,p.weather_wash.opacity(0.9)),stop(0.72,p.weather_wash.opacity(0.)), -w*0.01,-h*0.01,w*0.6122,h*1.01,-w*0.01));
             format!(
                 r#"<circle cx="{c}" cy="{c}" r="{inner}" fill="url(#aura)"/><circle cx="{c}" cy="{c}" r="{}" fill="none" stroke="{}" stroke-opacity="{}" stroke-width="10"/><circle cx="{c}" cy="{c}" r="{}" fill="none" stroke="{}" stroke-opacity="{}" stroke-width="1"/><g transform="rotate(24 {c} {c})"><circle cx="{c}" cy="{c}" r="{}" clip-path="url(#arc)" fill="none" stroke="{}" stroke-opacity="{}" stroke-width="1"/></g>"#,
@@ -293,6 +297,114 @@ mod tests {
                             .any(|p| p[3] > 0)
                     );
                 }
+            }
+        }
+    }
+    #[test]
+    fn shell_slope_midpoint_preserves_bg_deep_rgb() {
+        for dark in [false, true] {
+            for scale in [1., 2.] {
+                let palette = Palette::new(dark, WeatherAtmosphere::Rain);
+                let image = raster(Key {
+                    material: Material::Shell,
+                    width: 200.,
+                    height: 160.,
+                    scale,
+                    palette,
+                })
+                .unwrap();
+                // This midpoint is outside wash/isobars and above mask fade.
+                let width = (200. * scale) as usize;
+                let offset = ((80. * scale) as usize * width + (100. * scale) as usize) * 4;
+                let bytes = image.as_bytes(0).unwrap();
+                let pixel = &bytes[offset..offset + 4];
+                let expected: gpui_kit::Rgba = palette.bg_deep.into();
+                assert!((55..=61).contains(&pixel[3]), "{pixel:?}");
+                // raster returns straight BGRA; allow quantized unpremultiplication.
+                for (actual, channel) in pixel[..3].iter().zip([expected.b, expected.g, expected.r])
+                {
+                    assert!(
+                        (*actual as f32 - channel * 255.).abs() <= 5.,
+                        "dark={dark}, scale={scale}, pixel={pixel:?}, channel={channel}"
+                    );
+                }
+            }
+        }
+    }
+    #[test]
+    fn weather_ring_aura_uses_padding_box_farthest_corner_and_keeps_clip() {
+        // Production square sizes: compact, clamp minimum, intermediate, maximum.
+        for size in [112., 145., 200., 220.] {
+            for scale in [1., 2.] {
+                let palette = Palette::new(false, WeatherAtmosphere::Rain);
+                let image = raster(Key {
+                    material: Material::WeatherRing,
+                    width: size,
+                    height: size,
+                    scale,
+                    palette,
+                })
+                .unwrap();
+                let bytes = image.as_bytes(0).unwrap();
+                let width = (size * scale) as usize;
+                let center = size / 2.;
+                // Independent CSS construction: inset removes 18%, then borders
+                // remove 2px from the background positioning box's side.
+                let padding_side: f32 = size * (1. - 2. * 0.09) - 2.;
+                let radius = (2. * (padding_side / 2.).powi(2)).sqrt();
+                let clip_radius = size * 0.41;
+                let sample = |distance: f32| {
+                    let x = ((center + distance) * scale).floor() as usize;
+                    let y = (center * scale).floor() as usize;
+                    let dx = (x as f32 + 0.5) / scale - center;
+                    let dy = (y as f32 + 0.5) / scale - center;
+                    (bytes[(y * width + x) * 4 + 3], dx.hypot(dy))
+                };
+                for distance in [
+                    0.,
+                    radius * 0.45 - 2.,
+                    radius * 0.45 + 2.,
+                    radius * 0.60,
+                    radius * 0.72 - 3.,
+                    clip_radius - 3.,
+                ] {
+                    let (alpha, distance) = sample(distance);
+                    let fade = ((0.72 - distance / radius) / (0.72 - 0.45)).clamp(0., 1.);
+                    let aura = palette.weather_wash.a * 0.9 * fade;
+                    // Preserve the existing 10px inset wash; samples avoid the
+                    // 1px border and antialiased stroke boundaries.
+                    let shadow = if distance > clip_radius - 10. {
+                        palette.weather_wash.a * 0.38
+                    } else {
+                        0.
+                    };
+                    let expected = (aura + shadow * (1. - aura)) * 255.;
+                    assert!(
+                        (alpha as f32 - expected).abs() <= 2.,
+                        "size={size}, scale={scale}, distance={distance}, alpha={alpha}, expected={expected}"
+                    );
+                }
+                // 72% lies close to the circle's edge: its fill still clips to
+                // that circle, with the original border and outer arc intact.
+                assert!(sample(clip_radius - 0.5).0 >= 60);
+                assert_eq!(sample(clip_radius + 2.).0, 0);
+                assert_eq!(sample(radius * 0.72 + 2.).0, 0);
+                // Check the exact CSS radius too: pixel quantization alone can
+                // conceal accidentally including the 1px border in this box.
+                let source = svg(Material::WeatherRing, size, size, palette);
+                let doc = roxmltree::Document::parse(&source).unwrap();
+                let aura = doc
+                    .descendants()
+                    .find(|node| node.attribute("id") == Some("aura"))
+                    .unwrap();
+                assert_eq!(aura.attribute("gradientUnits"), Some("userSpaceOnUse"));
+                let actual_radius: f32 = aura.attribute("r").unwrap().parse().unwrap();
+                assert!((actual_radius - radius).abs() < 0.001);
+                let stops: Vec<_> = aura
+                    .children()
+                    .filter_map(|node| node.attribute("offset"))
+                    .collect();
+                assert_eq!(stops, ["0", "0.45", "0.72"]);
             }
         }
     }
