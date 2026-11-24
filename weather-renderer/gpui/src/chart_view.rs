@@ -374,9 +374,6 @@ impl Charts {
             self.recent_extent
         }
         .unwrap_or_default();
-        let min = extent.min;
-        let span = (extent.max - min).max(1.);
-        let max = min + span;
         let singleton = self.len(daily) == 1;
         let forecast_boundary = self.forecast_boundary;
         let palette = crate::legacy_style::Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
@@ -477,39 +474,34 @@ impl Charts {
                 } else {
                     window.with_content_mask(Some(geometry.mask()), |window| {
                         let x = |index| geometry.x(index);
-                        let y = |v: f64| bounds.top() + px(16. + ((max - v) / span) as f32 * 134.);
+                        let y = |v: f64| bounds.top() + daily::y(extent, v);
                         let first = start.floor().max(0.) as usize;
                         let last = (start + intervals).ceil() as usize + 1;
-                        for ratio in [0., 0.5, 1.] {
-                            stroke(
-                                window,
-                                &[
-                                    point(bounds.left(), y(min + span * ratio)),
-                                    point(bounds.right(), y(min + span * ratio)),
-                                ],
-                                rgb(0x72989b).into(),
-                            );
-                        }
+                        let annotation = daily::annotation_bounds(bounds);
                         if daily {
                             if let Some(i) = forecast_boundary {
                                 let boundary =
                                     x(i as f32 - 0.5).max(bounds.left()).min(bounds.right());
                                 window.paint_quad(fill(
                                     Bounds::from_corners(
-                                        point(boundary, bounds.top()),
-                                        bounds.bottom_right(),
+                                        point(boundary, annotation.top()),
+                                        annotation.bottom_right(),
                                     ),
                                     rgba(0xedb96b18),
                                 ));
                                 stroke(
                                     window,
                                     &[
-                                        point(boundary, bounds.top()),
-                                        point(boundary, bounds.bottom()),
+                                        point(boundary, annotation.top()),
+                                        point(boundary, annotation.bottom()),
                                     ],
                                     rgb(0xc89d62).into(),
                                 );
                             }
+                            daily::paint_grid(&geometry, points.len(), palette, window);
+                            daily::paint_dates(
+                                &geometry, &points, first, last, palette, window, cx,
+                            );
                             for (path, color) in daily::paths(
                                 &points,
                                 first,
@@ -524,8 +516,8 @@ impl Charts {
                             stroke(
                                 window,
                                 &[
-                                    point(x(i as f32), bounds.top()),
-                                    point(x(i as f32), bounds.bottom()),
+                                    point(x(i as f32), annotation.top()),
+                                    point(x(i as f32), annotation.bottom()),
                                 ],
                                 rgb(0x97aeb4).into(),
                             );
@@ -557,20 +549,7 @@ impl Charts {
             },
         )
         .w_full()
-        .h(px(if daily { 170. } else { recent::HEIGHT }));
-        let mut ticks: Vec<(f32, String)> = Vec::new();
-        if daily {
-            let step = (intervals / 7.).ceil().max(1.) as usize;
-            for i in (start.ceil() as usize..self.len(true))
-                .take(intervals.ceil() as usize + 1)
-                .step_by(step)
-            {
-                ticks.push((
-                    ((i as f32 - start) / intervals).clamp(0., 1.),
-                    multi_day_date_label(Some(&self.history.points[i].date), local_day()),
-                ));
-            }
-        }
+        .h(px(if daily { daily::HEIGHT } else { recent::HEIGHT }));
         div()
             .id(if daily { "daily-chart" } else { "recent-chart" })
             .test_support()
@@ -661,39 +640,11 @@ impl Charts {
             .child(
                 div()
                     .flex()
-                    .when(daily, |d| {
-                        d.child(
-                            div()
-                                .w(px(36.))
-                                .flex_shrink_0()
-                                .h(px(170.))
-                                .flex()
-                                .flex_col()
-                                .justify_between()
-                                .child(format!("{max:.0}°"))
-                                .child(format!("{:.0}°", min + span / 2.))
-                                .child(format!("{min:.0}°")),
-                        )
-                    })
+                    // Old scroll column reserves chartHeight + 16px; labels
+                    // now live inside the 148px plot rather than a second row.
+                    .when(daily, |d| d.pb(px(16.)).child(daily::axis(extent, palette)))
                     .child(div().flex_1().min_w_0().child(drawing)),
             )
-            .when(daily, |d| {
-                d.child(
-                    div()
-                        .ml(px(66.))
-                        .mr(px(30.))
-                        .relative()
-                        .h(px(28.))
-                        .text_xs()
-                        .children(ticks.into_iter().map(|(ratio, t)| {
-                            div()
-                                .absolute()
-                                .left(relative(if singleton { 0.5 } else { ratio }))
-                                .ml(px(-18.))
-                                .child(t)
-                        })),
-                )
-            })
     }
 }
 /// Pointer inspection has no mutable viewport or event context: only keyboard

@@ -1,10 +1,179 @@
-//! Daily-only static SVG stroke/markers from Tauri 3e9ba8c; projection stays with the caller.
+//! Daily-only SVG adapters from Tauri 3e9ba8c; horizontal anchors stay with the caller.
 use gpui_kit::{
-    FillOptions, FillRule, Hsla, Path, PathBuilder, PathStyle, Pixels, Point, point, px,
+    App, Bounds, FillOptions, FillRule, FontFeatures, Hsla, IntoElement, Path, PathBuilder,
+    PathStyle, Pixels, Point, TextAlign, TextRun, Window,
+    base::plot::{Grid, label::Text},
+    canvas, fill, point,
+    prelude::*,
+    px, size,
 };
 use weather_schema::DailyTemperaturePoint;
 
-use crate::legacy_style::Palette;
+use crate::{chart_model::Extent, legacy_style::Palette};
+use weather_gui_core::presentation::{LocalCalendarDay, multi_day_date_label};
+
+pub(super) const HEIGHT: f32 = 148.;
+const GRID_Y: [f32; 3] = [110., 63., 16.];
+
+/// Legacy scaleY: constant data sits on the bottom, not the midpoint.
+pub(super) fn y(extent: Extent, value: f64) -> Pixels {
+    px((110. - (value - extent.min) / (extent.max - extent.min).max(1.) * 94.) as f32)
+}
+
+/// Forecast/inspection annotations stop before the SVG's date baseline (137).
+pub(super) fn annotation_bounds(bounds: Bounds<Pixels>) -> Bounds<Pixels> {
+    Bounds::new(
+        bounds.origin + point(px(0.), px(8.)),
+        size(bounds.size.width, px(108.)),
+    )
+}
+
+fn axis_labels(extent: Extent, palette: Palette) -> Vec<Text> {
+    let span = (extent.max - extent.min).max(1.);
+    [0., 0.5, 1.]
+        .into_iter()
+        .zip(GRID_Y)
+        .map(|(ratio, y)| {
+            Text::new(
+                crate::weather_view::value(Some(extent.min + ratio * span), "°", 0),
+                point(px(2.), px(y + 3.)),
+                palette.muted,
+            )
+            .font_size(px(8.))
+        })
+        .collect()
+}
+
+fn axis_grid_bounds(bounds: Bounds<Pixels>) -> Bounds<Pixels> {
+    Bounds::new(
+        bounds.origin + point(px(25.), px(0.)),
+        size(px(11.), px(HEIGHT)),
+    )
+}
+
+pub(super) fn axis(extent: Extent, palette: Palette) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, cx| {
+            window.paint_quad(fill(bounds, palette.solid.opacity(0.55)));
+            Grid::new()
+                .y(GRID_Y.map(px))
+                .stroke(palette.line)
+                .paint(&axis_grid_bounds(bounds), window);
+            paint_labels(axis_labels(extent, palette), bounds.origin, window, cx);
+        },
+    )
+    .w(px(36.))
+    .flex_shrink_0()
+    .h(px(HEIGHT))
+}
+
+/// Content-space grid ends scroll with the same spacing as the real points.
+/// The existing sub-320px horizontal model is intentionally not changed here.
+fn grid_bounds(geometry: &super::PlotGeometry, len: usize) -> Bounds<Pixels> {
+    let width = f32::from(geometry.bounds.size.width);
+    let spacing = (width - 60.).max(1.) / geometry.intervals;
+    let scroll = if geometry.singleton {
+        0.
+    } else {
+        geometry.start * spacing
+    };
+    let content_width = width.max(60. + len.saturating_sub(1) as f32 * spacing);
+    Bounds::new(
+        geometry.bounds.origin + point(px(25. - scroll), px(0.)),
+        size(px(content_width - 37.), px(HEIGHT)),
+    )
+}
+
+pub(super) fn paint_grid(
+    geometry: &super::PlotGeometry,
+    len: usize,
+    palette: Palette,
+    window: &mut Window,
+) {
+    Grid::new()
+        .y(GRID_Y.map(px))
+        .stroke(palette.line)
+        .paint(&grid_bounds(geometry, len), window);
+}
+
+fn date_labels(
+    geometry: &super::PlotGeometry,
+    points: &[DailyTemperaturePoint],
+    first: usize,
+    last: usize,
+    today: Option<LocalCalendarDay>,
+    palette: Palette,
+) -> Vec<Text> {
+    points
+        .iter()
+        .enumerate()
+        .take(last.saturating_add(1))
+        .skip(first)
+        .map(|(i, row)| {
+            Text::new(
+                multi_day_date_label(Some(&row.date), today),
+                point(geometry.x(i as f32) - geometry.bounds.left(), px(137.)),
+                palette.muted,
+            )
+            .font_size(px(8.))
+            .align(TextAlign::Center)
+        })
+        .collect()
+}
+
+pub(super) fn paint_dates(
+    geometry: &super::PlotGeometry,
+    points: &[DailyTemperaturePoint],
+    first: usize,
+    last: usize,
+    palette: Palette,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    paint_labels(
+        date_labels(geometry, points, first, last, super::local_day(), palette),
+        geometry.bounds.origin,
+        window,
+        cx,
+    );
+}
+
+/// Kit PlotLabel uses a top origin, whereas SVG text uses an alphabetic baseline.
+/// Keep its Text specs, but use actual gpui-pre shaped metrics, never a guessed offset.
+fn label_origin(label: &Text, width: Pixels, ascent: Pixels, descent: Pixels) -> Point<Pixels> {
+    let x = match label.align {
+        TextAlign::Center => width / 2.,
+        TextAlign::Right => width,
+        _ => px(0.),
+    };
+    label.origin - point(x, (label.font_size - ascent - descent) / 2. + ascent)
+}
+
+fn paint_labels(labels: Vec<Text>, origin: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    for label in labels {
+        let mut font = window.text_style().font();
+        font.weight = label.font_weight;
+        let mut features = font.features.tag_value_list().to_vec();
+        features.retain(|(tag, _)| tag != "tnum");
+        features.push(("tnum".into(), 1));
+        font.features = FontFeatures(std::sync::Arc::new(features));
+        let run = TextRun {
+            len: label.text.len(),
+            font,
+            color: label.color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let line =
+            window
+                .text_system()
+                .shape_line(label.text.clone(), label.font_size, &[run], None);
+        let at = origin + label_origin(&label, line.width(), line.ascent, line.descent);
+        let _ = line.paint(at, label.font_size, TextAlign::Left, None, window, cx);
+    }
+}
 
 /// The painter consumes these paths in SVG order: both lines, then real markers.
 /// Forecast is deliberately not a style input: the old SVG uses identical classes.
@@ -123,7 +292,7 @@ mod tests {
 
     fn geometry(width: f32, len: usize) -> PlotGeometry {
         PlotGeometry {
-            bounds: Bounds::new(point(px(10.), px(20.)), size(px(width), px(180.))),
+            bounds: Bounds::new(point(px(10.), px(20.)), size(px(width), px(HEIGHT))),
             start: 0.,
             intervals: len.saturating_sub(1).max(1) as f32,
             singleton: len == 1,
@@ -131,10 +300,17 @@ mod tests {
     }
 
     fn project(g: &PlotGeometry, i: usize, value: f64) -> Point<Pixels> {
-        // Same existing production projection, with a fixed [-10, 30] extent.
+        // Same production projection, with a fixed [-10, 30] extent.
         point(
             g.x(i as f32),
-            g.bounds.top() + px(16. + ((30. - value) / 40.) as f32 * 134.),
+            g.bounds.top()
+                + y(
+                    Extent {
+                        min: -10.,
+                        max: 30.,
+                    },
+                    value,
+                ),
         )
     }
 
@@ -156,6 +332,220 @@ mod tests {
                     / 2.
             })
             .sum()
+    }
+
+    #[test]
+    fn daily_axes_match_legacy_ticks_baselines_and_exact_number_formatting() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Rain);
+            for (extent, expected) in [
+                (Extent { min: -5., max: 20. }, ["-5°", "8°", "20°"]),
+                (
+                    Extent {
+                        min: -2.5,
+                        max: -0.5,
+                    },
+                    ["-3°", "-2°", "-1°"],
+                ),
+                (
+                    Extent {
+                        min: -0.0,
+                        max: -0.0,
+                    },
+                    ["0°", "1°", "1°"],
+                ),
+                (Extent { min: 5., max: 5. }, ["5°", "6°", "6°"]),
+                (
+                    Extent {
+                        min: -0.1,
+                        max: 0.1,
+                    },
+                    ["-0°", "0°", "1°"],
+                ),
+            ] {
+                let labels = axis_labels(extent, p);
+                for (i, label) in labels.iter().enumerate() {
+                    assert_eq!(label.text.as_ref(), expected[i]);
+                    assert_eq!(label.origin, point(px(2.), px([113., 66., 19.][i])));
+                    assert_eq!(label.font_size, px(8.));
+                    assert_eq!(label.color, p.muted);
+                    assert_eq!(label.align, TextAlign::Left);
+                    let v = extent.min + [0., 0.5, 1.][i] * (extent.max - extent.min).max(1.);
+                    assert_eq!(y(extent, v), px(GRID_Y[i]));
+                    // gpui-pre's line-height centering is cancelled exactly.
+                    for (ascent, descent) in [(6., 2.), (7.5, 2.5)] {
+                        let origin = label_origin(label, px(14.), px(ascent), px(descent));
+                        assert_eq!(origin.x, px(2.));
+                        assert_eq!(
+                            origin.y + px((8. - ascent - descent) / 2. + ascent),
+                            label.origin.y
+                        );
+                    }
+                }
+                assert_eq!(y(extent, extent.min), px(110.));
+            }
+        }
+    }
+
+    #[test]
+    fn daily_grid_keeps_fixed_axis_and_scroll_content_endpoints() {
+        for width in [59., 60., 61., 319., 320., 321., 640.] {
+            let mut g = geometry(width, 28);
+            g.intervals = 9.;
+            for start in [0., 5.25, 18.] {
+                g.start = start;
+                let grid = grid_bounds(&g, 28);
+                close(grid.left(), f32::from(g.x(0.)) - 5.);
+                close(grid.right(), f32::from(g.x(27.)) + 18.);
+                let fixed = axis_grid_bounds(Bounds::new(
+                    point(g.bounds.left() - px(36.), g.bounds.top()),
+                    size(px(36.), px(HEIGHT)),
+                ));
+                assert_eq!(fixed.left(), g.bounds.left() - px(11.));
+                assert_eq!(fixed.right(), g.bounds.left());
+                assert_eq!(fixed.top(), grid.top());
+                assert_eq!(fixed.size.height, px(148.));
+            }
+        }
+        let g = geometry(320., 1);
+        assert_eq!(grid_bounds(&g, 1).left(), g.bounds.left() + px(25.));
+        assert_eq!(grid_bounds(&g, 1).right(), g.bounds.right() - px(12.));
+    }
+
+    #[test]
+    fn daily_date_labels_share_real_point_centers_and_svg_baseline() {
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        let today = LocalCalendarDay::new(2026, 11, 24);
+        let rows: Vec<_> = (1..=28)
+            .map(|d| DailyTemperaturePoint {
+                date: format!("2026-11-{d:02}"),
+                max_temperature: if d == 8 { None } else { Some(-2.5) },
+                min_temperature: Some(-5.),
+                ..Default::default()
+            })
+            .collect();
+        for width in [59., 60., 61., 319., 320., 321., 640.] {
+            let mut g = geometry(width, rows.len());
+            g.start = 5.25;
+            g.intervals = 9.;
+            let labels = date_labels(&g, &rows, 5, 16, today, p);
+            assert_eq!(labels.len(), 12, "no every-other-date subsampling");
+            for (offset, label) in labels.iter().enumerate() {
+                let i = 5 + offset;
+                assert_eq!(
+                    label.text.as_ref(),
+                    multi_day_date_label(Some(&rows[i].date), today)
+                );
+                assert_eq!(label.origin.x + g.bounds.left(), g.x(i as f32));
+                assert_eq!(label.origin.y, px(137.));
+                assert_eq!(label.font_size, px(8.));
+                assert_eq!(label.color, p.muted);
+                assert_eq!(label.align, TextAlign::Center);
+                let at = label_origin(label, px(24.), px(6.), px(2.));
+                assert_eq!(at.x + px(12.), label.origin.x);
+                assert_eq!(at.y + px(6.), px(137.));
+            }
+            let markers = paths(&rows, 5, 16, |i, v| project(&g, i, v), p);
+            assert!(!markers.is_empty());
+        }
+        let g = geometry(320., 1);
+        let relative_dates = date_labels(&g, &rows, 22, 27, today, p);
+        assert_eq!(
+            relative_dates
+                .iter()
+                .map(|l| l.text.as_ref())
+                .collect::<Vec<_>>(),
+            ["昨天", "今天", "明天", "星期四", "星期五", "星期六"]
+        );
+        let band = annotation_bounds(g.bounds);
+        assert_eq!(band.top(), g.bounds.top() + px(8.));
+        assert_eq!(band.bottom(), g.bounds.top() + px(116.));
+        assert!(band.bottom() < g.bounds.top() + px(137.));
+        let labels = date_labels(&g, &rows[..1], 0, 1, today, p);
+        assert_eq!(labels.len(), 1);
+        assert_eq!(labels[0].origin.x, px(160.));
+        assert!(date_labels(&g, &[], 0, 1, today, p).is_empty());
+        let empty = [row(None, None)];
+        assert!(
+            Extent::from_values(
+                empty
+                    .iter()
+                    .flat_map(|r| [r.max_temperature, r.min_temperature])
+                    .flatten()
+            )
+            .is_none()
+        );
+        assert!(paths(&empty, 0, 0, |i, v| project(&g, i, v), p).is_empty());
+    }
+
+    #[test]
+    fn daily_projection_labels_and_pointer_hits_preserve_resize_anchors() {
+        use crate::chart_model::{History, Viewport};
+        use crate::chart_view::pointer_selection;
+        use std::sync::Arc;
+
+        let p = Palette::new(false, WeatherAtmosphere::Rain);
+        let rows: Vec<_> = (1..=28)
+            .map(|d| DailyTemperaturePoint {
+                date: format!("2026-11-{d:02}"),
+                max_temperature: Some(-2.5),
+                min_temperature: Some(-5.),
+                ..Default::default()
+            })
+            .collect();
+        let mut history = History::default();
+        history.points = Arc::new(rows);
+        let mut viewport = Viewport {
+            intervals: 9.,
+            ..Default::default()
+        };
+        viewport.set(&history.points, 5.25);
+        let anchor = viewport.clone();
+        let extent = Extent {
+            min: -5.,
+            max: -2.5,
+        };
+        for width in [319., 320., 321., 640.] {
+            let g = PlotGeometry {
+                bounds: Bounds::new(point(px(46.), px(20.)), size(px(width), px(HEIGHT))),
+                start: viewport.start(&history.points),
+                intervals: viewport.intervals,
+                singleton: false,
+            };
+            let labels = date_labels(&g, &history.points, 5, 16, None, p);
+            for (offset, label) in labels.iter().enumerate() {
+                let i = 5 + offset;
+                for value in [-5., -2.5] {
+                    let at = point(g.x(i as f32), g.bounds.top() + y(extent, value));
+                    assert_eq!(label.origin.x + g.bounds.left(), at.x);
+                    if g.bounds.contains(&at) {
+                        let selected =
+                            pointer_selection(at, g.bounds, true, &viewport, &history, 0);
+                        assert_eq!(selected.as_deref(), Some(history.points[i].date.as_str()));
+                        assert_eq!(viewport, anchor);
+                        assert!(history.pending.is_none());
+                    }
+                }
+            }
+        }
+        // Constant/singleton markers use that same scale, not a centered fallback.
+        let rows = [row(Some(5.), None)];
+        let g = geometry(320., 1);
+        let output = paths(
+            &rows,
+            0,
+            0,
+            |i, v| {
+                point(
+                    g.x(i as f32),
+                    g.bounds.top() + y(Extent { min: 5., max: 5. }, v),
+                )
+            },
+            p,
+        );
+        assert_eq!(output.len(), 2);
+        close(output[0].0.bounds.top(), f32::from(g.bounds.top()) + 107.5);
+        close(output[0].0.bounds.left(), f32::from(g.x(0.)) - 2.5);
     }
 
     #[test]
