@@ -1,9 +1,9 @@
 //! Daily-only SVG adapters from Tauri 3e9ba8c; horizontal anchors stay with the caller.
 use gpui_kit::{
-    App, Bounds, FillOptions, FillRule, FontFeatures, Hsla, IntoElement, PaintQuad, Path,
-    PathBuilder, PathStyle, Pixels, Point, TextAlign, TextRun, Window,
+    App, Bounds, Div, FillOptions, FillRule, FontFeatures, Hsla, IntoElement, PaintQuad, Path,
+    PathBuilder, PathStyle, Pixels, Point, Role, Size, TextAlign, TextRun, Window,
     base::plot::{Grid, label::Text},
-    canvas, fill, point,
+    canvas, div, fill, point,
     prelude::*,
     px, size,
 };
@@ -18,6 +18,157 @@ const GRID_Y: [f32; 3] = [110., 63., 16.];
 /// Legacy scaleY: constant data sits on the bottom, not the midpoint.
 pub(super) fn y(extent: Extent, value: f64) -> Pixels {
     px((110. - (value - extent.min) / (extent.max - extent.min).max(1.) * 94.) as f32)
+}
+
+/// The old showIndex reads the real selected row, never a projected/interpolated value.
+#[derive(Debug, PartialEq)]
+pub(super) struct TooltipContent {
+    date: String,
+    source: &'static str,
+    max: String,
+    min: String,
+}
+impl TooltipContent {
+    pub(super) fn selected(
+        rows: &[DailyTemperaturePoint],
+        selected: Option<usize>,
+        today: Option<LocalCalendarDay>,
+    ) -> Option<Self> {
+        let row = rows.get(selected?)?;
+        Some(Self {
+            date: multi_day_date_label(Some(&row.date), today),
+            source: if row.forecast { "预测" } else { "历史" },
+            max: crate::weather_view::value(row.max_temperature, "°", 1),
+            min: crate::weather_view::value(row.min_temperature, "°", 1),
+        })
+    }
+    pub(super) fn accessible_name(&self) -> String {
+        format!(
+            "{} {}，最高温 {}，最低温 {}",
+            self.date, self.source, self.max, self.min
+        )
+    }
+}
+
+pub(super) const INSPECTION_LABEL: &str = "每日最高和最低气温变化，悬停或长按查看各日期气温";
+
+// Legacy target contains the fixed 36px axis and the scroll viewport. The
+// selected point remains in actual plot coordinates, including fractional origin.
+pub(super) fn tooltip_bounds(plot: Bounds<Pixels>) -> Bounds<Pixels> {
+    Bounds::new(
+        plot.origin - point(px(36.), px(0.)),
+        size(plot.size.width + px(36.), plot.size.height),
+    )
+}
+
+pub(super) fn tooltip_anchor(
+    geometry: &super::PlotGeometry,
+    rows: &[DailyTemperaturePoint],
+    selected: Option<usize>,
+    extent: Extent,
+) -> Option<Point<Pixels>> {
+    let index = selected?;
+    let row = rows.get(index)?;
+    let top = [row.max_temperature, row.min_temperature]
+        .into_iter()
+        .flatten()
+        .filter(|v| v.is_finite())
+        .map(|v| y(extent, v))
+        .reduce(Pixels::min)
+        .unwrap_or(px(110.));
+    Some(point(geometry.x(index as f32), geometry.bounds.top() + top))
+}
+
+/// showIndex's measured offsetWidth/offsetHeight placement, not a text-width guess.
+pub(super) fn tooltip_origin(
+    anchor: Point<Pixels>,
+    target: Bounds<Pixels>,
+    measured: Size<Pixels>,
+) -> Point<Pixels> {
+    let half = (measured.width / 2.).min((target.size.width / 2. - px(4.)).max(px(0.)));
+    let center = anchor
+        .x
+        .max(target.left() + half + px(4.))
+        .min(target.right() - half - px(4.));
+    let above = anchor.y - measured.height - px(10.);
+    point(
+        center - measured.width / 2.,
+        if above < target.top() + px(2.) {
+            anchor.y + px(10.)
+        } else {
+            above
+        },
+    )
+}
+
+/// styles.css .chart-tooltip + .daily-temperature-tooltip: heading, max, min.
+/// Passive Divs have no hitbox/listeners/focus handle; deferred painting must not
+/// consume the chart's pointer or direct-touch stream.
+pub(super) fn tooltip(
+    content: TooltipContent,
+    palette: Palette,
+    width: Pixels,
+) -> gpui_kit::Stateful<Div> {
+    use crate::legacy_style::label;
+    let available = (width - px(8.)).max(px(0.));
+    div()
+        .id("daily-temperature-tooltip")
+        .role(Role::Tooltip)
+        .aria_label(content.accessible_name())
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .min_w(px(178.).min(available))
+        .max_w(available)
+        .px(px(9.))
+        .py(px(7.))
+        .border_1()
+        .border_color(palette.line_strong)
+        .rounded(px(9.))
+        .bg(palette.solid.opacity(0.97))
+        .shadow(vec![palette.small_shadow()])
+        .text_color(palette.text)
+        .text_size(px(10.))
+        .whitespace_nowrap()
+        .font_features(FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w(px(72.))
+                .gap(px(2.))
+                .child(label(content.date, 10., 750.).truncate())
+                .child(label(content.source, 8., 400.).text_color(palette.muted)),
+        )
+        .child(tooltip_temperature(
+            "最高",
+            content.max,
+            palette.warning,
+            palette,
+        ))
+        .child(tooltip_temperature(
+            "最低",
+            content.min,
+            palette.accent,
+            palette,
+        ))
+}
+
+fn tooltip_temperature(
+    label_text: &'static str,
+    value: String,
+    color: Hsla,
+    palette: Palette,
+) -> Div {
+    use crate::legacy_style::label;
+    div()
+        .flex()
+        .flex_col()
+        .flex_shrink_0()
+        .gap(px(2.))
+        .child(label(label_text, 10., 400.).text_color(palette.muted))
+        .child(label(value, 11., 700.).text_color(color))
 }
 
 /// Forecast/inspection annotations stop before the SVG's date baseline (137).
@@ -488,6 +639,205 @@ mod tests {
             scene.insert_primitive(scaled);
         }
         assert_eq!(scene.paths.len(), if visible > 0. { count } else { 0 });
+    }
+
+    // Ordinary CPU entrypoints only: no App, Window, platform or graphical harness.
+    // layout_as_root/defer_draw are production wiring, NOT executed by these tests.
+    #[test]
+    fn daily_tooltip_selected_history_preserves_real_roles_missing_and_js_rounding() {
+        use crate::chart_model::History;
+        use weather_schema::GetTemperatureHistoryResponse;
+        let mut history = History::default();
+        history.reset(Some("北京".into()));
+        let request = history.begin().unwrap();
+        history.complete(
+            &request,
+            Ok(GetTemperatureHistoryResponse {
+                points: vec![
+                    DailyTemperaturePoint {
+                        date: "2026-11-23".into(),
+                        max_temperature: Some(-1.25),
+                        min_temperature: None,
+                        forecast: false,
+                    },
+                    DailyTemperaturePoint {
+                        date: "2026-11-24".into(),
+                        max_temperature: None,
+                        min_temperature: Some(-0.01),
+                        forecast: true,
+                    },
+                    DailyTemperaturePoint {
+                        date: "2026-11-25".into(),
+                        max_temperature: Some(1.25),
+                        min_temperature: Some(-2.55),
+                        forecast: true,
+                    },
+                ],
+                ..Default::default()
+            }),
+        );
+        let today = LocalCalendarDay::new(2026, 11, 24);
+        for (index, date, source, max, min) in [
+            (0, "昨天", "历史", "-1.3°", "—"),
+            (1, "今天", "预测", "—", "-0.0°"),
+            (2, "明天", "预测", "1.3°", "-2.5°"),
+        ] {
+            let content = TooltipContent::selected(&history.points, Some(index), today).unwrap();
+            assert_eq!(
+                content,
+                TooltipContent {
+                    date: date.into(),
+                    source,
+                    max: max.into(),
+                    min: min.into()
+                }
+            );
+            assert_eq!(
+                content.accessible_name(),
+                format!("{date} {source}，最高温 {max}，最低温 {min}")
+            );
+        }
+        assert!(TooltipContent::selected(&history.points, None, today).is_none());
+        assert!(TooltipContent::selected(&history.points, Some(3), today).is_none());
+        let invalid = [row(Some(f64::NAN), Some(f64::INFINITY))];
+        let content = TooltipContent::selected(&invalid, Some(0), today).unwrap();
+        assert_eq!((content.max.as_str(), content.min.as_str()), ("—", "—"));
+    }
+
+    #[test]
+    fn daily_tooltip_builder_keeps_legacy_theme_border_spacing_and_measured_width_constraints() {
+        use gpui_kit::Styled;
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Rain);
+            for width in [160., 360., 700.] {
+                let content = TooltipContent::selected(
+                    &[row(Some(12.5), Some(-1.25))],
+                    Some(0),
+                    LocalCalendarDay::new(2026, 11, 24),
+                )
+                .unwrap();
+                let mut element = tooltip(content, p, px(width));
+                let style = element.style();
+                assert_eq!(
+                    style.min_size.width,
+                    Some(px(178_f32.min(width - 8.)).into())
+                );
+                assert_eq!(style.max_size.width, Some(px(width - 8.).into()));
+                assert_eq!(style.gap.width, Some(px(10.).into()));
+                assert_eq!(style.padding.top, Some(px(7.).into()));
+                assert_eq!(style.padding.right, Some(px(9.).into()));
+                assert_eq!(style.border_widths.top, Some(px(1.).into()));
+                assert_eq!(style.border_color, Some(p.line_strong));
+                assert_eq!(style.corner_radii.top_left, Some(px(9.).into()));
+                assert_eq!(style.background, Some(p.solid.opacity(0.97).into()));
+                assert_eq!(style.text.color, Some(p.text));
+                assert_eq!(style.box_shadow.as_ref().unwrap()[0], p.small_shadow());
+                assert_eq!(
+                    style.text.font_features,
+                    Some(FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)])))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn daily_tooltip_position_consumes_real_point_and_variable_layout_size_across_resize() {
+        let rows = [
+            row(Some(30.), Some(-10.)),
+            row(None, Some(-10.)),
+            row(Some(0.), Some(-5.)),
+        ];
+        let extent = Extent {
+            min: -10.,
+            max: 30.,
+        };
+        // These are supplied measured-size fixtures, not estimates used in production.
+        // Production passes layout_as_root's result directly into tooltip_origin.
+        for width in [180.25, 360.5, 720.75] {
+            let g = PlotGeometry {
+                bounds: Bounds::new(point(px(81.25), px(42.75)), size(px(width), px(HEIGHT))),
+                start: 0.375,
+                intervals: 2.,
+                singleton: false,
+            };
+            let target = tooltip_bounds(g.bounds);
+            assert_eq!(target.left(), g.bounds.left() - px(36.));
+            assert_eq!(target.right(), g.bounds.right());
+            for index in 0..rows.len() {
+                let anchor = tooltip_anchor(&g, &rows, Some(index), extent).unwrap();
+                assert_eq!(anchor.x, g.x(index as f32));
+                let expected_y = [16., 110., 86.5][index];
+                assert_eq!(anchor.y, g.bounds.top() + px(expected_y));
+                for measured in [
+                    size(px(178.), px(40.)),
+                    size((target.size.width - px(8.)).min(px(253.5)), px(61.25)),
+                ] {
+                    let origin = tooltip_origin(anchor, target, measured);
+                    assert!(origin.x >= target.left() + px(4.));
+                    assert!(origin.x + measured.width <= target.right() - px(4.));
+                    let above = anchor.y - measured.height - px(10.);
+                    assert_eq!(
+                        origin.y,
+                        if above < target.top() + px(2.) {
+                            anchor.y + px(10.)
+                        } else {
+                            above
+                        }
+                    );
+                    if index == 0 {
+                        assert_eq!(origin.x, target.left() + px(4.));
+                    }
+                    if anchor.x - measured.width / 2. >= target.left() + px(4.)
+                        && anchor.x + measured.width / 2. <= target.right() - px(4.)
+                    {
+                        assert_eq!(origin.x + measured.width / 2., anchor.x);
+                    }
+                }
+            }
+            for (x, left_edge) in [
+                (target.left() - px(90.), true),
+                (target.right() + px(90.), false),
+            ] {
+                let measured = size(px(178.), px(40.));
+                let origin = tooltip_origin(point(x, target.top() + px(110.)), target, measured);
+                assert_eq!(
+                    origin.x,
+                    if left_edge {
+                        target.left() + px(4.)
+                    } else {
+                        target.right() - px(4.) - measured.width
+                    }
+                );
+            }
+        }
+        let singleton = geometry(400.5, 1);
+        assert_eq!(
+            tooltip_anchor(&singleton, &rows[..1], Some(0), extent)
+                .unwrap()
+                .x,
+            singleton.bounds.left() + singleton.bounds.size.width / 2.
+        );
+        let missing = [row(None, None)];
+        assert_eq!(
+            tooltip_anchor(&singleton, &missing, Some(0), extent)
+                .unwrap()
+                .y,
+            singleton.bounds.top() + px(110.)
+        );
+        assert!(tooltip_anchor(&singleton, &rows, None, extent).is_none());
+        assert!(tooltip_anchor(&singleton, &rows, Some(3), extent).is_none());
+        // Exact legacy flip threshold: above==target.top()+2 remains above.
+        let target = tooltip_bounds(singleton.bounds);
+        let measured = size(px(178.), px(40.));
+        let anchor = point(singleton.x(0.), target.top() + px(52.));
+        assert_eq!(
+            tooltip_origin(anchor, target, measured).y,
+            target.top() + px(2.)
+        );
+        assert_eq!(
+            tooltip_origin(anchor - point(px(0.), px(0.25)), target, measured).y,
+            anchor.y + px(9.75)
+        );
     }
 
     #[test]

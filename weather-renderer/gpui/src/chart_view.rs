@@ -11,7 +11,7 @@ use std::{
     sync::Arc,
 };
 use weather_gui_core::presentation::{
-    LocalCalendarDay, TemperaturePlotSample, multi_day_date_label, multi_day_date_time_label,
+    LocalCalendarDay, TemperaturePlotSample, multi_day_date_time_label,
 };
 use weather_schema::PassedWeatherChart;
 
@@ -330,17 +330,15 @@ impl Charts {
     }
     fn inspect(&self, daily: bool) -> String {
         let Some(index) = self.index(daily) else {
+            if daily {
+                return daily::INSPECTION_LABEL.into();
+            }
             return "悬停 / 点按查看真实数据；← → Home End Enter 空格；横向滚动浏览历史".into();
         };
         if daily {
-            let p = &self.history.points[index];
-            format!(
-                "{} · {} · 最高 {} · 最低 {}",
-                multi_day_date_label(Some(&p.date), local_day()),
-                if p.forecast { "预报" } else { "历史观测" },
-                reading(p.max_temperature),
-                reading(p.min_temperature)
-            )
+            daily::TooltipContent::selected(&self.history.points, Some(index), local_day())
+                .expect("selected daily row")
+                .accessible_name()
         } else {
             let p = &self.recent[index].0;
             format!(
@@ -389,6 +387,10 @@ impl Charts {
                 })
             })
             .flatten();
+        let daily_tooltip = daily
+            .then(|| daily::TooltipContent::selected(&points, selected, local_day()))
+            .flatten();
+        let tooltip_rows = points.clone();
         let recent_len = recent.len();
         let view = cx.entity().downgrade();
         let drawing = canvas(
@@ -404,6 +406,30 @@ impl Charts {
                 });
                 if entrance.is_some_and(|e| e.running) {
                     window.request_animation_frame();
+                }
+                if let Some(content) = daily_tooltip {
+                    let geometry = PlotGeometry {
+                        bounds,
+                        start,
+                        intervals,
+                        singleton,
+                    };
+                    if let Some(anchor) =
+                        daily::tooltip_anchor(&geometry, &tooltip_rows, selected, extent)
+                    {
+                        let target = daily::tooltip_bounds(bounds);
+                        let mut tooltip =
+                            daily::tooltip(content, palette, target.size.width).into_any_element();
+                        let measured = tooltip.layout_as_root(
+                            size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+                            window,
+                            cx,
+                        );
+                        let origin = daily::tooltip_origin(anchor, target, measured);
+                        // Like the old sibling tooltip (z-index:4), outside the scroll
+                        // mask and above legend/axis. No hitbox or focus is registered.
+                        window.defer_draw(tooltip, origin, 4, None);
+                    }
                 }
                 let tooltip = tooltip_data.map(|(i, time, value)| {
                     let time = time
@@ -537,9 +563,9 @@ impl Charts {
             .test_support()
             .role(Role::Group)
             .aria_label(if daily {
-                "每日最高最低温度，橙色最高蓝色最低；方向键选择真实日期"
+                self.inspect(true)
             } else {
-                "最近十八次真实温度观测，方向键选择观测"
+                "最近十八次真实温度观测，方向键选择观测".into()
             })
             .track_focus(&self.focus[slot])
             .when(daily, |d| {
@@ -1042,7 +1068,8 @@ impl Render for Charts {
                     .test_support()
                     .role(Role::Status)
                     .aria_label(self.inspect(true))
-                    .child(self.inspect(true)),
+                    .size(px(0.))
+                    .overflow_hidden(),
             )
     }
 }
