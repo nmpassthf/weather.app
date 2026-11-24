@@ -556,6 +556,7 @@ fn air_card(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
         .bg(p.solid)
         .rounded(px(22.))
         .rounded_tl(px(8.))
+        .shadow(vec![p.detail_shadow()])
         .child(
             div()
                 .flex()
@@ -661,12 +662,25 @@ pub(crate) fn render(
             .rounded_bl(px(if layout.compact { 8. } else { 10. }))
             .border_1()
             .border_color(mix(p.weather_line, p.line, 0.44))
-            .bg(p.solid)
             .shadow(vec![p.shadow()])
             .when(loading, |d| d.opacity(0.78))
-            .child(div().absolute().top(px(21.)).right(px(24.)).child(
-                label("OBS / LIVE", 8., 780.).text_color(mix(p.weather_accent, p.muted, 0.35)),
+            .child(crate::weather_material::layer(
+                crate::weather_material::Material::Hero {
+                    compact: layout.compact,
+                },
+                p,
             ))
+            .child(
+                div()
+                    .absolute()
+                    .top(px(if layout.compact { 16. } else { 21. }))
+                    .right(px(if layout.compact { 18. } else { 24. }))
+                    .child(label("OBS / LIVE", 8., 780.).text_color(mix(
+                        p.weather_accent,
+                        p.muted,
+                        0.35,
+                    ))),
+            )
             .child(
                 div()
                     .flex()
@@ -677,6 +691,7 @@ pub(crate) fn render(
                             .min_w_0()
                             .py(px(layout.hero_padding))
                             .pl(px(layout.hero_padding))
+                            .when(layout.compact, |d| d.pr(px(22.)))
                             .child(
                                 div()
                                     .flex()
@@ -776,7 +791,7 @@ pub(crate) fn render(
                         div()
                             .relative()
                             .flex_shrink_0()
-                            .min_w(px(if layout.compact { 112. } else { 190. }))
+                            .min_w(px(if layout.narrow { 120. } else { 190. }))
                             .my(px(25.))
                             .mr(px(layout.hero_padding))
                             .flex()
@@ -803,15 +818,10 @@ pub(crate) fn render(
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .child(
-                                        div()
-                                            .absolute()
-                                            .size(px(layout.weather_size * 0.82))
-                                            .rounded_full()
-                                            .border_1()
-                                            .border_color(p.weather_line)
-                                            .bg(p.weather_wash.opacity(0.9)),
-                                    )
+                                    .child(crate::weather_material::layer(
+                                        crate::weather_material::Material::WeatherRing,
+                                        p,
+                                    ))
                                     .child(weather_image(description, layout.weather_size * 0.82)),
                             )
                             .child(
@@ -866,13 +876,14 @@ pub(crate) fn render(
             d.child(
                 div()
                     .mt(px(18.))
-                    .py(px(20.))
-                    .px(px(22.))
+                    .py(px(if layout.compact { 18. } else { 20. }))
+                    .px(px(if layout.compact { 18. } else { 22. }))
                     .rounded(px(20.))
                     .rounded_tl(px(8.))
                     .border_1()
                     .border_color(p.warning.opacity(0.4))
                     .bg(mix(p.solid, p.warning, 0.04))
+                    .shadow(vec![p.small_shadow()])
                     .child(
                         div()
                             .flex()
@@ -968,6 +979,7 @@ pub(crate) fn render(
                 .child(
                     div()
                         .id("forecast-list")
+                        .shadow(vec![p.detail_shadow()])
                         .overflow_x_scroll()
                         .flex()
                         .border_1()
@@ -1076,6 +1088,7 @@ pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
         .bg(p.solid)
         .rounded(px(22.))
         .rounded_tl(px(8.))
+        .shadow(vec![p.detail_shadow()])
         .child(heading("更多信息", "气候与雷达", p))
         .children(
             climate

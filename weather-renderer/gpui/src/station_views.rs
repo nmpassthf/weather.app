@@ -42,6 +42,9 @@ impl Preview {
             .when(layout.narrow, |d| {
                 d.w_full()
                     .h_auto()
+                    .mt(px(7.))
+                    .border_r_0()
+                    .border_b_1()
                     .flex_row()
                     .items_center()
                     .px(px(16.))
@@ -49,7 +52,7 @@ impl Preview {
                     .gap(px(10.))
                     .overflow_x_scroll()
             })
-            .child(kicker("我的城市", p))
+            .when(!layout.narrow, |d| d.child(kicker("我的城市", p)))
             .child(
                 div()
                     .flex()
@@ -102,7 +105,7 @@ impl Preview {
                             } else {
                                 transparent_black()
                             })
-                            .when(layout.narrow, |b| b.w(px(176.)).rounded(px(13.)))
+                            .when(layout.narrow, |b| b.w(px(176.)).ml_0().rounded(px(13.)))
                             .accessibility_label(format!(
                                 "{name}，天气 {description}，实时气温 {temperature}，{range}"
                             ))
@@ -160,6 +163,7 @@ impl Preview {
                                                 .w(px(3.))
                                                 .rounded_r(px(3.))
                                                 .bg(p.accent)
+                                                .shadow(vec![p.selection_glow()])
                                                 .when(layout.narrow, |d| {
                                                     d.top_auto()
                                                         .bottom_0()
@@ -190,8 +194,14 @@ impl Preview {
                     .text_color(p.muted)
                     .when(layout.narrow, |b| b.w(px(120.)))
                     .accessibility_label("添加城市")
-                    .child(icon("plus", 16.))
-                    .child(label("添加城市", 13., 650.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(7.))
+                            .child(icon("plus", 16.))
+                            .child(label("添加城市", 13., 650.)),
+                    )
                     .on_click(cx.listener(|this, _, window, cx| this.open_search(window, cx))),
             )
     }

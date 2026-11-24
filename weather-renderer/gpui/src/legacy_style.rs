@@ -60,7 +60,7 @@ impl Layout {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Palette {
     pub bg: Hsla,
     pub bg_deep: Hsla,
@@ -119,6 +119,37 @@ impl Palette {
             dark,
         }
     }
+    pub fn small_shadow(self) -> BoxShadow {
+        BoxShadow {
+            inset: false,
+            color: if self.dark {
+                rgb(0).opacity(0.24).into()
+            } else {
+                rgb(0x2a433e).opacity(0.10).into()
+            },
+            offset: point(px(0.), px(if self.dark { 12. } else { 10. })),
+            blur_radius: px(if self.dark { 32. } else { 28. }),
+            spread_radius: px(0.),
+        }
+    }
+    pub fn detail_shadow(self) -> BoxShadow {
+        BoxShadow {
+            inset: false,
+            color: rgb(0x2a433e).opacity(0.07).into(),
+            offset: point(px(0.), px(10.)),
+            blur_radius: px(34.),
+            spread_radius: px(0.),
+        }
+    }
+    pub fn selection_glow(self) -> BoxShadow {
+        BoxShadow {
+            inset: false,
+            color: self.accent.opacity(0.62),
+            offset: point(px(0.), px(0.)),
+            blur_radius: px(16.),
+            spread_radius: px(0.),
+        }
+    }
     pub fn shadow(self) -> BoxShadow {
         BoxShadow {
             inset: false,
@@ -169,10 +200,47 @@ pub(crate) fn kicker(value: &'static str, palette: Palette) -> Div {
     label(value, 9., 800.).text_color(palette.accent)
 }
 pub(crate) fn icon(name: &'static str, size: f32) -> Svg {
-    svg()
+    let icon = svg()
         .path(format!("weather/ui/{name}.svg"))
         .size(px(size))
-        .flex_shrink_0()
+        .flex_shrink_0();
+    // Original symbol geometry is unchanged; CSS context changes stroke width.
+    let stroke = match name {
+        "comfort" | "air" => Some("1.9"),
+        "warning" => Some("1.85"),
+        _ => None,
+    };
+    let icon = if let Some(stroke) = stroke {
+        let bytes = crate::assets::Assets
+            .load(&format!("weather/ui/{name}.svg"))
+            .expect("embedded icon")
+            .expect("registered icon");
+        let source = std::str::from_utf8(&bytes).expect("SVG UTF-8").replacen(
+            "stroke-width=\"1.8\"",
+            &format!("stroke-width=\"{stroke}\""),
+            1,
+        );
+        icon.data(source.as_bytes())
+    } else {
+        icon
+    };
+    if name == "warning" {
+        icon.with_transformation(Transformation::translate(point(px(0.), px(-0.25))))
+    } else {
+        icon
+    }
+}
+/// Native system UI face plus the explicit legacy fallback order.
+pub(crate) fn body_font() -> Font {
+    Font {
+        fallbacks: Some(FontFallbacks::from_fonts(vec![
+            "SF Pro Text".into(),
+            "PingFang SC".into(),
+            "Microsoft YaHei".into(),
+            "sans-serif".into(),
+        ])),
+        ..font(".SystemUIFont")
+    }
 }
 pub(crate) fn weather_shift(description: Option<&str>, side: f32) -> Point<Pixels> {
     use weather_gui_core::presentation::weather::{WeatherAtmosphere::*, weather_atmosphere};

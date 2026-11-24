@@ -15,6 +15,7 @@ mod native_quit;
 mod runtime_bridge;
 mod settings_view;
 mod station_views;
+mod weather_material;
 mod weather_view;
 
 use gpui_kit::base::Disableable;
@@ -311,6 +312,8 @@ impl Render for Preview {
             .bg(p.raised)
             .border_color(p.line_strong)
             .text_color(p.accent)
+            .shadow(vec![p.small_shadow()])
+            .line_height(relative(1.))
             .accessibility_label("刷新天气")
             .child(
                 div()
@@ -354,19 +357,20 @@ impl Render for Preview {
         } else {
             Some(self.image_resources(window, cx))
         };
-        div().relative().size_full().pt(px(12.)).bg(p.bg).text_color(p.text).font_family(".SystemUIFont")
+        div().relative().size_full().pt(px(12.)).bg(p.bg).text_color(p.text).font(legacy_style::body_font())
             .flex().flex_col()
+            .child(weather_material::layer(weather_material::Material::Shell,p))
             .child(div().relative().flex_shrink_0().h(px(62.)).mx(px(if layout.narrow{10.}else{14.}))
                 .pl(px(if layout.narrow{14.}else{18.})).pr(px(if layout.narrow{10.}else{12.}))
                 .border_1().border_color(p.line_strong.opacity(0.92)).rounded(px(19.)).bg(p.solid.opacity(0.87))
-                .shadow(vec![BoxShadow{inset:false,color:rgb(0x1e3f3a).opacity(0.11).into(),offset:point(px(0.),px(12.)),blur_radius:px(36.),spread_radius:px(0.)}])
+                .shadow(vec![BoxShadow{inset:false,color:rgb(0x1e3f3a).opacity(0.11).into(),offset:point(px(0.),px(12.)),blur_radius:px(36.),spread_radius:px(0.)},BoxShadow{inset:true,color:rgb(0xffffff).opacity(0.58).into(),offset:point(px(0.),px(1.)),blur_radius:px(0.),spread_radius:px(0.)}])
                 .flex().items_center().justify_between()
                 .child(div().flex().items_center().gap(px(11.)).child(img(assets::LOGO).size(px(36.)))
                     .child(div().flex().flex_col().gap(px(2.)).child(label("Weather",16.,700.))
                         .when(!layout.compact,|d|d.child(label(if matches!(&self.mode,RunMode::Production){"本地天气服务"}else{self.mode.title()},10.,400.).text_color(p.muted)))))
                 .child(div().flex().items_center().gap(px(8.))
                     .when(!layout.compact,|d|d.child(div().flex().items_center().gap(px(7.)).mr(px(3.)).px(px(10.)).py(px(7.)).rounded_full()
-                        .bg(p.success.opacity(0.12)).text_color(status_color).child(div().size(px(7.)).rounded_full().bg(status_color))
+                        .bg(p.success.opacity(0.12)).text_color(status_color).child(div().size(px(7.)).rounded_full().bg(status_color).shadow(vec![BoxShadow{inset:false,color:status_color.opacity(0.16),offset:point(px(0.),px(0.)),blur_radius:px(0.),spread_radius:px(4.)}]))
                         .child(label(status_text,11.,700.))))
                     .child(button("theme",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("切换主题").tooltip("切换主题")
                         .child(icon("theme",18.)).on_click(cx.listener(|this,_,_,cx|this.send(Command::Theme(legacy_style::next_theme(this.display.theme)),cx))))
@@ -399,7 +403,7 @@ impl Render for Preview {
                         .children(extras))))
             .when_some(self.display.error.clone().filter(|_|self.display.weather.is_some()),|d,e|d.child(div().absolute().top(px(82.)).left(px((f32::from(window.viewport_size().width)-720.).max(32.)/2.))
                 .w(px((f32::from(window.viewport_size().width)-32.).min(720.))).py(px(11.)).pl(px(16.)).pr(px(12.)).rounded(px(14.))
-                .border_1().border_color(p.warning.opacity(0.52)).bg(legacy_style::mix(p.solid,p.warning,0.09)).flex().gap(px(14.)).items_center()
+                .shadow(vec![p.small_shadow()]).border_1().border_color(p.warning.opacity(0.52)).bg(legacy_style::mix(p.solid,p.warning,0.09)).flex().gap(px(14.)).items_center()
                 .child(label(e,11.,400.).flex_1().line_height(relative(1.45)))
                 .child(button("banner-retry",p,cx).disabled(closing||loading).px(px(11.)).py(px(7.)).child(label("重试",10.,650.)).accessibility_label("重试")
                     .on_click(cx.listener(|this,_,_,cx|this.send(Command::Retry,cx))))))
