@@ -205,7 +205,7 @@ pub(crate) fn cards(snapshot: Option<&WeatherSnapshot>) -> Vec<Card> {
     result.push(card("气候常年值", lines));
     result
 }
-pub(crate) fn render(snapshot: Option<&WeatherSnapshot>) -> impl IntoElement {
+pub(crate) fn render_preview(snapshot: Option<&WeatherSnapshot>) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
@@ -222,6 +222,812 @@ pub(crate) fn render(snapshot: Option<&WeatherSnapshot>) -> impl IntoElement {
                 .child(div().text_xl().child(card.title))
                 .children(card.lines.into_iter().map(|line| div().child(line)))
         }))
+}
+use crate::legacy_style::{Layout, Palette, icon, kicker, label, mix};
+use weather_gui_core::presentation::{
+    date::{LocalCalendarDay, multi_day_date_label},
+    weather::{weather_asset, weather_atmosphere},
+};
+
+pub(crate) fn description(snapshot: Option<&WeatherSnapshot>) -> Option<&str> {
+    let real = snapshot.and_then(|s| s.real.as_ref());
+    let first = snapshot
+        .and_then(|s| s.predict.as_ref())
+        .and_then(|p| p.days.first());
+    usable_weather_description([
+        real.and_then(|r| r.info.as_deref()),
+        first.and_then(|d| d.day_info.as_deref()),
+        first.and_then(|d| d.night_info.as_deref()),
+    ])
+}
+pub(crate) fn value(n: Option<f64>, suffix: &str, digits: usize) -> String {
+    n.filter(|n| n.is_finite())
+        .map(|n| format!("{n:.digits$}{suffix}"))
+        .unwrap_or_else(|| "—".into())
+}
+fn plain(value: Option<&str>) -> String {
+    value
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("—")
+        .to_owned()
+}
+pub(crate) fn forecast_temperature(value: Option<&str>) -> String {
+    let Some(value) = value.map(str::trim).filter(|s| !s.is_empty()) else {
+        return "—".into();
+    };
+    if let Some(value) = value.strip_suffix('℃') {
+        format!("{value}°")
+    } else if value.ends_with('°') {
+        value.into()
+    } else {
+        format!("{value}°")
+    }
+}
+pub(crate) fn high_low(snapshot: Option<&WeatherSnapshot>) -> String {
+    let day = snapshot
+        .and_then(|s| s.predict.as_ref())
+        .and_then(|p| p.days.first());
+    format!(
+        "最高 {} · 最低 {}",
+        forecast_temperature(day.and_then(|d| d.day_temperature.as_deref())),
+        forecast_temperature(day.and_then(|d| d.night_temperature.as_deref()))
+    )
+}
+fn joined(values: impl IntoIterator<Item = Option<impl AsRef<str>>>) -> String {
+    let parts: Vec<String> = values
+        .into_iter()
+        .flatten()
+        .map(|s| s.as_ref().trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if parts.is_empty() {
+        "—".into()
+    } else {
+        parts.join(" ")
+    }
+}
+fn clock_time(value: Option<&str>) -> String {
+    let bytes = value.unwrap_or_default().as_bytes();
+    for start in 0..bytes.len() {
+        for hour_len in [2, 1] {
+            let colon = start + hour_len;
+            if colon + 2 >= bytes.len()
+                || bytes[colon] != b':'
+                || !bytes[start..colon].iter().all(u8::is_ascii_digit)
+                || !bytes[colon + 1..colon + 3].iter().all(u8::is_ascii_digit)
+            {
+                continue;
+            }
+            let number = |slice: &[u8]| slice.iter().fold(0u32, |n, b| n * 10 + (b - b'0') as u32);
+            let h = number(&bytes[start..colon]);
+            let m = number(&bytes[colon + 1..colon + 3]);
+            let seconds = if colon + 5 < bytes.len()
+                && bytes[colon + 3] == b':'
+                && bytes[colon + 4..colon + 6].iter().all(u8::is_ascii_digit)
+            {
+                number(&bytes[colon + 4..colon + 6])
+            } else {
+                0
+            };
+            return if h <= 23 && m <= 59 && seconds <= 59 {
+                format!("{h:02}:{m:02}")
+            } else {
+                "—".into()
+            };
+        }
+    }
+    "—".into()
+}
+pub(crate) fn metrics(snapshot: Option<&WeatherSnapshot>) -> [(&'static str, String); 8] {
+    let real = snapshot.and_then(|s| s.real.as_ref());
+    let pressure = real
+        .and_then(|r| r.air_pressure)
+        .filter(|v| v.is_finite())
+        .or_else(|| {
+            snapshot.and_then(|s| {
+                s.passedchart
+                    .iter()
+                    .find_map(|p| p.pressure.filter(|v| v.is_finite()))
+            })
+        });
+    [
+        ("体感", value(real.and_then(|r| r.feel_temperature), "°", 1)),
+        ("湿度", value(real.and_then(|r| r.humidity), "%", 0)),
+        ("降水", value(real.and_then(|r| r.rain), " mm", 1)),
+        ("气压", value(pressure, " hPa", 0)),
+        (
+            "风向风力",
+            joined([
+                real.and_then(|r| r.wind_direct.as_deref()),
+                real.and_then(|r| r.wind_power.as_deref()),
+            ]),
+        ),
+        ("风速", value(real.and_then(|r| r.wind_speed), " m/s", 1)),
+        ("日出", clock_time(real.and_then(|r| r.sunrise.as_deref()))),
+        ("日落", clock_time(real.and_then(|r| r.sunset.as_deref()))),
+    ]
+}
+fn weather_image(description: Option<&str>, side: f32) -> Div {
+    let offset = crate::legacy_style::weather_shift(description, side);
+    div().relative().size(px(side)).child(
+        img(weather_asset(description))
+            .relative()
+            .left(offset.x)
+            .top(offset.y)
+            .size(px(side))
+            .object_fit(ObjectFit::Contain),
+    )
+}
+fn tabular(value: String, size: f32, weight: f32) -> Div {
+    label(value, size, weight).font_features(FontFeatures(std::sync::Arc::new(vec![
+        ("tnum".into(), 1),
+        ("lnum".into(), 1),
+    ])))
+}
+fn heading(k: &'static str, title: &'static str, p: Palette) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .child(kicker(k, p))
+        .child(label(title, 18., 720.))
+}
+fn alert_location(alert: &weather_schema::WeatherAlert) -> String {
+    let mut parts = Vec::new();
+    for value in [alert.province.as_deref(), alert.city.as_deref()]
+        .into_iter()
+        .flatten()
+        .filter(|s| !s.is_empty())
+    {
+        if !parts.contains(&value) {
+            parts.push(value);
+        }
+    }
+    parts.join(" · ")
+}
+fn pollutant_text(reading: weather_gui_core::presentation::air::PollutantReading) -> String {
+    let Some(n) = reading.reading else {
+        return format!("{} -", reading.label);
+    };
+    // Intl.NumberFormat uses decimal half-expand, not Rust's ties-to-even.
+    let rounded = if n.abs() <= f64::MAX / 10. {
+        (n * 10.).round() / 10.
+    } else {
+        n
+    };
+    let value = format!("{rounded:.1}");
+    let value = value.strip_suffix(".0").unwrap_or(&value);
+    let (integer, fraction) = value.split_once('.').unwrap_or((value, ""));
+    let (sign, digits) = integer
+        .strip_prefix('-')
+        .map(|s| ("-", s))
+        .unwrap_or(("", integer));
+    let grouped = digits
+        .chars()
+        .enumerate()
+        .fold(String::new(), |mut out, (i, c)| {
+            if i > 0 && (digits.len() - i).is_multiple_of(3) {
+                out.push(',');
+            }
+            out.push(c);
+            out
+        });
+    format!(
+        "{} {sign}{grouped}{} {}",
+        reading.label,
+        if fraction.is_empty() {
+            String::new()
+        } else {
+            format!(".{fraction}")
+        },
+        reading.unit
+    )
+}
+fn aqi_presentation(reading: Option<f64>, p: Palette) -> (String, Hsla) {
+    let reading = reading.filter(|n| n.is_finite());
+    let color = match reading {
+        None => p.muted,
+        Some(n) if n <= 50. => p.success,
+        Some(n) if n <= 100. => p.warning,
+        Some(_) => p.danger,
+    };
+    (
+        reading
+            .map(|n| format!("{n:.0}"))
+            .unwrap_or_else(|| "-".into()),
+        color,
+    )
+}
+fn air_card(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
+    let air = snapshot.and_then(|s| s.air.as_ref());
+    let (aqi, color) = aqi_presentation(air.and_then(|a| a.aqi), p);
+    let pollutants = air.map(|a| AirPollutants {
+        pm2_5: a.pm2_5,
+        pm10: a.pm10,
+        no2: a.no2,
+        so2: a.so2,
+        co: a.co,
+        o3: a.o3,
+    });
+    let summary = air
+        .map(|a| {
+            [
+                a.category.clone(),
+                a.level.clone(),
+                a.primary_pollutant
+                    .as_ref()
+                    .map(|s| format!("首要污染物 {s}")),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ")
+        })
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "-".into());
+    div()
+        .min_w_0()
+        .p(px(22.))
+        .border_1()
+        .border_color(p.line)
+        .bg(p.solid)
+        .rounded(px(22.))
+        .rounded_tl(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .mb(px(16.))
+                .child(heading("空气质量", "呼吸指数", p))
+                .child(tabular(aqi, 27., 700.).text_color(color)),
+        )
+        .child(
+            div()
+                .min_h(px(116.))
+                .child(
+                    label(summary, 12., 400.)
+                        .line_height(relative(1.6))
+                        .mb(px(17.)),
+                )
+                .child(
+                    div().grid().grid_cols(3).gap(px(7.)).children(
+                        pollutant_readings(pollutants.as_ref())
+                            .into_iter()
+                            .map(|r| {
+                                label(pollutant_text(r), 10., 400.)
+                                    .p(px(8.))
+                                    .border_l_2()
+                                    .border_color(p.accent.opacity(0.35))
+                                    .bg(p.surface_muted.opacity(0.84))
+                                    .rounded(px(9.))
+                                    .rounded_tl(px(2.))
+                                    .rounded_bl(px(2.))
+                                    .text_color(p.muted)
+                            }),
+                    ),
+                ),
+        )
+}
+
+fn forecast_days(
+    snapshot: Option<&WeatherSnapshot>,
+    loading: bool,
+) -> Vec<Option<&weather_schema::ForecastDay>> {
+    if snapshot.is_none() && loading {
+        vec![None; 6]
+    } else {
+        snapshot
+            .and_then(|s| s.predict.as_ref())
+            .map(|p| p.days.iter().map(Some).collect())
+            .unwrap_or_default()
+    }
+}
+
+pub(crate) fn render(
+    snapshot: Option<&WeatherSnapshot>,
+    station: Option<&str>,
+    loading: bool,
+    layout: Layout,
+    p: Palette,
+    refresh: AnyElement,
+    charts: AnyElement,
+) -> Div {
+    let description = description(snapshot);
+    let real = snapshot.and_then(|s| s.real.as_ref());
+    let comfort = [
+        (
+            "comfort",
+            "舒适度",
+            real.and_then(|r| r.comfort_label.as_deref()),
+        ),
+        (
+            "air",
+            "空气质量",
+            snapshot.and_then(|s| s.air.as_ref()).and_then(|a| {
+                a.category
+                    .as_deref()
+                    .filter(|s| !s.trim().is_empty())
+                    .or(a.level.as_deref())
+            }),
+        ),
+    ];
+    let comfort: Vec<_> = comfort
+        .into_iter()
+        .filter_map(|(i, l, v)| {
+            v.map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|v| (i, l, v))
+        })
+        .collect();
+    let publish = real
+        .and_then(|r| r.publish_time.as_ref())
+        .map(|s| format!("观测时间 {s}"))
+        .unwrap_or_else(|| {
+            if loading {
+                "观测时间 —".into()
+            } else {
+                "等待天气数据".into()
+            }
+        });
+    let hero =
+        div()
+            .relative()
+            .overflow_hidden()
+            .rounded(px(if layout.compact { 24. } else { 30. }))
+            .rounded_bl(px(if layout.compact { 8. } else { 10. }))
+            .border_1()
+            .border_color(mix(p.weather_line, p.line, 0.44))
+            .bg(p.solid)
+            .shadow(vec![p.shadow()])
+            .when(loading, |d| d.opacity(0.78))
+            .child(div().absolute().top(px(21.)).right(px(24.)).child(
+                label("OBS / LIVE", 8., 780.).text_color(mix(p.weather_accent, p.muted, 0.35)),
+            ))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(22.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .py(px(layout.hero_padding))
+                            .pl(px(layout.hero_padding))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(10.))
+                                    .child(
+                                        label(
+                                            snapshot
+                                                .and_then(|s| s.station.as_ref())
+                                                .map(|s| s.name.as_str())
+                                                .or(station)
+                                                .unwrap_or("—")
+                                                .to_owned(),
+                                            layout.location_size,
+                                            730.,
+                                        )
+                                        .line_height(relative(1.08)),
+                                    )
+                                    .when(snapshot.is_some_and(|s| s.stale), |d| {
+                                        d.child(
+                                            label("缓存数据", 10., 800.)
+                                                .px(px(7.))
+                                                .py(px(4.))
+                                                .rounded(px(7.))
+                                                .bg(p.warning.opacity(0.15))
+                                                .text_color(p.warning),
+                                        )
+                                    }),
+                            )
+                            .child(
+                                label(publish, 11., 400.)
+                                    .text_color(p.muted)
+                                    .mt(px(6.))
+                                    .mb(px(18.)),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(17.))
+                                    .child(
+                                        tabular(
+                                            value(real.and_then(|r| r.temperature), "°", 1),
+                                            layout.temperature_size,
+                                            280.,
+                                        )
+                                        .line_height(relative(0.92)),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(6.))
+                                            .child(label(plain(description), 21., 720.))
+                                            .child(
+                                                label(high_low(snapshot), 13.333, 400.)
+                                                    .text_color(p.muted),
+                                            ),
+                                    ),
+                            )
+                            .when(!comfort.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .mt(px(18.))
+                                        .px(px(10.))
+                                        .py(px(7.))
+                                        .border_1()
+                                        .border_color(p.accent.opacity(0.18))
+                                        .rounded(px(10.))
+                                        .rounded_tl(px(4.))
+                                        .bg(p.accent_soft.opacity(0.8))
+                                        .flex()
+                                        .flex_wrap()
+                                        .items_center()
+                                        .children(comfort.into_iter().enumerate().map(
+                                            |(index, (i, l, v))| {
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(5.))
+                                                    .when(index > 0, |d| {
+                                                        d.ml(px(9.))
+                                                            .pl(px(9.))
+                                                            .border_l_1()
+                                                            .border_color(p.accent.opacity(0.3))
+                                                    })
+                                                    .text_color(p.accent)
+                                                    .child(icon(i, 14.))
+                                                    .child(label(l, 11., 650.).text_color(p.muted))
+                                                    .child(label(v.to_owned(), 11., 700.))
+                                            },
+                                        )),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .relative()
+                            .flex_shrink_0()
+                            .min_w(px(if layout.compact { 112. } else { 190. }))
+                            .my(px(25.))
+                            .mr(px(layout.hero_padding))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .when(layout.compact, |d| {
+                                d.absolute().top(px(28.)).right(px(22.)).m_0().opacity(0.62)
+                            })
+                            .child(
+                                div()
+                                    .id("weather-icon-wrap")
+                                    .role(Role::Image)
+                                    .aria_label(format!(
+                                        "当前天气：{}",
+                                        description.unwrap_or(if loading {
+                                            "天气信息加载中"
+                                        } else {
+                                            "暂无天气信息"
+                                        })
+                                    ))
+                                    .tab_index(0)
+                                    .size(px(layout.weather_size))
+                                    .relative()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .size(px(layout.weather_size * 0.82))
+                                            .rounded_full()
+                                            .border_1()
+                                            .border_color(p.weather_line)
+                                            .bg(p.weather_wash.opacity(0.9)),
+                                    )
+                                    .child(weather_image(description, layout.weather_size * 0.82)),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .right_0()
+                                    .bottom(px(-5.))
+                                    .when(layout.compact, |d| d.bottom_auto().top(px(118.)))
+                                    .child(refresh),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .grid()
+                    .grid_cols(layout.metric_columns)
+                    .gap_y(px(if layout.metric_columns < 8 { 15. } else { 0. }))
+                    .pt(px(18.))
+                    .pb(px(20.))
+                    .px(px(layout.hero_padding))
+                    .border_t_1()
+                    .border_color(p.line)
+                    .bg(p.surface_muted.opacity(0.81))
+                    .children(metrics(snapshot).into_iter().enumerate().map(
+                        |(i, (name, value))| {
+                            div()
+                                .min_w(px(76.))
+                                .flex()
+                                .flex_col()
+                                .gap(px(6.))
+                                .pr(px(14.))
+                                .when(!layout.metric_starts_row(i), |d| {
+                                    d.pl(px(14.)).border_l_1().border_color(p.line)
+                                })
+                                .child(label(name, 9., 400.).text_color(p.muted))
+                                .child(tabular(value, 12., 700.).whitespace_nowrap())
+                        },
+                    )),
+            );
+    let alerts = real.map(|r| r.alerts.as_slice()).unwrap_or_default();
+    let forecast = snapshot.and_then(|s| s.predict.as_ref());
+    let days = forecast_days(snapshot, loading);
+    use chrono::Datelike;
+    let now = chrono::Local::now();
+    let today = LocalCalendarDay::new(now.year(), now.month(), now.day());
+
+    div()
+        .flex()
+        .flex_col()
+        .child(hero)
+        .when(!alerts.is_empty(), |d| {
+            d.child(
+                div()
+                    .mt(px(18.))
+                    .py(px(20.))
+                    .px(px(22.))
+                    .rounded(px(20.))
+                    .rounded_tl(px(8.))
+                    .border_1()
+                    .border_color(p.warning.opacity(0.4))
+                    .bg(mix(p.solid, p.warning, 0.04))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(12.))
+                            .items_center()
+                            .mb(px(16.))
+                            .child(
+                                div()
+                                    .size(px(38.))
+                                    .rounded(px(12.))
+                                    .bg(p.warning.opacity(0.18))
+                                    .text_color(p.warning)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon("warning", 21.)),
+                            )
+                            .child(
+                                div()
+                                    .child(kicker("天气预警", p))
+                                    .child(label("当前生效预警", 16., 700.).mt(px(4.)).mb(px(7.))),
+                            ),
+                    )
+                    .children(alerts.iter().map(|a| {
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(5.))
+                            .py(px(13.))
+                            .border_t_1()
+                            .border_color(p.warning.opacity(0.22))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(10.))
+                                    .child(label(
+                                        [a.alert.as_deref(), a.signal_level.as_deref()]
+                                            .into_iter()
+                                            .flatten()
+                                            .collect::<Vec<_>>()
+                                            .join(" · "),
+                                        13.,
+                                        700.,
+                                    ))
+                                    .child(
+                                        label(
+                                            if a.inherited {
+                                                "父级站点"
+                                            } else {
+                                                "当前站点"
+                                            },
+                                            9.,
+                                            780.,
+                                        )
+                                        .px(px(7.))
+                                        .py(px(3.))
+                                        .rounded_full()
+                                        .bg(p.warning.opacity(0.16))
+                                        .text_color(p.warning),
+                                    ),
+                            )
+                            .when(!alert_location(a).is_empty(), |d| {
+                                d.child(label(alert_location(a), 9., 400.).text_color(p.muted))
+                            })
+                            .child(
+                                label(plain(a.issue_content.as_deref()), 11., 400.)
+                                    .line_height(relative(1.65)),
+                            )
+                            .when_some(a.prevention.clone(), |d, v| {
+                                d.child(
+                                    label(format!("防御建议：{v}"), 10., 400.).text_color(p.muted),
+                                )
+                            })
+                    })),
+            )
+        })
+        .child(
+            div()
+                .mt(px(32.))
+                .child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .items_center()
+                        .gap(px(18.))
+                        .mb(px(14.))
+                        .child(heading("逐日趋势", "未来天气", p))
+                        .child(
+                            label(
+                                forecast
+                                    .and_then(|f| f.publish_time.as_ref())
+                                    .map(|s| format!("发布 {s}"))
+                                    .unwrap_or_default(),
+                                10.,
+                                400.,
+                            )
+                            .text_color(p.muted),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("forecast-list")
+                        .overflow_x_scroll()
+                        .flex()
+                        .border_1()
+                        .border_color(p.line)
+                        .bg(p.solid.opacity(0.95))
+                        .rounded(px(22.))
+                        .rounded_tr(px(8.))
+                        .when(days.is_empty(), |d| {
+                            d.child(
+                                label("暂无预报数据", 12., 400.)
+                                    .p(px(20.))
+                                    .text_color(p.muted),
+                            )
+                        })
+                        .children(days.into_iter().enumerate().map(|(i, day)| {
+                            let info = usable_weather_description([
+                                day.and_then(|d| d.day_info.as_deref()),
+                                day.and_then(|d| d.night_info.as_deref()),
+                            ]);
+                            let accent =
+                                Palette::new(p.dark, weather_atmosphere(info)).weather_accent;
+                            div()
+                                .relative()
+                                .flex_1()
+                                .flex_shrink_0()
+                                .min_w(px(132.))
+                                .min_h(px(188.))
+                                .pt(px(20.))
+                                .px(px(10.))
+                                .pb(px(17.))
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .gap(px(8.))
+                                .when(i == 0, |d| d.bg(p.accent_soft.opacity(0.79)))
+                                .when(i > 0, |d| d.border_l_1().border_color(p.line))
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .top_0()
+                                        .left(relative(0.2))
+                                        .right(relative(0.2))
+                                        .h(px(3.))
+                                        .bg(accent.opacity(0.72))
+                                        .rounded_b(px(3.)),
+                                )
+                                .child(
+                                    label(
+                                        multi_day_date_label(day.map(|d| d.date.as_str()), today),
+                                        10.,
+                                        400.,
+                                    )
+                                    .text_color(p.muted),
+                                )
+                                .child(weather_image(info, 62.))
+                                .child(label(plain(info), 12., 720.))
+                                .child(tabular(
+                                    format!(
+                                        "{} / {}",
+                                        forecast_temperature(
+                                            day.and_then(|d| d.day_temperature.as_deref())
+                                        ),
+                                        forecast_temperature(
+                                            day.and_then(|d| d.night_temperature.as_deref())
+                                        )
+                                    ),
+                                    12.,
+                                    700.,
+                                ))
+                                .child(
+                                    label(
+                                        joined([
+                                            day.and_then(|d| {
+                                                d.day_wind_direct
+                                                    .as_deref()
+                                                    .or(d.wind_direct.as_deref())
+                                            }),
+                                            day.and_then(|d| {
+                                                d.day_wind_power
+                                                    .as_deref()
+                                                    .or(d.wind_power.as_deref())
+                                            }),
+                                        ]),
+                                        10.,
+                                        400.,
+                                    )
+                                    .text_color(p.muted),
+                                )
+                        })),
+                ),
+        )
+        .child(
+            div()
+                .grid()
+                .grid_cols(if layout.narrow { 1 } else { 2 })
+                .gap(px(14.))
+                .mt(px(20.))
+                .child(air_card(snapshot, p)),
+        )
+        // The existing entity owns BOTH charts and pagination. Keep its full
+        // viewport until the separate chart-parity batch splits display slots.
+        .child(
+            div()
+                .min_w_0()
+                .mt(px(14.))
+                .p(px(22.))
+                .border_1()
+                .border_color(p.line)
+                .bg(p.solid)
+                .rounded(px(22.))
+                .rounded_tr(px(8.))
+                .child(charts),
+        )
+}
+pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
+    let climate = cards(snapshot)
+        .pop()
+        .expect("climate projection always exists");
+    div()
+        .mt(px(14.))
+        .p(px(22.))
+        .border_1()
+        .border_color(p.line)
+        .bg(p.solid)
+        .rounded(px(22.))
+        .rounded_tl(px(8.))
+        .child(heading("更多信息", "气候与雷达", p))
+        .children(
+            climate
+                .lines
+                .into_iter()
+                .map(|s| label(s, 12., 400.).mt(px(8.))),
+        )
 }
 #[cfg(test)]
 mod tests {
@@ -312,5 +1118,159 @@ mod dto_tests {
         assert!(
             result[4].lines[1].contains("11月 · 平均最高 13.5 °C · 平均最低 暂无 · 降水 22.0 mm")
         );
+    }
+}
+
+#[cfg(test)]
+mod parity_tests {
+    use super::{
+        AirPollutants, LocalCalendarDay, alert_location, clock_time, description, forecast_days,
+        forecast_temperature, high_low, metrics, multi_day_date_label, pollutant_readings,
+        pollutant_text, value,
+    };
+    use weather_schema::WeatherSnapshot;
+    use weather_schema::{ForecastDay, ForecastReport, ObservedWeather, WeatherAlert};
+    #[test]
+    fn production_metrics_preserve_zero_negative_missing_and_clock_validation() {
+        let snapshot = WeatherSnapshot {
+            real: Some(ObservedWeather {
+                temperature: Some(-2.5),
+                feel_temperature: Some(0.),
+                humidity: Some(60.4),
+                rain: Some(0.),
+                air_pressure: Some(f64::NAN),
+                wind_speed: Some(f64::INFINITY),
+                wind_direct: Some("北风".into()),
+                sunrise: Some("2026-11-24 6:08:59".into()),
+                sunset: Some("24:00".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let m = metrics(Some(&snapshot));
+        assert_eq!(
+            m.map(|(k, _)| k),
+            [
+                "体感",
+                "湿度",
+                "降水",
+                "气压",
+                "风向风力",
+                "风速",
+                "日出",
+                "日落"
+            ]
+        );
+        let m = metrics(Some(&snapshot));
+        assert_eq!(
+            m.map(|(_, v)| v),
+            ["0.0°", "60%", "0.0 mm", "—", "北风", "—", "06:08", "—"]
+        );
+        assert_eq!(
+            value(snapshot.real.as_ref().unwrap().temperature, "°", 1),
+            "-2.5°"
+        );
+        assert!(metrics(None).iter().all(|(_, v)| v == "—"));
+        for input in [None, Some(""), Some("bad"), Some("12:61"), Some("12:30:60")] {
+            assert_eq!(clock_time(input), "—");
+        }
+        assert_eq!(clock_time(Some("23:59:59")), "23:59");
+    }
+    #[test]
+    fn production_forecast_and_sidebar_share_fallback_without_fabricated_days() {
+        let snapshot = WeatherSnapshot {
+            real: Some(ObservedWeather {
+                info: Some("—".into()),
+                ..Default::default()
+            }),
+            predict: Some(ForecastReport {
+                days: vec![ForecastDay {
+                    date: "2026-11-24".into(),
+                    day_info: Some("--".into()),
+                    night_info: Some(" 雨 ".into()),
+                    day_temperature: Some(" 12℃ ".into()),
+                    night_temperature: Some("-2°".into()),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert_eq!(description(Some(&snapshot)), Some("雨"));
+        assert_eq!(high_low(Some(&snapshot)), "最高 12° · 最低 -2°");
+        assert_eq!(forecast_temperature(Some("0")), "0°");
+        assert_eq!(forecast_temperature(None), "—");
+        assert_eq!(forecast_days(None, true).len(), 6);
+        assert!(forecast_days(None, false).is_empty());
+        assert_eq!(forecast_days(Some(&snapshot), true).len(), 1);
+        assert!(forecast_days(Some(&WeatherSnapshot::default()), false).is_empty());
+        let today = LocalCalendarDay::new(2026, 11, 24);
+        assert_eq!(
+            multi_day_date_label(
+                Some(&snapshot.predict.as_ref().unwrap().days[0].date),
+                today
+            ),
+            "今天"
+        );
+    }
+    #[test]
+    fn pressure_fallback_and_air_bands_use_actual_render_projection() {
+        let mut snapshot = WeatherSnapshot {
+            real: Some(ObservedWeather {
+                air_pressure: Some(f64::NAN),
+                ..Default::default()
+            }),
+            passedchart: vec![
+                weather_schema::PassedWeatherChart {
+                    pressure: Some(f64::NAN),
+                    ..Default::default()
+                },
+                weather_schema::PassedWeatherChart {
+                    pressure: Some(1001.2),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        assert_eq!(metrics(Some(&snapshot))[3].1, "1001 hPa");
+        snapshot.real.as_mut().unwrap().air_pressure = Some(0.);
+        assert_eq!(metrics(Some(&snapshot))[3].1, "0 hPa");
+        let p = crate::legacy_style::Palette::new(
+            false,
+            weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
+        );
+        for (n, color) in [
+            (None, p.muted),
+            (Some(f64::NAN), p.muted),
+            (Some(0.), p.success),
+            (Some(50.), p.success),
+            (Some(50.1), p.warning),
+            (Some(100.), p.warning),
+            (Some(101.), p.danger),
+        ] {
+            assert_eq!(super::aqi_presentation(n, p).1, color);
+        }
+        assert_eq!(super::aqi_presentation(None, p).0, "-");
+        assert_eq!(super::aqi_presentation(Some(0.), p).0, "0");
+    }
+    #[test]
+    fn production_air_and_alert_projection_keep_origin_units_and_deduplication() {
+        let alert = WeatherAlert {
+            province: Some("北京".into()),
+            city: Some("北京".into()),
+            inherited: true,
+            ..Default::default()
+        };
+        assert_eq!(alert_location(&alert), "北京");
+        let readings = pollutant_readings(Some(&AirPollutants {
+            pm2_5: Some(0.),
+            co: Some(1.25),
+            o3: Some(1234.5),
+            ..Default::default()
+        }));
+        assert_eq!(pollutant_text(readings[0]), "PM2.5 0 µg/m³");
+        assert_eq!(pollutant_text(readings[1]), "PM10 -");
+        assert_eq!(pollutant_text(readings[4]), "CO 1.3 mg/m³");
+        assert_eq!(pollutant_text(readings[5]), "O₃ 1,234.5 µg/m³");
     }
 }

@@ -7,6 +7,7 @@ mod diagnostics;
 mod fixtures;
 mod image_model;
 mod image_view;
+mod legacy_style;
 #[cfg(target_os = "macos")]
 mod native_motion;
 #[cfg(target_os = "macos")]
@@ -276,140 +277,132 @@ impl Render for Preview {
                 window.visibility()
             );
         }
+        use legacy_style::{Layout, Palette, button, icon, label};
         let closing = matches!(self.display.phase, Phase::Closing | Phase::Closed);
-        let dark = cx.theme().mode.is_dark();
-        let phase = match self.display.phase {
-            Phase::Loading => "正在加载…",
-            Phase::Ready => "天气",
-            Phase::Failed => "加载失败，请重试",
-            Phase::Closing => "正在关闭，等待实际会话清理…",
-            Phase::Closed => "已关闭",
+        let loading = self.display.phase == Phase::Loading;
+        let layout = Layout::at(f32::from(window.viewport_size().width));
+        let p = Palette::new(
+            cx.theme().mode.is_dark(),
+            weather_gui_core::presentation::weather::weather_atmosphere(weather_view::description(
+                self.display.weather.as_ref(),
+            )),
+        );
+        let empty = self.visible_stations().next().is_none();
+        let status_color = if self.display.connection == "failed" {
+            p.danger
+        } else if self.display.ready {
+            p.success
+        } else {
+            p.warning
         };
-        div()
-            .size_full()
-            .bg(rgb(if dark { 0x07171b } else { 0xedf1ef }))
-            .text_color(rgb(if dark { 0xe5f0ed } else { 0x102b31 }))
-            .flex()
-            .flex_col()
+        let status_text = if self.display.connection == "failed" {
+            "连接失败"
+        } else if self.display.ready {
+            "已连接"
+        } else {
+            "连接中"
+        };
+        let refresh = button("retry", p, cx)
+            .disabled(closing || loading)
+            .rounded_full()
+            .px(px(11.))
+            .py(px(8.))
+            .bg(p.raised)
+            .border_color(p.line_strong)
+            .text_color(p.accent)
+            .accessibility_label("刷新天气")
             .child(
                 div()
-                    .p_4()
                     .flex()
                     .items_center()
-                    .gap_3()
-                    .child(img(assets::LOGO).w(px(32.)).h(px(32.)))
-                    .child(div().text_xl().flex_1().child(match &self.mode {
-                        RunMode::Production => "Weather · 本地天气服务",
-                        #[cfg(feature = "gui-fixtures")]
-                        RunMode::Fixture(_) => self.mode.title(),
-                    }))
-                    .child(format!(
-                        "{} · {}",
-                        self.display.connection,
-                        if self.display.ready {
-                            "引擎就绪"
-                        } else {
-                            "引擎未就绪"
-                        }
-                    ))
-                    .child(
-                        Button::new("search")
-                            .label("搜索城市")
-                            .disabled(closing)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.open_search(window, cx)),
-                            ),
-                    )
-                    .child(
-                        Button::new("manage")
-                            .label("管理站点")
-                            .disabled(closing)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.open_stations(window, cx)),
-                            ),
-                    )
-                    .child(
-                        Button::new("settings")
-                            .label("关于与设置")
-                            .disabled(closing)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.open_settings(window, cx)),
-                            ),
-                    ),
-            )
-            .when_some(self.display.error.clone(), |div, error| {
-                div.child(gpui_kit::div().p_3().text_color(rgb(0xb94a4e)).child(error))
-            })
-            .when_some(self.display.mutation_error.clone(), |root, error| {
-                root.child(
-                    gpui_kit::div()
-                        .p_3()
-                        .text_color(rgb(0xb94a4e))
-                        .child(format!(
-                            "操作失败：{error}（刷新 / 重试可确认清除；不会自动重新保存）"
-                        )),
-                )
-            })
-            .when_some(self.display.preference_error.clone(), |root, error| {
-                root.child(gpui_kit::div().p_3().text_color(rgb(0xb94a4e)).child(error))
-            })
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.sidebar(cx))
-                    .child(
-                        div()
-                            .id("weather-scroll")
-                            .track_scroll(&self.page_scroll)
-                            .overflow_y_scroll()
-                            .flex_1()
-                            .min_w_0()
-                            .p_6()
-                            .flex()
-                            .flex_col()
-                            .gap_4()
-                            .child(
-                                div()
-                                    .flex()
-                                    .gap_3()
-                                    .items_center()
-                                    .child(
-                                        div().text_2xl().flex_1().child(
-                                            self.display
-                                                .station
-                                                .clone()
-                                                .unwrap_or_else(|| "添加第一个城市".into()),
-                                        ),
-                                    )
-                                    .child(
-                                        Button::new("retry")
-                                            .label("刷新 / 重试")
-                                            .disabled(
-                                                closing || self.display.phase == Phase::Loading,
-                                            )
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.send(Command::Retry, cx)
-                                            })),
-                                    ),
+                    .gap(px(6.))
+                    .child(if loading {
+                        icon("refresh", 15.)
+                            .with_animation(
+                                "refresh-spin",
+                                Animation::new(std::time::Duration::from_millis(720)).repeat(),
+                                |icon, progress| {
+                                    icon.with_transformation(Transformation::rotate(
+                                        gpui_kit::Radians(progress * std::f32::consts::TAU),
+                                    ))
+                                },
                             )
-                            .child(format!("{phase} · {}", self.display.source))
-                            .when(
-                                self.display.weather.as_ref().is_some_and(|w| w.stale),
-                                |div| div.child("缓存数据：当前显示的可能是过期天气，请重试更新。"),
-                            )
-                            .when(self.display.station.is_none(), |div| {
-                                div.child("搜索城市或气象站，即可查看实时天气、未来预报与预警。")
-                            })
-                            .child(self.image_resources(window, cx))
-                            .child(self.charts.clone())
-                            .child(weather_view::render(self.display.weather.as_ref())),
-                    ),
+                            .into_any_element()
+                    } else {
+                        icon("refresh", 15.).into_any_element()
+                    })
+                    .child(label(if loading { "刷新中" } else { "刷新" }, 11., 700.)),
             )
-            .when(self.display.image.id.is_some(), |root| {
-                root.child(self.image_viewer(cx))
-            })
+            .on_click(cx.listener(|this, _, _, cx| this.send(Command::Retry, cx)))
+            .into_any_element();
+        let weather = if empty {
+            None
+        } else {
+            Some(weather_view::render(
+                self.display.weather.as_ref(),
+                self.display.station.as_deref(),
+                loading,
+                layout,
+                p,
+                refresh,
+                self.charts.clone().into_any_element(),
+            ))
+        };
+        let extras = if empty {
+            None
+        } else {
+            Some(self.image_resources(window, cx))
+        };
+        div().relative().size_full().pt(px(12.)).bg(p.bg).text_color(p.text).font_family(".SystemUIFont")
+            .flex().flex_col()
+            .child(div().relative().flex_shrink_0().h(px(62.)).mx(px(if layout.narrow{10.}else{14.}))
+                .pl(px(if layout.narrow{14.}else{18.})).pr(px(if layout.narrow{10.}else{12.}))
+                .border_1().border_color(p.line_strong.opacity(0.92)).rounded(px(19.)).bg(p.solid.opacity(0.87))
+                .shadow(vec![BoxShadow{inset:false,color:rgb(0x1e3f3a).opacity(0.11).into(),offset:point(px(0.),px(12.)),blur_radius:px(36.),spread_radius:px(0.)}])
+                .flex().items_center().justify_between()
+                .child(div().flex().items_center().gap(px(11.)).child(img(assets::LOGO).size(px(36.)))
+                    .child(div().flex().flex_col().gap(px(2.)).child(label("Weather",16.,700.))
+                        .when(!layout.compact,|d|d.child(label(if matches!(&self.mode,RunMode::Production){"本地天气服务"}else{self.mode.title()},10.,400.).text_color(p.muted)))))
+                .child(div().flex().items_center().gap(px(8.))
+                    .when(!layout.compact,|d|d.child(div().flex().items_center().gap(px(7.)).mr(px(3.)).px(px(10.)).py(px(7.)).rounded_full()
+                        .bg(p.success.opacity(0.12)).text_color(status_color).child(div().size(px(7.)).rounded_full().bg(status_color))
+                        .child(label(status_text,11.,700.))))
+                    .child(button("theme",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("切换主题").tooltip("切换主题")
+                        .child(icon("theme",18.)).on_click(cx.listener(|this,_,_,cx|this.send(Command::Theme(legacy_style::next_theme(this.display.theme)),cx))))
+                    .when(!layout.narrow,|d|d.child(button("search",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).child(label("搜索城市",13.,650.))
+                        .accessibility_label("搜索城市").on_click(cx.listener(|this,_,window,cx|this.open_search(window,cx)))))
+                    .child(button("manage",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).child(label("管理站点",13.,650.)).accessibility_label("管理站点")
+                        .on_click(cx.listener(|this,_,window,cx|this.open_stations(window,cx))))
+                    .child(button("settings",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("关于与设置").tooltip("关于与设置")
+                        .child(icon("more",19.)).on_click(cx.listener(|this,_,window,cx|this.open_settings(window,cx))))))
+            .when(closing,|d|d.child(label("正在关闭，等待实际会话清理…",11.,400.).p(px(12.))))
+            .when_some(self.display.error.clone().filter(|_|self.display.weather.is_none()),|d,e|d.child(div().flex().items_center().gap(px(12.)).p(px(12.))
+                .child(label(e,11.,400.).flex_1().text_color(p.danger))
+                .child(button("initial-retry",p,cx).disabled(closing||loading).accessibility_label("重试").child(label("重试",11.,650.))
+                    .on_click(cx.listener(|this,_,_,cx|this.send(Command::Retry,cx))))))
+            .when_some(self.display.mutation_error.clone(),|d,e|d.child(label(format!("操作失败：{e}（刷新 / 重试可确认清除；不会自动重新保存）"),11.,400.).p(px(12.)).text_color(p.danger)))
+            .when_some(self.display.preference_error.clone(),|d,e|d.child(label(e,11.,400.).p(px(12.)).text_color(p.danger)))
+            .child(div().flex().flex_1().min_h_0().when(layout.narrow,|d|d.flex_col())
+                .child(self.sidebar(layout,p,cx))
+                .child(div().id("weather-scroll").track_scroll(&self.page_scroll).overflow_y_scroll().flex_1().min_w_0().min_h_0()
+                    .pt(px(if layout.narrow{18.}else{22.})).px(px(layout.main_padding)).pb(px(if layout.narrow{45.}else{60.}))
+                    .child(div().w_full().max_w(px(1140.)).mx_auto()
+                        .when(empty,|d|d.child(div().min_h(window.viewport_size().height-px(150.)).flex().flex_col().items_center().justify_center()
+                            .child(img(assets::EMPTY).w(px(240.)).max_w(relative(0.6)))
+                            .child(label("添加第一个城市",24.,700.).mt(px(18.)).mb(px(7.)))
+                            .child(label("搜索城市或气象站，即可查看实时天气、未来预报与预警。",14.,400.).max_w(px(420.)).mb(px(20.)).text_color(p.muted))
+                            .child(button("empty-add",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).bg(p.accent).text_color(rgb(0xffffff)).child(label("搜索城市",13.,650.)).accessibility_label("搜索城市")
+                                .on_click(cx.listener(|this,_,window,cx|this.open_search(window,cx))))))
+                        .children(weather)
+                        .when(!empty,|d|d.child(weather_view::climate(self.display.weather.as_ref(),p)))
+                        .children(extras))))
+            .when_some(self.display.error.clone().filter(|_|self.display.weather.is_some()),|d,e|d.child(div().absolute().top(px(82.)).left(px((f32::from(window.viewport_size().width)-720.).max(32.)/2.))
+                .w(px((f32::from(window.viewport_size().width)-32.).min(720.))).py(px(11.)).pl(px(16.)).pr(px(12.)).rounded(px(14.))
+                .border_1().border_color(p.warning.opacity(0.52)).bg(legacy_style::mix(p.solid,p.warning,0.09)).flex().gap(px(14.)).items_center()
+                .child(label(e,11.,400.).flex_1().line_height(relative(1.45)))
+                .child(button("banner-retry",p,cx).disabled(closing||loading).px(px(11.)).py(px(7.)).child(label("重试",10.,650.)).accessibility_label("重试")
+                    .on_click(cx.listener(|this,_,_,cx|this.send(Command::Retry,cx))))))
+            .when(self.display.image.id.is_some(),|root|root.child(self.image_viewer(cx)))
     }
 }
 
