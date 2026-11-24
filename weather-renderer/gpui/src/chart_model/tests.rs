@@ -492,3 +492,177 @@ fn daily_narrow_metrics_shared_pan_hit_culling_and_physical_reveal() {
     wheel.reveal(&rows, 0, 200.);
     assert_eq!(wheel.start(&rows), 0.);
 }
+
+// Exercise the same accepted-request seam used by Charts::sync, including
+// coalesced begin/completion publications; no request IDs are manufactured.
+fn daily_default_span_accept(
+    history: &mut History,
+    viewport: &mut Viewport,
+    rows: Vec<DailyTemperaturePoint>,
+    cursor: &str,
+    width: f32,
+) {
+    let previous = history.clone();
+    let request = history.begin().unwrap();
+    history.complete(&request, Ok(page(rows, Some(cursor), true)));
+    assert_eq!(history.accepted_request.as_ref(), Some(&request));
+    viewport.sync_history(&previous, history, width);
+}
+
+#[test]
+fn daily_default_span_preserves_fraction_until_physical_boundary_requires_clamp() {
+    let mut h = history();
+    let mut v = Viewport::default();
+    daily_default_span_accept(&mut h, &mut v, daily_rows(7, 0), "2026-11-01", 200.);
+    v.set(&h.points, 0.25, 200.);
+    let date = v.date.clone();
+    let rows = (1..=31)
+        .map(|day| point(&format!("2026-10-{day:02}"), Some(5.), None, false))
+        .collect();
+    daily_default_span_accept(&mut h, &mut v, rows, "2026-10-01", 200.);
+    assert_eq!(v.intervals, 8.);
+    assert!(!v.explicit_zoom);
+    assert_eq!(v.date, date);
+    assert_eq!(v.fraction, 0.25);
+    assert_eq!(v.start(&h.points), 31.25); // Not reset to default B=29.
+    v.clamp(&h.points, 640.);
+    assert_eq!(v.start(&h.points), 29.); // Boundary exception, not date drift.
+    assert_ne!(v.date, date);
+    assert_eq!(v.fraction, 0.);
+    assert_eq!(v.intervals, 8.);
+    assert!(!v.explicit_zoom);
+}
+
+#[test]
+fn daily_default_span_singleton_tail_normalizes_only_when_real_date_arrives() {
+    let mut h = history();
+    let mut v = Viewport::default();
+    daily_default_span_accept(&mut h, &mut v, daily_rows(1, 0), "2026-11-01", 59.);
+    v.set(&h.points, 1.001, 59.);
+    assert_eq!(v.trailing_intervals, 1);
+    let saved = v.clone();
+    v.sync_history(&h, &h, 59.);
+    assert_eq!(v, saved);
+    // History accepts the page but closes pagination when it adds no earlier date.
+    daily_default_span_accept(
+        &mut h,
+        &mut v,
+        vec![point("2026-11-02", Some(5.), None, true)],
+        "2026-10-31",
+        59.,
+    );
+    assert!(!h.more);
+    assert_eq!(v.intervals, 1.);
+    assert_eq!(v.trailing_intervals, 0);
+    assert_eq!(v.date.as_deref(), Some("2026-11-02"));
+    near(v.fraction, saved.fraction);
+    near(v.start(&h.points), 1.001);
+    assert!(!v.explicit_zoom);
+    v.clamp(&h.points, 640.);
+    assert_eq!(v.start(&h.points), 0.);
+}
+
+#[test]
+fn daily_default_span_noop_zoom_does_not_claim_override_and_limits_stay_fixed() {
+    let mut h = history();
+    let mut v = Viewport::default();
+    v.zoom(&[], 640., DailyZoom::Out);
+    assert_eq!(v, Viewport::default());
+    daily_default_span_accept(&mut h, &mut v, daily_rows(1, 0), "2026-11-01", 640.);
+    let saved = v.clone();
+    for input in [
+        DailyZoom::In,
+        DailyZoom::Pinch(1.),
+        DailyZoom::Pinch(0.),
+        DailyZoom::Pinch(f32::NAN),
+        DailyZoom::Pinch(f32::INFINITY),
+        DailyZoom::Pinch(f32::NEG_INFINITY),
+    ] {
+        v.zoom(&h.points, 640., input);
+        assert_eq!(v, saved);
+    }
+    daily_default_span_accept(
+        &mut h,
+        &mut v,
+        vec![
+            point("2026-10-30", Some(5.), None, false),
+            point("2026-10-31", Some(5.), None, false),
+        ],
+        "2026-10-30",
+        640.,
+    );
+    assert_eq!(v.intervals, 2.); // Still auto after bounded/no-op user inputs.
+    assert!(!v.explicit_zoom);
+    v.zoom(&h.points, 640., DailyZoom::Pinch(-2.)); // Existing divisor floor 0.1.
+    assert_eq!(v.intervals, 20.);
+    assert!(v.explicit_zoom);
+    for _ in 0..10 {
+        v.zoom(&h.points, 640., DailyZoom::Out);
+    }
+    assert_eq!(v.intervals, 60.);
+    let saved = v.clone();
+    v.zoom(&h.points, 640., DailyZoom::Out);
+    v.zoom(&h.points, 640., DailyZoom::Pinch(-0.5));
+    assert_eq!(v, saved);
+    v.zoom(&h.points, 640., DailyZoom::Pinch(f32::MAX));
+    assert_eq!(v.intervals, 1.);
+    assert!(v.explicit_zoom);
+}
+
+#[test]
+fn daily_default_span_sync_failure_rejection_and_existing_generation_reset() {
+    for manual in [false, true] {
+        let mut h = history();
+        let mut v = Viewport::default();
+        daily_default_span_accept(&mut h, &mut v, daily_rows(7, 0), "2026-11-01", 640.);
+        if manual {
+            v.zoom(&h.points, 640., DailyZoom::Out);
+        }
+        let saved = v.clone();
+        for _ in 0..3 {
+            v.sync_history(&h, &h, 640.);
+        }
+        assert_eq!(v, saved);
+        let previous = h.clone();
+        let stale = h.accepted_request.clone().unwrap();
+        let request = h.begin().unwrap();
+        v.sync_history(&previous, &h, 640.);
+        let pending = h.clone();
+        h.complete(&stale, Ok(page(daily_rows(20, 0), None, false)));
+        assert_eq!(h.pending.as_ref(), Some(&request));
+        v.sync_history(&pending, &h, 640.);
+        assert_eq!(v, saved);
+        h.complete(&request, Err("offline fixture".into()));
+        v.sync_history(&pending, &h, 640.);
+        assert_eq!(v, saved);
+        // Even different rows in an unrelated Arc cannot stand in for an
+        // accepted request identity (an adversarial publication, not a new ID).
+        let previous = h.clone();
+        h.points = Arc::new(daily_rows(9, 0));
+        v.sync_history(&previous, &h, 640.);
+        assert_eq!(v, saved);
+        let retry = h.begin().unwrap();
+        let pending = h.clone();
+        h.complete(&retry, Ok(page(daily_rows(9, 0), None, false)));
+        v.sync_history(&pending, &h, 640.);
+        assert_eq!(v.intervals, if manual { 7.5 } else { 7. });
+        assert_eq!(v.explicit_zoom, manual);
+        for station in ["北京", "上海"] {
+            let previous = h.clone();
+            h.reset(Some(station.into()));
+            v.sync_history(&previous, &h, 640.);
+            assert_eq!(v, Viewport::default());
+            let reset = h.clone();
+            h.complete(&retry, Ok(page(daily_rows(20, 0), None, false)));
+            v.sync_history(&reset, &h, 640.);
+            assert_eq!(v, Viewport::default());
+            // No-forecast fallback is the last real point: B=4, E=6, I=2.
+            daily_default_span_accept(&mut h, &mut v, daily_rows(7, 7), "2026-11-01", 640.);
+            assert_eq!(v.intervals, 2.);
+            assert_eq!(v.start(&h.points), 4.);
+            assert!(!v.explicit_zoom);
+            v.zoom(&h.points, 640., DailyZoom::Out);
+            assert!(v.explicit_zoom);
+        }
+    }
+}

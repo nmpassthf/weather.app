@@ -16,7 +16,7 @@ use weather_gui_core::presentation::{
 use weather_schema::PassedWeatherChart;
 
 use crate::{
-    chart_model::{self, DailyMetrics, History, Observation, Viewport, hit, key_index},
+    chart_model::{self, DailyMetrics, DailyZoom, History, Observation, Viewport, hit, key_index},
     runtime_bridge::{DisplayState, Phase},
 };
 
@@ -184,7 +184,6 @@ impl Charts {
         let history_changed = self.history.station != display.history.station
             || self.history.generation != display.history.generation;
         if history_changed {
-            self.viewport = Viewport::default();
             self.recent_selected = None;
             self.daily_inspector = daily::Inspector::default();
             self.hold = None;
@@ -205,9 +204,9 @@ impl Charts {
             .borrow_mut()
             .sync(&self.history, &display.history);
         self.daily_inspector.sync(&display.history.points);
-        self.history = display.history.clone();
         self.viewport
-            .initialize(&self.history.points, self.daily_width());
+            .sync_history(&self.history, &display.history, self.daily_width());
+        self.history = display.history.clone();
         let (rows_changed, cancel_hold) = self.recent_state.sync_inspection(
             display,
             history_changed,
@@ -315,9 +314,9 @@ impl Charts {
         let width = f32::from(self.bounds[1].get().size.width);
         if width > 0. { width } else { 320. }
     }
-    fn clamp_daily_viewport(&mut self) {
+    fn zoom_daily(&mut self, input: DailyZoom) {
         self.viewport
-            .clamp(&self.history.points, self.daily_width());
+            .zoom(&self.history.points, self.daily_width(), input);
     }
     fn reach_past(&self, horizontal_input: Option<f32>, cx: &mut Context<Self>) {
         if history_boundary_request(
@@ -781,9 +780,7 @@ impl Charts {
             }))
             .on_pinch(cx.listener(move |this, e: &PinchEvent, _, cx| {
                 if daily && e.delta.is_finite() {
-                    this.viewport.intervals =
-                        (this.viewport.intervals / (1. + e.delta).max(0.1)).clamp(1., 60.);
-                    this.clamp_daily_viewport();
+                    this.zoom_daily(DailyZoom::Pinch(e.delta));
                     cx.notify();
                     cx.stop_propagation();
                 }
@@ -1187,8 +1184,7 @@ impl Render for Charts {
                             .child("放大")
                             .disabled(daily_empty)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.viewport.intervals = (this.viewport.intervals / 1.25).max(1.);
-                                this.clamp_daily_viewport();
+                                this.zoom_daily(DailyZoom::In);
                                 cx.notify();
                             })),
                     )
@@ -1197,8 +1193,7 @@ impl Render for Charts {
                             .child("缩小")
                             .disabled(daily_empty)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.viewport.intervals = (this.viewport.intervals * 1.25).min(60.);
-                                this.clamp_daily_viewport();
+                                this.zoom_daily(DailyZoom::Out);
                                 cx.notify();
                             })),
                     ),
@@ -1246,6 +1241,203 @@ mod tests {
     use std::sync::Arc;
     use weather_gui_core::GuiEngineEvent;
     use weather_schema::{PassedWeatherChart, StationRef, WeatherSnapshot};
+
+    fn daily_default_span_history() -> (History, History) {
+        let mut h = History::default();
+        h.reset(Some("北京".into()));
+        let before = h.clone();
+        let request = h.begin().unwrap();
+        h.complete(
+            &request,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: (1..=7)
+                    .map(|day| weather_schema::DailyTemperaturePoint {
+                        date: format!("2026-11-{day:02}"),
+                        max_temperature: Some(20.),
+                        min_temperature: Some(-5.),
+                        forecast: true,
+                    })
+                    .collect(),
+                has_more_history: true,
+                next_before_date: Some("2026-11-01".into()),
+            }),
+        );
+        (before, h)
+    }
+    fn daily_default_span_prepend(h: &mut History) {
+        let request = h.begin().unwrap();
+        assert!(request.before.is_some());
+        h.complete(
+            &request,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: (1..=31)
+                    .map(|day| weather_schema::DailyTemperaturePoint {
+                        date: format!("2026-10-{day:02}"),
+                        max_temperature: Some(19.),
+                        min_temperature: Some(-6.),
+                        forecast: false,
+                    })
+                    .collect(),
+                has_more_history: true,
+                next_before_date: Some("2026-10-01".into()),
+            }),
+        );
+        assert_eq!(h.accepted_request.as_ref(), Some(&request));
+    }
+    fn daily_default_span_geometry(h: &History, v: &Viewport, width: f32) -> PlotGeometry {
+        PlotGeometry {
+            bounds: Bounds::new(point(px(0.), px(0.)), size(px(width), px(148.))),
+            start: v.metrics(&h.points, width).clamp_start(v.start(&h.points)),
+            intervals: v.intervals,
+            len: h.points.len(),
+        }
+    }
+
+    #[test]
+    fn daily_default_span_accepted_prepend_clamps_and_cancels_initial_entrance() {
+        let (before, mut h) = daily_default_span_history();
+        let mut v = Viewport::default();
+        let mut entrance = super::daily::Entrance::default();
+        // Same ordering as Charts::sync; begin and completion may be coalesced.
+        entrance.sync(&before, &h);
+        v.sync_history(&before, &h, 640.);
+        assert_eq!(v.intervals, 6.);
+        assert!(!v.explicit_zoom);
+        assert_eq!(h.points.len(), 7);
+        let now = std::time::Instant::now();
+        let extent = crate::chart_model::Extent { min: -6., max: 20. };
+        let g = daily_default_span_geometry(&h, &v, 640.);
+        assert!(entrance.sample(&g, &h.points, extent, now, false).running);
+        let old = h.clone();
+        let anchor = v.date.clone();
+        daily_default_span_prepend(&mut h);
+        assert_eq!(h.points.len(), 38);
+        assert_eq!(h.points.iter().position(|p| p.forecast), Some(31));
+        assert_eq!(v.start(&h.points), 31.); // Date restored before recomputing I.
+        entrance.sync(&old, &h);
+        v.sync_history(&old, &h, 640.);
+        assert_eq!(v.intervals, 8.);
+        assert_eq!(v.start(&h.points), 29.);
+        assert_ne!(v.date, anchor); // Explicit unavoidable physical-extent exception.
+        assert!(!v.explicit_zoom);
+        let g = daily_default_span_geometry(&h, &v, 640.);
+        assert_eq!(f32::from(g.x(31.)), 175.);
+        assert_eq!(
+            pointer_selection(point(g.x(31.), px(50.)), g.bounds, true, &v, &h, 0),
+            Some("2026-11-01".into())
+        );
+        assert!(!entrance.sample(&g, &h.points, extent, now, false).running);
+        let saved = v.clone();
+        for _ in 0..3 {
+            entrance.sync(&h, &h);
+            v.sync_history(&h, &h, 640.);
+            v.clamp(&h.points, 640.); // Ordinary measured render normalization.
+            let g = daily_default_span_geometry(&h, &v, 640.);
+            assert_eq!(f32::from(g.x(31.)), 175.);
+            assert!(!entrance.sample(&g, &h.points, extent, now, false).running);
+            assert_eq!(v, saved);
+        }
+    }
+
+    #[test]
+    fn daily_default_span_all_zoom_inputs_preserve_manual_span_on_prepend_resize() {
+        use super::DailyZoom;
+        for inputs in [
+            [DailyZoom::Out, DailyZoom::In],
+            [DailyZoom::In, DailyZoom::Out],
+            [DailyZoom::Pinch(0.25), DailyZoom::Pinch(-0.2)],
+        ] {
+            let (before, mut h) = daily_default_span_history();
+            let mut v = Viewport::default();
+            v.sync_history(&before, &h, 640.);
+            let initial = v.intervals;
+            v.zoom(&h.points, 640., inputs[0]);
+            assert_ne!(v.intervals, initial); // Real effective prior user zoom.
+            assert!(v.explicit_zoom);
+            v.zoom(&h.points, 640., inputs[1]);
+            assert_eq!(v.intervals, 6.);
+            let date = v.date.clone();
+            let previous = h.clone();
+            daily_default_span_prepend(&mut h);
+            v.sync_history(&previous, &h, 640.);
+            assert_eq!(v.date, date);
+            assert_eq!(v.intervals, 6.);
+            assert_eq!(v.start(&h.points), 31.);
+            let g = daily_default_span_geometry(&h, &v, 640.);
+            assert_eq!(f32::from(g.x(31.)), 30.);
+            assert_eq!(
+                pointer_selection(point(g.x(31.), px(50.)), g.bounds, true, &v, &h, 0),
+                Some("2026-11-01".into())
+            );
+            // Move off the right extent before checking exact resize identity;
+            // boundary starts still obey DailyMetrics' physical f32 clamp.
+            v.pan(&h.points, v.metrics(&h.points, 640.).spacing * 0.75, 640.);
+            assert_eq!(v.start(&h.points), 30.25);
+            let saved = v.clone();
+            for width in [200., 320., 1280., 640.] {
+                v.clamp(&h.points, width);
+                v.sync_history(&h, &h, width);
+                assert_eq!(v, saved);
+            }
+            // Further accepted pagination must keep the override as well.
+            let previous = h.clone();
+            let request = h.begin().unwrap();
+            h.complete(
+                &request,
+                Ok(weather_schema::GetTemperatureHistoryResponse {
+                    points: vec![weather_schema::DailyTemperaturePoint {
+                        date: "2026-09-30".into(),
+                        max_temperature: Some(18.),
+                        min_temperature: None,
+                        forecast: false,
+                    }],
+                    ..Default::default()
+                }),
+            );
+            v.sync_history(&previous, &h, 640.);
+            assert_eq!(v, saved);
+            assert_eq!(v.start(&h.points), 31.25);
+        }
+    }
+
+    #[test]
+    fn daily_default_span_coalesced_generation_page_initializes_without_entrance_replay() {
+        let (before, old) = daily_default_span_history();
+        let mut v = Viewport::default();
+        v.sync_history(&before, &old, 640.);
+        v.zoom(&old.points, 640., super::DailyZoom::Out);
+        assert!(v.explicit_zoom);
+        let mut h = old.clone();
+        h.reset(h.station.clone());
+        let request = h.begin().unwrap();
+        h.complete(
+            &request,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: old.points.as_ref().clone(),
+                has_more_history: true,
+                next_before_date: Some("2026-11-01".into()),
+            }),
+        );
+        daily_default_span_prepend(&mut h);
+        let mut entrance = super::daily::Entrance::default();
+        entrance.sync(&old, &h);
+        v.sync_history(&old, &h, 640.);
+        assert!(!v.explicit_zoom);
+        assert_eq!(v.intervals, 8.);
+        assert_eq!(v.start(&h.points), 29.);
+        let g = daily_default_span_geometry(&h, &v, 640.);
+        assert!(
+            !entrance
+                .sample(
+                    &g,
+                    &h.points,
+                    crate::chart_model::Extent { min: -6., max: 20. },
+                    std::time::Instant::now(),
+                    false
+                )
+                .running
+        );
+    }
 
     // Ordinary CPU tests of the same builders consumed by Charts::render.
     // No App, Window, platform, runtime bridge or graphical harness is created.

@@ -228,16 +228,67 @@ impl DailyMetrics {
         (first.min(end), last.min(end))
     }
 }
+/// Existing daily zoom inputs share limits and effective-change ownership.
+#[derive(Clone, Copy)]
+pub(crate) enum DailyZoom {
+    In,
+    Out,
+    Pinch(f32),
+}
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Viewport {
     pub date: Option<String>,
     pub fraction: f32,
     pub intervals: f32,
+    /// Only an effective user scale change overrides accepted-data defaults.
+    pub explicit_zoom: bool,
     /// Whole intervals beyond the last real date, separate from the [0, 1)
     /// fraction. Narrow singleton content can scroll as far as T=1 (W=60).
     pub trailing_intervals: usize,
 }
 impl Viewport {
+    /// Consume History's accepted identity, never Arc replacement or render count.
+    /// The existing station/generation boundary also retires user zoom ownership.
+    pub fn sync_history(&mut self, previous: &History, next: &History, width: f32) {
+        if previous.station != next.station || previous.generation != next.generation {
+            *self = Self::default();
+        }
+        if next.accepted_request.is_none() || next.accepted_request == previous.accepted_request {
+            return;
+        }
+        if !self.explicit_zoom {
+            self.intervals = Self::default_span(&next.points).1;
+        }
+        self.initialize(&next.points, width);
+        // Keep date + fraction + tail first. A changed span may necessarily
+        // move that anchor only at the existing physical content-extent boundary.
+        self.clamp(&next.points, width);
+    }
+    pub fn zoom(&mut self, points: &[DailyTemperaturePoint], width: f32, input: DailyZoom) {
+        if points.is_empty() {
+            return;
+        }
+        let intervals = match input {
+            DailyZoom::In => (self.intervals / 1.25).max(1.),
+            DailyZoom::Out => (self.intervals * 1.25).min(60.),
+            DailyZoom::Pinch(delta) if delta.is_finite() => {
+                (self.intervals / (1. + delta).max(0.1)).clamp(1., 60.)
+            }
+            DailyZoom::Pinch(_) => return,
+        };
+        if intervals == self.intervals {
+            return;
+        }
+        self.intervals = intervals;
+        self.explicit_zoom = true;
+        self.clamp(points, width);
+    }
+    fn default_span(points: &[DailyTemperaturePoint]) -> (usize, f32) {
+        let last = points.len().saturating_sub(1);
+        let anchor = points.iter().position(|p| p.forecast).unwrap_or(last);
+        let start = anchor.saturating_sub(2);
+        (start, ((anchor + 7).min(last) - start).max(1) as f32)
+    }
     pub fn start(&self, points: &[DailyTemperaturePoint]) -> f32 {
         self.date
             .as_ref()
@@ -288,12 +339,8 @@ impl Viewport {
         if self.date.is_some() {
             return;
         }
-        let anchor = points
-            .iter()
-            .position(|p| p.forecast)
-            .unwrap_or(points.len() - 1);
-        let start = anchor.saturating_sub(2);
-        self.intervals = ((anchor + 7).min(points.len() - 1) - start).max(1) as f32;
+        let (start, intervals) = Self::default_span(points);
+        self.intervals = intervals;
         self.set(points, start as f32, width);
     }
     pub fn reveal(&mut self, points: &[DailyTemperaturePoint], index: usize, width: f32) {
