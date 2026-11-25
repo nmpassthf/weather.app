@@ -100,6 +100,115 @@ mod tests {
 #[cfg(test)]
 mod parity_tests {
     use super::*;
+
+    #[test]
+    fn small_icon_embedded_alpha_survives_small_sizes_and_stroke_overrides() {
+        use resvg::{tiny_skia, usvg};
+        for (name, side, stroke) in [
+            ("theme", 18, None),
+            ("more", 19, None),
+            ("plus", 16, None),
+            ("refresh", 15, None),
+            ("comfort", 14, Some("1.9")),
+            ("air", 14, Some("1.9")),
+            ("warning", 21, Some("1.85")),
+        ] {
+            let bytes = Assets
+                .load(&format!("weather/ui/{name}.svg"))
+                .unwrap()
+                .unwrap();
+            let original = std::str::from_utf8(&bytes).unwrap();
+            let source = match stroke {
+                Some(width) => original.replacen(
+                    "stroke-width=\"1.8\"",
+                    &format!("stroke-width=\"{width}\""),
+                    1,
+                ),
+                None => original.to_owned(),
+            };
+            // Embedded path-only assets, default empty font database; no App,
+            // Window, system font loading, filesystem resolver or network.
+            let tree = usvg::Tree::from_data(source.as_bytes(), &usvg::Options::default()).unwrap();
+            assert_eq!((tree.size().width(), tree.size().height()), (24., 24.));
+            let original_tree = usvg::Tree::from_data(&bytes, &usvg::Options::default()).unwrap();
+            for display_scale in [1, 2] {
+                // Check device-sized masks and GPUI's extra 2x SVG smoothing.
+                for smoothing in [1, 2] {
+                    let pixels = side * display_scale * smoothing;
+                    let raster = |tree: &usvg::Tree| {
+                        let mut pixmap = tiny_skia::Pixmap::new(pixels, pixels).unwrap();
+                        resvg::render(
+                            tree,
+                            tiny_skia::Transform::from_scale(
+                                pixels as f32 / 24.,
+                                pixels as f32 / 24.,
+                            ),
+                            &mut pixmap.as_mut(),
+                        );
+                        pixmap
+                            .pixels()
+                            .iter()
+                            .map(|p| p.alpha())
+                            .collect::<Vec<_>>()
+                    };
+                    let alpha = raster(&tree);
+                    let at = |x: u32, y: u32| alpha[(y * pixels + x) as usize];
+                    let sample = |x: f32, y: f32| {
+                        at(
+                            (x * pixels as f32 / 24.) as u32,
+                            (y * pixels as f32 / 24.) as u32,
+                        )
+                    };
+                    assert!(
+                        alpha.iter().filter(|a| **a > 0).count() > pixels as usize,
+                        "{name}/{pixels}: empty mask"
+                    );
+                    for edge in 0..pixels {
+                        assert_eq!(
+                            (
+                                at(edge, 0),
+                                at(edge, pixels - 1),
+                                at(0, edge),
+                                at(pixels - 1, edge)
+                            ),
+                            (0, 0, 0, 0),
+                            "{name}/{pixels}: clipped edge"
+                        );
+                    }
+                    match name {
+                        "theme" => {
+                            assert!((40..100).contains(&sample(8., 12.)), "partial-opacity half");
+                            assert_eq!(sample(16., 12.), 0, "unfilled half");
+                            assert!(sample(12., 4.) > 0, "circle outline");
+                        }
+                        "more" => {
+                            for x in [5.5, 12., 18.5] {
+                                assert!(sample(x, 12.) > 0, "dot {x}");
+                            }
+                            for x in [8.75, 15.25] {
+                                assert_eq!(sample(x, 12.), 0, "dot gap");
+                            }
+                        }
+                        "plus" => {
+                            for (x, y) in [(12., 7.), (12., 17.), (7., 12.), (17., 12.)] {
+                                assert!(sample(x, y) > 0, "cross arm");
+                            }
+                            assert_eq!(sample(7., 7.), 0, "cross corner");
+                        }
+                        _ => {}
+                    }
+                    if stroke.is_some() {
+                        let sum = |mask: &[u8]| mask.iter().map(|a| u64::from(*a)).sum::<u64>();
+                        assert!(
+                            sum(&alpha) > sum(&raster(&original_tree)),
+                            "{name}/{pixels}: thicker stroke adds coverage"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn production_weather_keys_resolve_and_legacy_icons_are_standalone_svg() {
         for description in [

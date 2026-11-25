@@ -1,7 +1,10 @@
 //! Application-only CSS logical-pixel adapters from Tauri object 3e9ba8c.
 //! No DPI scaling: the viewport is Window::viewport_size, never a card's width.
 use gpui_kit::{
-    component::button::{Button, ButtonCustomVariant, ButtonVariants},
+    component::{
+        Icon,
+        button::{Button, ButtonCustomVariant, ButtonVariants},
+    },
     prelude::*,
     *,
 };
@@ -199,8 +202,9 @@ pub(crate) fn label(value: impl Into<SharedString>, size: f32, weight: f32) -> D
 pub(crate) fn kicker(value: &'static str, palette: Palette) -> Div {
     label(value, 9., 800.).text_color(palette.accent)
 }
-pub(crate) fn icon(name: &'static str, size: f32) -> Svg {
-    let icon = svg()
+pub(crate) fn icon(name: &'static str, size: f32) -> Icon {
+    // Inline RenderOnce inherits the parent tint; raw Svg needs a local color.
+    let icon = Icon::default()
         .path(format!("weather/ui/{name}.svg"))
         .size(px(size))
         .flex_shrink_0();
@@ -225,7 +229,7 @@ pub(crate) fn icon(name: &'static str, size: f32) -> Svg {
         icon
     };
     if name == "warning" {
-        icon.with_transformation(Transformation::translate(point(px(0.), px(-0.25))))
+        icon.transform(Transformation::translate(point(px(0.), px(-0.25))))
     } else {
         icon
     }
@@ -521,6 +525,59 @@ mod tests {
     use weather_gui_core::{ThemePreference, presentation::weather::WeatherAtmosphere};
     // These exercise the production style builders without an App, Window,
     // platform initializer, fixture runner, or graphical test harness.
+    #[test]
+    fn small_icon_inline_render_once_preserves_fixed_layout() {
+        fn inline_child<T: gpui_kit::RenderOnce + gpui_kit::IntoElement>(child: T) {
+            // Construction only: no App/Window or rendering. Inheritance is
+            // resolved by the locked Icon RenderOnce implementation at render.
+            let _ = gpui_kit::div().child(child);
+        }
+        use gpui_kit::ParentElement as _;
+        for (name, side) in [
+            ("theme", 18.),
+            ("more", 19.),
+            ("plus", 16.),
+            ("refresh", 15.),
+            ("comfort", 14.),
+            ("air", 14.),
+            ("warning", 21.),
+        ] {
+            let mut icon: gpui_kit::component::Icon = super::icon(name, side);
+            assert_eq!(icon.style().size.width, Some(px(side).into()));
+            assert_eq!(icon.style().size.height, Some(px(side).into()));
+            assert_eq!(icon.style().flex_shrink, Some(0.));
+            inline_child(icon);
+        }
+    }
+
+    #[test]
+    fn small_icon_raw_svg_requires_local_color_despite_parent_style() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Unknown);
+            for (name, side, control, tint) in [
+                ("theme", 18., ShellControl::Quiet, p.text),
+                ("more", 19., ShellControl::Quiet, p.text),
+                ("plus", 16., ShellControl::AddStation, p.muted),
+                ("refresh", 15., ShellControl::Refresh, p.accent),
+            ] {
+                let mut parent = shell_button_style(name.into(), p, control).text_color(tint);
+                assert_eq!(parent.style().text.color, Some(tint));
+                let mut raw = gpui_kit::svg()
+                    .path(format!("weather/ui/{name}.svg"))
+                    .size(px(side))
+                    .flex_shrink_0();
+                // Svg::paint tests this local option before asset lookup. This
+                // reproduces its gate, not native rendering or Icon inheritance.
+                assert_eq!(raw.style().text.color, None);
+                assert_eq!(raw.text_color(tint).style().text.color, Some(tint));
+            }
+            assert_eq!(
+                ShellControl::AddStation.hover_style(p).text.color,
+                Some(p.accent)
+            );
+        }
+    }
+
     #[test]
     fn hero_refresh_production_style_and_focus_boundary() {
         for dark in [false, true] {

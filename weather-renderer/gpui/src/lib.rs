@@ -356,9 +356,9 @@ impl Render for Preview {
                                 "refresh-spin",
                                 Animation::new(std::time::Duration::from_millis(720)).repeat(),
                                 |icon, progress| {
-                                    icon.with_transformation(Transformation::rotate(
-                                        gpui_kit::Radians(progress * std::f32::consts::TAU),
-                                    ))
+                                    icon.transform(Transformation::rotate(gpui_kit::Radians(
+                                        progress * std::f32::consts::TAU,
+                                    )))
                                 },
                             )
                             .into_any_element()
