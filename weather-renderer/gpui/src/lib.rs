@@ -88,6 +88,8 @@ struct Preview {
     display: DisplayState,
     charts: Entity<chart_view::Charts>,
     page_scroll: ScrollHandle,
+    #[cfg(feature = "gui-fixtures")]
+    fixture_section: Option<fixtures::DailyPosition>,
     image_buttons: std::collections::HashMap<String, FocusHandle>,
     image_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     image_scale: f32,
@@ -234,11 +236,18 @@ impl Preview {
             "preview-initial revision={} phase={:?} fixture={}",
             display.trace_revision, display.phase, display.fixture
         ));
+        let page_scroll = ScrollHandle::new();
+        #[cfg(feature = "gui-fixtures")]
+        let fixture_section = fixtures::DailyPosition::new(&mode, &page_scroll, || {
+            std::env::var_os("WEATHER_GPUI_FIXTURE_SECTION")
+        });
         Self {
             mode,
             display,
             charts,
-            page_scroll: ScrollHandle::new(),
+            page_scroll,
+            #[cfg(feature = "gui-fixtures")]
+            fixture_section,
             image_buttons: std::collections::HashMap::new(),
             image_bounds: std::rc::Rc::new(std::cell::Cell::new(Bounds::default())),
             image_scale: 1.,
@@ -382,6 +391,10 @@ impl Render for Preview {
                 refresh,
                 chart_view::RecentChart(self.charts.clone()).into_any_element(),
                 self.charts.clone().into_any_element(),
+                #[cfg(feature = "gui-fixtures")]
+                self.fixture_section
+                    .as_ref()
+                    .and_then(|section| section.for_display(&self.display)),
             ))
         };
         let extras = if empty {

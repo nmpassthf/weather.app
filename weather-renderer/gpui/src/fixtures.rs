@@ -5,6 +5,87 @@ use weather_schema::{
     AppConfig, DailyTemperaturePoint, StationConfig, StationRef, WeatherSnapshot,
 };
 
+/// Initial fixture viewport only: owned by Preview alongside its existing page
+/// handle, not by DisplayState (retry/selection must not re-arm positioning).
+#[derive(Clone)]
+pub(crate) struct DailyPosition {
+    page: gpui_kit::ScrollHandle,
+    anchor: gpui_kit::ScrollAnchor,
+    pending: std::rc::Rc<std::cell::Cell<bool>>,
+}
+impl DailyPosition {
+    pub(crate) fn new(
+        mode: &crate::RunMode,
+        page: &gpui_kit::ScrollHandle,
+        read_option: impl FnOnce() -> Option<std::ffi::OsString>,
+    ) -> Option<Self> {
+        // Do not even read the test option in Production, including fixture builds.
+        if !matches!(mode, crate::RunMode::Fixture(_))
+            || read_option().as_deref() != Some(std::ffi::OsStr::new("daily"))
+        {
+            return None;
+        }
+        Some(Self {
+            page: page.clone(),
+            anchor: gpui_kit::ScrollAnchor::for_handle(page.clone()),
+            pending: std::rc::Rc::new(std::cell::Cell::new(true)),
+        })
+    }
+
+    pub(crate) fn for_display(&self, display: &DisplayState) -> Option<Self> {
+        (self.pending.get() && display.phase == Phase::Ready && display.weather.is_some())
+            .then(|| self.clone())
+    }
+
+    fn take_request(
+        &self,
+        viewport: gpui_kit::Bounds<gpui_kit::Pixels>,
+        chart: Option<gpui_kit::Bounds<gpui_kit::Pixels>>,
+    ) -> bool {
+        let valid = |bounds: gpui_kit::Bounds<gpui_kit::Pixels>| {
+            let values = [
+                f32::from(bounds.origin.x),
+                f32::from(bounds.origin.y),
+                f32::from(bounds.size.width),
+                f32::from(bounds.size.height),
+            ];
+            values.iter().all(|v| v.is_finite()) && values[2] > 0. && values[3] > 0.
+        };
+        valid(viewport) && chart.is_some_and(valid) && self.pending.replace(false)
+    }
+
+    pub(crate) fn attach(self, slot: gpui_kit::Div) -> gpui_kit::Stateful<gpui_kit::Div> {
+        use gpui_kit::{InteractiveElement, StatefulInteractiveElement};
+        let anchor = self.anchor.clone();
+        slot.on_children_prepainted(move |children, window, cx| {
+            // The daily slot's anchor and its child geometry have now prepainted;
+            // weather-scroll has already measured its viewport. Invalid geometry
+            // requests no frame. Ordinary renders may try again, without a loop.
+            if self.take_request(self.page.bounds(), children.first().copied()) {
+                crate::trace_event(format_args!(
+                    "fixture-section request=daily viewport={:?} chart={:?}",
+                    self.page.bounds(),
+                    children.first()
+                ));
+                // Public ScrollAnchor defers the offset until after this frame.
+                // Queue exactly one following refresh so normal Div prepaint
+                // clamps it. Neither callback re-arms or schedules itself.
+                self.anchor.scroll_to(window, cx);
+                let page = self.page.clone();
+                window.on_next_frame(move |window, _| {
+                    crate::trace_event(format_args!(
+                        "fixture-section offset-set=daily offset={:?} (before normal clamp)",
+                        page.offset()
+                    ));
+                    window.refresh();
+                });
+            }
+        })
+        .id("daily-chart-slot")
+        .anchor_scroll(Some(anchor))
+    }
+}
+
 #[derive(Clone)]
 pub struct Scenario {
     name: String,
@@ -196,6 +277,114 @@ impl Scenario {
         if !unchanged {
             state.error = Some("夹具仅展示所选场景快照，不查询其他站点".into());
         }
+    }
+}
+
+#[cfg(test)]
+mod fixture_position_tests {
+    use super::*;
+    use crate::RunMode;
+    use gpui_kit::{Bounds, ScrollHandle, point, px, size};
+
+    fn geometry() -> Bounds<gpui_kit::Pixels> {
+        Bounds::new(point(px(-10.), px(0.)), size(px(700.), px(320.)))
+    }
+
+    fn position(page: &ScrollHandle) -> DailyPosition {
+        DailyPosition::new(
+            &RunMode::Fixture(Scenario::load("normal").unwrap()),
+            page,
+            || Some("daily".into()),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn production_never_consumes_option_or_changes_page_offset() {
+        let page = ScrollHandle::new();
+        page.set_offset(point(px(0.), px(-42.)));
+        assert!(
+            DailyPosition::new(&RunMode::Production, &page, || {
+                panic!("Production must not read fixture positioning options")
+            })
+            .is_none()
+        );
+        assert_eq!(page.offset(), point(px(0.), px(-42.)));
+    }
+
+    #[test]
+    fn only_exact_daily_opt_in_arms_fixture_without_mutating_data_or_scroll() {
+        let scenario = Scenario::load("normal").unwrap();
+        let before = format!("{:?}", scenario.state().unwrap());
+        let mode = RunMode::Fixture(scenario.clone());
+        let page = ScrollHandle::new();
+        for option in [
+            None,
+            Some(""),
+            Some("unknown"),
+            Some("Daily"),
+            Some("daily "),
+        ] {
+            assert!(DailyPosition::new(&mode, &page, || option.map(Into::into)).is_none());
+            assert_eq!(page.offset(), point(px(0.), px(0.)));
+        }
+        assert!(DailyPosition::new(&mode, &page, || Some("daily".into())).is_some());
+        assert_eq!(page.offset(), point(px(0.), px(0.)));
+        assert_eq!(format!("{:?}", scenario.state().unwrap()), before);
+        assert_eq!(scenario.state().unwrap().history.points.len(), 40);
+    }
+
+    #[test]
+    fn waits_for_ready_snapshot_and_valid_prepaint_geometry() {
+        let section = position(&ScrollHandle::new());
+        let mut display = Scenario::load("normal").unwrap().state().unwrap();
+        for phase in [Phase::Loading, Phase::Failed, Phase::Closing, Phase::Closed] {
+            display.phase = phase;
+            assert!(section.for_display(&display).is_none());
+        }
+        display.phase = Phase::Ready;
+        let weather = display.weather.take();
+        assert!(section.for_display(&display).is_none());
+        display.weather = weather;
+        assert!(section.for_display(&display).is_some());
+        let good = geometry();
+        assert!(!section.take_request(good, None));
+        for bad in [
+            Bounds::default(),
+            Bounds::new(good.origin, size(px(0.), px(100.))),
+            Bounds::new(good.origin, size(px(100.), px(-1.))),
+            Bounds::new(point(px(f32::NAN), px(0.)), good.size),
+            Bounds::new(good.origin, size(px(f32::INFINITY), px(100.))),
+        ] {
+            assert!(!section.take_request(bad, Some(good)));
+            assert!(!section.take_request(good, Some(bad)));
+            assert!(section.for_display(&display).is_some());
+        }
+        assert!(section.take_request(good, Some(good)));
+        assert!(!section.take_request(good, Some(good)));
+    }
+
+    #[test]
+    fn one_shot_is_shared_across_renders_and_resets_only_with_preview_lifetime() {
+        let page = ScrollHandle::new();
+        let section = position(&page);
+        let scenario = Scenario::load("normal").unwrap();
+        let mut display = scenario.state().unwrap();
+        let first_render = section.for_display(&display).unwrap();
+        let another_render = section.for_display(&display).unwrap();
+        assert!(first_render.take_request(geometry(), Some(geometry())));
+        assert!(!another_render.take_request(geometry(), Some(geometry())));
+        for command in [Command::Retry, Command::Reload, Command::Restart] {
+            scenario.command(&mut display, command);
+            assert!(section.for_display(&display).is_none());
+        }
+        // A new Preview constructs a new page handle and one-shot; no global flag.
+        let new_page = ScrollHandle::new();
+        let new_section = position(&new_page);
+        assert!(new_section.for_display(&display).is_some());
+        assert!(new_section.take_request(geometry(), Some(geometry())));
+        assert_eq!(new_page.offset(), point(px(0.), px(0.)));
+        assert!(DailyPosition::new(&RunMode::Fixture(scenario), &new_page, || None).is_none());
     }
 }
 

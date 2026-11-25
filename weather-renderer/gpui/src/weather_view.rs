@@ -644,7 +644,16 @@ pub(crate) fn render(
     refresh: AnyElement,
     recent_chart: AnyElement,
     charts: AnyElement,
+    #[cfg(feature = "gui-fixtures")] fixture_section: Option<crate::fixtures::DailyPosition>,
 ) -> Div {
+    let daily_slot = div().min_w_0().mt(px(14.)).child(charts);
+    #[cfg(feature = "gui-fixtures")]
+    let daily_slot = match fixture_section {
+        Some(section) => section.attach(daily_slot),
+        None => daily_slot.id("daily-chart-slot"),
+    };
+    #[cfg(not(feature = "gui-fixtures"))]
+    let daily_slot = daily_slot.id("daily-chart-slot");
     let description = description(snapshot);
     let real = snapshot.and_then(|s| s.real.as_ref());
     let comfort = [
@@ -1095,13 +1104,7 @@ pub(crate) fn render(
                 .child(div().id("recent-chart-slot").min_w_0().child(recent_chart)),
         )
         // Daily history keeps its existing full-width viewport and paging entity.
-        .child(
-            div()
-                .id("daily-chart-slot")
-                .min_w_0()
-                .mt(px(14.))
-                .child(charts),
-        )
+        .child(daily_slot)
 }
 pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
     let climate = cards(snapshot)
