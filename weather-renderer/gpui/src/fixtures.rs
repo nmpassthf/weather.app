@@ -85,6 +85,13 @@ impl Scenario {
                 .expect("normal P0 radar");
             radar.image_resource_id = self.data["resource_id"].as_str().map(str::to_owned);
         }
+        if let Some(snapshot) = &state.weather
+            && let Some(station) = &snapshot.station
+        {
+            state
+                .summaries
+                .insert(station.name.clone(), snapshot.clone());
+        }
         Ok(state)
     }
     pub(crate) fn search_delay(&self, query: &str) -> std::time::Duration {
@@ -163,9 +170,106 @@ impl Scenario {
                 .logs
                 .push("FIXTURE · 所有操作仅在内存中；不打开配置、cache、DB或引擎".into()),
             Command::History | Command::Hidden(_) => {}
-            Command::Select(_) | Command::RestoreSelection(_) => {
-                state.error = Some("夹具仅展示所选场景快照，不查询其他站点".into());
+            Command::Select(station) => self.select(state, Some(&station)),
+            Command::RestoreSelection(station) => self.select(state, station.as_deref()),
+        }
+    }
+    fn select(&self, state: &mut DisplayState, station: Option<&str>) {
+        // Only an already displayed snapshot is a proven no-op. Other selections
+        // (including an empty restore) retain the existing unsupported feedback.
+        let unchanged = station.is_some()
+            && station == state.station.as_deref()
+            && state
+                .weather
+                .as_ref()
+                .and_then(|w| w.station.as_ref())
+                .is_some_and(|s| Some(s.name.as_str()) == station);
+        crate::trace_event(format_args!(
+            "fixture-selection revision={} outcome={}",
+            state.trace_revision,
+            if unchanged {
+                "unchanged-snapshot"
+            } else {
+                "unsupported"
+            }
+        ));
+        if !unchanged {
+            state.error = Some("夹具仅展示所选场景快照，不查询其他站点".into());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fixture_summaries_contain_only_the_embedded_selected_snapshot() {
+        for case in ["normal", "all-missing", "empty-stations", "corrupt-radar"] {
+            let state = Scenario::load(case).unwrap().state().unwrap();
+            if let Some(snapshot) = &state.weather {
+                let station = snapshot.station.as_ref().unwrap();
+                assert_eq!(state.summaries.len(), 1, "{case}");
+                assert_eq!(state.summaries.get(&station.name), Some(snapshot), "{case}");
+                for configured in &state.config.as_ref().unwrap().stations {
+                    if configured.name != station.name {
+                        assert!(!state.summaries.contains_key(&configured.name), "{case}");
+                    }
+                }
+            } else {
+                assert!(state.summaries.is_empty(), "{case}");
             }
         }
+    }
+
+    #[test]
+    fn fixture_current_snapshot_select_and_restore_are_idempotent() {
+        for case in ["normal", "refresh-failure", "engine-disconnected"] {
+            let scenario = Scenario::load(case).unwrap();
+            let mut state = scenario.state().unwrap();
+            let station = state.station.clone().unwrap();
+            let before = format!("{state:?}");
+            scenario.command(&mut state, Command::Select(station.clone()));
+            assert_eq!(format!("{state:?}"), before, "{case}");
+            scenario.command(&mut state, Command::RestoreSelection(Some(station)));
+            assert_eq!(format!("{state:?}"), before, "{case}");
+        }
+    }
+
+    #[test]
+    fn fixture_unsupported_selection_still_warns_without_replacing_weather() {
+        let scenario = Scenario::load("normal").unwrap();
+        for command in [
+            Command::Select("上海-上海市".into()),
+            Command::RestoreSelection(Some("上海-上海市".into())),
+            Command::RestoreSelection(None),
+        ] {
+            let mut state = scenario.state().unwrap();
+            let before = state.clone();
+            scenario.command(&mut state, command);
+            assert_eq!(
+                state.error.as_deref(),
+                Some("夹具仅展示所选场景快照，不查询其他站点")
+            );
+            assert_eq!(state.station, before.station);
+            assert_eq!(state.weather, before.weather);
+            assert_eq!(state.summaries, before.summaries);
+            assert_eq!(state.weather_event_revision, before.weather_event_revision);
+            assert_eq!(state.history.points, before.history.points);
+            let error = state.error.clone();
+            scenario.command(&mut state, Command::Select(before.station.unwrap()));
+            assert_eq!(
+                state.error, error,
+                "a same-station click must not clear feedback"
+            );
+        }
+        let mut state = scenario.state().unwrap();
+        let station = state.station.clone().unwrap();
+        state.weather = None;
+        scenario.command(&mut state, Command::Select(station));
+        assert!(
+            state.error.is_some(),
+            "no snapshot is not an idempotent selection"
+        );
     }
 }

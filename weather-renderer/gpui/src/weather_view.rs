@@ -626,10 +626,19 @@ fn forecast_days(
     }
 }
 
+fn observation_badge(fixture: bool) -> &'static str {
+    if fixture {
+        "合成夹具 / 非实时"
+    } else {
+        "OBS / LIVE"
+    }
+}
+
 pub(crate) fn render(
     snapshot: Option<&WeatherSnapshot>,
     station: Option<&str>,
     loading: bool,
+    fixture: bool,
     layout: Layout,
     p: Palette,
     refresh: AnyElement,
@@ -694,7 +703,7 @@ pub(crate) fn render(
                     .absolute()
                     .top(px(if layout.compact { 16. } else { 21. }))
                     .right(px(if layout.compact { 18. } else { 24. }))
-                    .child(label("OBS / LIVE", 8., 780.).text_color(mix(
+                    .child(label(observation_badge(fixture), 8., 780.).text_color(mix(
                         p.weather_accent,
                         p.muted,
                         0.35,
@@ -1117,6 +1126,11 @@ pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fixture_observation_badge_is_explicitly_synthetic_and_not_live() {
+        assert_eq!(super::observation_badge(true), "合成夹具 / 非实时");
+        assert_eq!(super::observation_badge(false), "OBS / LIVE");
+    }
     use super::{cards, number};
     use weather_schema::WeatherSnapshot;
     #[test]

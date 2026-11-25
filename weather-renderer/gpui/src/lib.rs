@@ -55,11 +55,30 @@ impl RunMode {
 
 gpui_kit::actions!(weather_gpui, [Quit]);
 
-// Opt-in local diagnostics: correlate real bridge delivery with actual render.
+// Opt-in local diagnostics: render calls are not paint/presentation acknowledgments.
 // Never changes scheduling, visibility, weather data or native permissions.
 fn trace_ui() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var_os("WEATHER_GPUI_TRACE").is_some())
+}
+
+fn trace_event(event: std::fmt::Arguments<'_>) {
+    if !trace_ui() {
+        return;
+    }
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let elapsed = START.get_or_init(std::time::Instant::now).elapsed();
+    // Wall-clock samples allow an external capture controller to align its own
+    // monotonic brackets; mono_us is process-relative, not a shared clock epoch.
+    let unix_us = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_micros();
+    eprintln!(
+        "weather-gpui: mono_us={} unix_us={} {event}",
+        elapsed.as_micros(),
+        unix_us
+    );
 }
 
 use assets::Assets;
@@ -90,6 +109,10 @@ struct Preview {
 }
 impl Preview {
     fn new(runtime: Handle, mode: RunMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        trace_event(format_args!(
+            "preview-new fixture={}",
+            !matches!(mode, RunMode::Production)
+        ));
         let (bridge, mut updates) = Bridge::start(runtime, mode.clone());
         #[cfg(target_os = "macos")]
         native_quit::set_close_signal(bridge.close.clone());
@@ -121,14 +144,14 @@ impl Preview {
         });
         let task = cx.spawn(async move |weak, cx| {
             while let Some(display) = updates.next().await {
-                if trace_ui() {
-                    eprintln!(
-                        "weather-gpui: watch phase={:?} station={:?} observed={}",
-                        display.phase,
-                        display.station,
-                        display.weather.as_ref().is_some_and(|w| w.real.is_some())
-                    );
-                }
+                trace_event(format_args!(
+                    "watch revision={} phase={:?} fixture={} observed={} error={}",
+                    display.trace_revision,
+                    display.phase,
+                    display.fixture,
+                    display.weather.as_ref().is_some_and(|w| w.real.is_some()),
+                    display.error.is_some()
+                ));
                 let closed = display.phase == Phase::Closed;
                 // Async entity updates do not flush GPUI effects on their own.
                 let applied = cx.update(|app| {
@@ -153,14 +176,15 @@ impl Preview {
                         }
                         this.charts
                             .update(cx, |charts, cx| charts.sync(&display, cx));
-                        if trace_ui() {
-                            eprintln!(
-                                "weather-gpui: apply id={:?} phase={:?} station={:?}",
-                                cx.entity_id(),
-                                display.phase,
-                                display.station
-                            );
-                        }
+                        trace_event(format_args!(
+                            "apply id={:?} revision={} phase={:?} fixture={} observed={} error={}",
+                            cx.entity_id(),
+                            display.trace_revision,
+                            display.phase,
+                            display.fixture,
+                            display.weather.as_ref().is_some_and(|w| w.real.is_some()),
+                            display.error.is_some()
+                        ));
                         this.display = display;
                         if changed_theme {
                             this.apply_theme(cx);
@@ -206,6 +230,10 @@ impl Preview {
             fixture: !matches!(mode, RunMode::Production),
             ..Default::default()
         };
+        trace_event(format_args!(
+            "preview-initial revision={} phase={:?} fixture={}",
+            display.trace_revision, display.phase, display.fixture
+        ));
         Self {
             mode,
             display,
@@ -243,7 +271,16 @@ impl Preview {
             ThemePreference::Dark => Theme::change(ThemeMode::Dark, None, cx),
         }
     }
+    #[track_caller]
     fn send(&mut self, command: Command, cx: &mut Context<Self>) {
+        trace_event(format_args!(
+            "preview-command name={} origin={} revision={} same_selected={:?} closing={}",
+            command.trace_name(),
+            std::panic::Location::caller(),
+            self.display.trace_revision,
+            command.matches_selection(&self.display),
+            matches!(self.display.phase, Phase::Closing | Phase::Closed)
+        ));
         if matches!(self.display.phase, Phase::Closing | Phase::Closed) {
             return;
         }
@@ -268,6 +305,7 @@ fn connection_pill(display: &DisplayState, p: legacy_style::Palette) -> (&'stati
     match display.phase {
         Phase::Closing => ("正在关闭", p.muted),
         Phase::Closed => ("已关闭", p.muted),
+        _ if display.fixture => ("合成夹具 · 非实时", p.muted),
         _ => match display.connection.as_str() {
             "connected" => ("已连接", p.success),
             "failed" => ("连接失败", p.danger),
@@ -279,19 +317,19 @@ fn connection_pill(display: &DisplayState, p: legacy_style::Palette) -> (&'stati
 }
 impl Render for Preview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if trace_ui() {
-            eprintln!(
-                "weather-gpui: render id={:?} phase={:?} station={:?} observed={} visibility={:?}",
-                cx.entity_id(),
-                self.display.phase,
-                self.display.station,
-                self.display
-                    .weather
-                    .as_ref()
-                    .is_some_and(|w| w.real.is_some()),
-                window.visibility()
-            );
-        }
+        trace_event(format_args!(
+            "render-call id={:?} revision={} phase={:?} fixture={} observed={} error={} visibility={:?}",
+            cx.entity_id(),
+            self.display.trace_revision,
+            self.display.phase,
+            self.display.fixture,
+            self.display
+                .weather
+                .as_ref()
+                .is_some_and(|w| w.real.is_some()),
+            self.display.error.is_some(),
+            window.visibility()
+        ));
         use legacy_style::{Layout, Palette, ShellControl, button, icon, label, shell_button};
         let closing = matches!(self.display.phase, Phase::Closing | Phase::Closed);
         let loading = self.display.phase == Phase::Loading;
@@ -338,6 +376,7 @@ impl Render for Preview {
                 self.display.weather.as_ref(),
                 self.display.station.as_deref(),
                 loading,
+                self.display.fixture,
                 layout,
                 p,
                 refresh,
@@ -501,6 +540,29 @@ mod projection_fix_tests {
                         (text, color),
                         "connection={connection}, ready={ready}, dark={dark}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fixture_connection_pill_is_non_live_without_changing_close_status() {
+        for dark in [false, true] {
+            let p = Palette::new(dark, WeatherAtmosphere::Unknown);
+            for connection in ["连接中", "FIXTURE · normal · 无生产连接", "connected"] {
+                let mut state = DisplayState {
+                    fixture: true,
+                    connection: connection.into(),
+                    ..Default::default()
+                };
+                for phase in [Phase::Loading, Phase::Ready, Phase::Failed] {
+                    state.phase = phase;
+                    assert_eq!(connection_pill(&state, p), ("合成夹具 · 非实时", p.muted));
+                }
+                for (phase, text) in [(Phase::Closing, "正在关闭"), (Phase::Closed, "已关闭")]
+                {
+                    state.phase = phase;
+                    assert_eq!(connection_pill(&state, p), (text, p.muted));
                 }
             }
         }
