@@ -144,6 +144,8 @@ impl Preview {
                 Theme::sync_system_appearance(Some(window), cx);
             }
         });
+        #[cfg(feature = "gui-fixtures")]
+        let mut ready_trace = fixtures::FirstReadyTrace::new(&mode, trace_ui());
         let task = cx.spawn(async move |weak, cx| {
             while let Some(display) = updates.next().await {
                 trace_event(format_args!(
@@ -155,6 +157,8 @@ impl Preview {
                     display.error.is_some()
                 ));
                 let closed = display.phase == Phase::Closed;
+                #[cfg(feature = "gui-fixtures")]
+                let ready_completion = ready_trace.take(weak.entity_id(), &display);
                 // Async entity updates do not flush GPUI effects on their own.
                 let applied = cx.update(|app| {
                     weak.update(app, |this, cx| {
@@ -193,8 +197,17 @@ impl Preview {
                         }
                         cx.notify();
                         cx.refresh_windows();
+                        #[cfg(feature = "gui-fixtures")]
+                        if let Some(completion) = &ready_completion {
+                            trace_event(format_args!("{}", completion.apply_body_done()));
+                        }
                     })
                 });
+                #[cfg(feature = "gui-fixtures")]
+                if let Some(completion) = &ready_completion {
+                    // AsyncApp::update returns weak.update's Result<()> unchanged.
+                    trace_event(format_args!("{}", completion.update_returned(&applied)));
+                }
                 if applied.is_err() {
                     break;
                 }

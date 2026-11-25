@@ -5,6 +5,57 @@ use weather_schema::{
     AppConfig, DailyTemperaturePoint, StationConfig, StationRef, WeatherSnapshot,
 };
 
+/// Completion diagnostics live in Preview's retained update task, not DisplayState:
+/// retries/reloads cannot re-arm them, and render never consumes the allowance.
+pub(crate) struct FirstReadyTrace {
+    pending: bool,
+}
+impl FirstReadyTrace {
+    pub(crate) fn new(mode: &crate::RunMode, trace_enabled: bool) -> Self {
+        Self {
+            pending: matches!(mode, crate::RunMode::Fixture(_)) && trace_enabled,
+        }
+    }
+
+    pub(crate) fn take(
+        &mut self,
+        entity: gpui_kit::EntityId,
+        display: &DisplayState,
+    ) -> Option<ReadyCompletion> {
+        if !self.pending || display.phase != Phase::Ready {
+            return None;
+        }
+        // Consume before updating, including when the weak entity update fails.
+        self.pending = false;
+        Some(ReadyCompletion {
+            entity,
+            revision: display.trace_revision,
+        })
+    }
+}
+
+pub(crate) struct ReadyCompletion {
+    entity: gpui_kit::EntityId,
+    revision: u64,
+}
+impl ReadyCompletion {
+    pub(crate) fn apply_body_done(&self) -> String {
+        format!(
+            "ready-apply-body-done id={:?} revision={}",
+            self.entity, self.revision
+        )
+    }
+
+    pub(crate) fn update_returned(&self, applied: &anyhow::Result<()>) -> String {
+        format!(
+            "ready-update-returned id={:?} revision={} weak_update_ok={}",
+            self.entity,
+            self.revision,
+            applied.is_ok()
+        )
+    }
+}
+
 /// Initial fixture viewport only: owned by Preview alongside its existing page
 /// handle, not by DisplayState (retry/selection must not re-arm positioning).
 #[derive(Clone)]
@@ -277,6 +328,92 @@ impl Scenario {
         if !unchanged {
             state.error = Some("夹具仅展示所选场景快照，不查询其他站点".into());
         }
+    }
+}
+
+#[cfg(test)]
+mod ready_completion_tests {
+    use super::*;
+    use crate::RunMode;
+
+    #[test]
+    fn gate_uses_actual_run_mode_and_existing_trace_policy() {
+        let scenario = Scenario::load("normal").unwrap();
+        let mut display = scenario.state().unwrap();
+        let entity = gpui_kit::EntityId::from(1);
+        for trace_enabled in [false, true] {
+            let mut production = FirstReadyTrace::new(&RunMode::Production, trace_enabled);
+            assert!(display.fixture);
+            assert!(production.take(entity, &display).is_none());
+        }
+        let mode = RunMode::Fixture(scenario);
+        let mut tracing_off = FirstReadyTrace::new(&mode, false);
+        assert!(tracing_off.take(entity, &display).is_none());
+        assert!(tracing_off.take(entity, &display).is_none());
+        // Display flags are not an authority for the actual run mode.
+        display.fixture = false;
+        let mut tracing_on = FirstReadyTrace::new(&mode, true);
+        assert!(tracing_on.take(entity, &display).is_some());
+    }
+
+    #[test]
+    fn first_ready_pair_keeps_the_same_entity_and_revision() {
+        let scenario = Scenario::load("normal").unwrap();
+        let mut display = scenario.state().unwrap();
+        let mut trace = FirstReadyTrace::new(&RunMode::Fixture(scenario), true);
+        let entity = gpui_kit::EntityId::from(7);
+        for phase in [Phase::Loading, Phase::Failed, Phase::Closing, Phase::Closed] {
+            display.phase = phase;
+            assert!(trace.take(entity, &display).is_none());
+        }
+        display.phase = Phase::Ready;
+        display.trace_revision = 42;
+        let completion = trace.take(entity, &display).unwrap();
+        // Later state changes cannot rewrite the already-consumed correlation.
+        display.trace_revision = 43;
+        assert!(trace.take(gpui_kit::EntityId::from(8), &display).is_none());
+        assert_eq!(
+            completion.apply_body_done(),
+            format!("ready-apply-body-done id={entity:?} revision=42")
+        );
+        assert_eq!(
+            completion.update_returned(&Ok(())),
+            format!("ready-update-returned id={entity:?} revision=42 weak_update_ok=true")
+        );
+    }
+
+    #[test]
+    fn ready_completion_does_not_rearm_on_replay_or_repeat() {
+        let scenario = Scenario::load("normal").unwrap();
+        let mode = RunMode::Fixture(scenario.clone());
+        let mut trace = FirstReadyTrace::new(&mode, true);
+        let entity = gpui_kit::EntityId::from(1);
+        let mut display = scenario.state().unwrap();
+        assert!(trace.take(entity, &display).is_some());
+        assert!(trace.take(entity, &display).is_none());
+        for command in [Command::Retry, Command::Reload, Command::Restart] {
+            scenario.command(&mut display, command);
+            assert_eq!(display.phase, Phase::Ready);
+            assert!(trace.take(entity, &display).is_none());
+        }
+        let mut new_preview_trace = FirstReadyTrace::new(&mode, true);
+        assert!(new_preview_trace.take(entity, &display).is_some());
+    }
+
+    #[test]
+    fn returned_error_is_reported_without_details_or_rearming() {
+        let scenario = Scenario::load("normal").unwrap();
+        let display = scenario.state().unwrap();
+        let mut trace = FirstReadyTrace::new(&RunMode::Fixture(scenario), true);
+        let entity = gpui_kit::EntityId::from(1);
+        let completion = trace.take(entity, &display).unwrap();
+        let applied = Err(anyhow::anyhow!("entity released; detail must not be logged"));
+        assert_eq!(
+            completion.update_returned(&applied),
+            format!("ready-update-returned id={entity:?} revision=0 weak_update_ok=false")
+        );
+        assert!(applied.is_err());
+        assert!(trace.take(entity, &display).is_none());
     }
 }
 
