@@ -39,6 +39,11 @@ pub(crate) struct ReadyCompletion {
     revision: u64,
 }
 impl ReadyCompletion {
+    #[cfg(feature = "gui-fixture-profiler")]
+    pub(crate) fn correlation(&self) -> (gpui_kit::EntityId, u64) {
+        (self.entity, self.revision)
+    }
+
     pub(crate) fn apply_body_done(&self) -> String {
         format!(
             "ready-apply-body-done id={:?} revision={}",

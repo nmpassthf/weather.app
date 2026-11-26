@@ -15,6 +15,8 @@ tui = ["dep:weather-tui"]
 gui = ["gui-tauri"]
 gui-gpui = ["dep:weather-gpui"]
 gui-fixtures = ["gui-gpui", "weather-gpui/gui-fixtures"]
+# Explicit diagnostic opt-in; ordinary fixture and production selections are unchanged.
+gui-fixture-profiler = ["gui-fixtures", "weather-gpui/gui-fixture-profiler"]
 gui-tauri = [
   "dep:prost",
   "dep:serde",

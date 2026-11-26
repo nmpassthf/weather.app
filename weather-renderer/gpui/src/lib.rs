@@ -3,6 +3,8 @@ mod assets;
 mod chart_model;
 mod chart_view;
 mod diagnostics;
+#[cfg(feature = "gui-fixture-profiler")]
+mod fixture_journal;
 #[cfg(feature = "gui-fixtures")]
 mod fixtures;
 mod image_model;
@@ -146,6 +148,14 @@ impl Preview {
         });
         #[cfg(feature = "gui-fixtures")]
         let mut ready_trace = fixtures::FirstReadyTrace::new(&mode, trace_ui());
+        #[cfg(feature = "gui-fixture-profiler")]
+        let mut journal = fixture_journal::capture_if_enabled(&mode, trace_ui(), || {
+            fixture_journal::FixtureJournal::new(
+                cx.foreground_journal(),
+                window.window_handle().window_id(),
+                cx.background_executor().clone(),
+            )
+        });
         let task = cx.spawn(async move |weak, cx| {
             while let Some(display) = updates.next().await {
                 trace_event(format_args!(
@@ -157,6 +167,10 @@ impl Preview {
                     display.error.is_some()
                 ));
                 let closed = display.phase == Phase::Closed;
+                #[cfg(feature = "gui-fixture-profiler")]
+                if closed && let Some(journal) = &mut journal {
+                    journal.closed();
+                }
                 #[cfg(feature = "gui-fixtures")]
                 let ready_completion = ready_trace.take(weak.entity_id(), &display);
                 // Async entity updates do not flush GPUI effects on their own.
@@ -207,6 +221,10 @@ impl Preview {
                 if let Some(completion) = &ready_completion {
                     // AsyncApp::update returns weak.update's Result<()> unchanged.
                     trace_event(format_args!("{}", completion.update_returned(&applied)));
+                }
+                #[cfg(feature = "gui-fixture-profiler")]
+                if let Some(journal) = &mut journal {
+                    journal.returned(ready_completion.as_ref(), &applied);
                 }
                 if applied.is_err() {
                     break;
