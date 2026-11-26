@@ -1284,6 +1284,9 @@ fn append_round_line(path: &mut PathBuilder, points: &[Point<Pixels>]) -> bool {
     true
 }
 
+#[cfg(all(test, feature = "gui-fixtures"))]
+mod fixture_history_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;

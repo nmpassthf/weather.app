@@ -1616,6 +1616,53 @@ mod operation_tests {
 mod sequence_tests;
 
 #[cfg(feature = "gui-fixtures")]
+async fn fixture_command(
+    scenario: &crate::fixtures::Scenario,
+    states: &watch::Sender<DisplayState>,
+    history: &mut Option<Job>,
+    command: Command,
+) {
+    if scenario.history_enabled() {
+        if matches!(command, Command::History) {
+            if history.is_none() {
+                let scenario = scenario.clone();
+                *history = start_history_with(states, move |request, uuid, size| async move {
+                    scenario.history_page(&request, uuid.as_deref(), size)
+                });
+                if history.is_some() {
+                    publish(states, |s| {
+                        s.tasks.set(TaskKind::History, TaskState::Running)
+                    });
+                }
+            }
+            return;
+        }
+        let replay = matches!(command, Command::Retry | Command::Reload | Command::Restart);
+        if replay || matches!(command, Command::ClearSelection | Command::Stop) {
+            // Retire real identities before joining even a finished old reply.
+            // Ordinary fixtures retain their historical replay/no-op behavior.
+            publish(states, |s| s.history.reset(None));
+            let cancelled = history.is_some();
+            cancel(history).await;
+            publish(states, |s| {
+                let retired = s.history.clone();
+                scenario.command(s, command);
+                if replay {
+                    s.history.generation = retired.generation;
+                } else {
+                    s.history = retired;
+                }
+                if cancelled {
+                    s.tasks.set(TaskKind::History, TaskState::Cancelled);
+                }
+            });
+            return;
+        }
+    }
+    publish(states, |s| scenario.command(s, command));
+}
+
+#[cfg(feature = "gui-fixtures")]
 impl Bridge {
     fn start_fixture(runtime: Handle, scenario: crate::fixtures::Scenario) -> (Self, Updates) {
         let (commands, mut receiver) = mpsc::channel(16);
@@ -1631,6 +1678,7 @@ impl Bridge {
                 Err(error) => publish(&states, |s| { s.phase = Phase::Failed; s.error = Some(format!("FIXTURE: {error}")); }),
             }
             let mut search: Option<(String, tokio::time::Instant)> = None;
+            let mut history: Option<Job> = None;
             loop {
                 tokio::select! {
                     biased;
@@ -1650,8 +1698,12 @@ impl Bridge {
                                 command.matches_selection(&states.borrow())
                             ));
                             if matches!(command, Command::Retry | Command::Reload | Command::Restart | Command::Stop) { search = None; }
-                            publish(&states, |s| scenario.command(s, command));
+                            fixture_command(&scenario, &states, &mut history, command).await;
                         },
+                    },
+                    result = async { history.as_mut().expect("guarded").await }, if history.is_some() => {
+                        history.take();
+                        complete_history(&states, result);
                     },
                     _ = async {
                         if let Some((_, deadline)) = &search { tokio::time::sleep_until(*deadline).await; }
@@ -1662,6 +1714,11 @@ impl Bridge {
                         }
                     }
                 }
+            }
+            if scenario.history_enabled() {
+                begin_close(&states);
+                cancel(&mut history).await;
+                publish(&states, |s| s.tasks.cancelled());
             }
             mark_closed(&states, &completion);
         });
@@ -1675,6 +1732,9 @@ impl Bridge {
         )
     }
 }
+
+#[cfg(all(test, feature = "gui-fixtures"))]
+mod fixture_history_tests;
 
 #[cfg(all(test, feature = "gui-fixtures"))]
 mod fixture_entry_tests {

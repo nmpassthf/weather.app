@@ -1,4 +1,6 @@
 //! Compile-time-only P0 corpus adapter. Never constructs a service, path, or client.
+mod history;
+
 use crate::runtime_bridge::{Command, DisplayState, Phase};
 use serde_json::Value;
 use weather_schema::{
@@ -155,9 +157,15 @@ impl Scenario {
         let cases = corpus["cases"]
             .as_array()
             .ok_or_else(|| anyhow::anyhow!("invalid P0 corpus"))?;
+        // Diagnostic pagination reuses the unmodified normal snapshot/forty rows.
+        // All other names, including unknown names, retain the existing lookup.
+        let corpus_name = match name {
+            "history-pagination" | "history-pagination-error" => "normal",
+            _ => name,
+        };
         let case = cases
             .iter()
-            .find(|c| c["id"] == name)
+            .find(|c| c["id"] == corpus_name)
             .ok_or_else(|| anyhow::anyhow!("unknown P0 fixture `{name}`"))?;
         Ok(Self {
             name: name.into(),
@@ -205,6 +213,10 @@ impl Scenario {
         >(points.clone())?);
         state.history.station = state.station.clone();
         state.history.initialized = true;
+        if self.history_enabled() {
+            state.history.before = state.history.points.first().map(|p| p.date.clone());
+            state.history.more = true;
+        }
         if self.name == "empty-stations" {
             state.history.points = Default::default();
         }
