@@ -1,0 +1,32 @@
+[package]
+name = "weather-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["daemon"]
+daemon = ["dep:weather-daemon", "weather-gpui?/daemon"]
+tui = ["dep:weather-tui"]
+gui = ["dep:weather-gpui"]
+gui-fixtures = ["gui", "weather-gpui/gui-fixtures"]
+# Diagnostic opt-in; excluded from ordinary production builds.
+gui-fixture-profiler = ["gui-fixtures", "weather-gpui/gui-fixture-profiler"]
+desktop = ["daemon", "tui", "gui"]
+
+[dependencies]
+anyhow.workspace = true
+tokio.workspace = true
+weather-daemon = { path = "../weather-core/daemon", optional = true }
+weather-gpui = { path = "../weather-renderer/gpui", optional = true }
+weather-tui = { path = "../weather-renderer/tui", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_System_Console",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[[bin]]
+name = "weather-app"
+path = "src/main.rs"

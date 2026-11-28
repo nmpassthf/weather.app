@@ -25,16 +25,6 @@ class SharedAssetsTests(unittest.TestCase):
                          {entry['new'] for entry in manifest['files']})
 
     def test_renderer_and_packaging_use_shared_source(self):
-        ts = ROOT / 'weather-renderer/gui/src/assets.ts'
-        imports = re.findall(r'from "([^"]+)\?url"', ts.read_text())
-        self.assertEqual(len(imports), 13)
-        for path in imports:
-            self.assertTrue((ts.parent / path).resolve().is_relative_to(ASSETS))
-            self.assertTrue((ts.parent / path).is_file())
-        config_path = ROOT / 'weather-renderer/gui/src-tauri/tauri.conf.json'
-        for path in json.loads(config_path.read_text())['bundle']['icon']:
-            self.assertTrue((config_path.parent / path).resolve().is_relative_to(ASSETS))
-            self.assertTrue((config_path.parent / path).is_file())
         for script, icon in [('package-macos.sh', 'icon.icns'),
                              ('package-linux.sh', '128x128@2x.png')]:
             self.assertIn(f'cp weather-renderer/gui-assets/bundle-icons/{icon} ',
@@ -73,31 +63,6 @@ class SharedAssetsTests(unittest.TestCase):
                 self.assertIn('couldn\'t read', result.stderr)
                 file.write_bytes(data)
 
-    def test_vite_shared_inputs_bundle_and_missing_file_fails(self):
-        # Existing installed toolchain only; no package fetch, dev server or GUI.
-        vite = ROOT / 'weather-renderer/gui/node_modules/vite/bin/vite.js'
-        self.assertTrue(vite.is_file(), 'install existing locked frontend dependencies before this test')
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp).resolve()
-            gui = root / 'weather-renderer/gui'
-            (gui / 'src').mkdir(parents=True)
-            shutil.copytree(ASSETS, root / 'weather-renderer/gui-assets')
-            shutil.copy2(ROOT / 'weather-renderer/gui/src/assets.ts', gui / 'src/assets.ts')
-            (gui / 'index.html').write_text('<script type="module">import {assets} from "./src/assets.ts";'
-                                          'globalThis.weatherAssets = assets;</script>')
-            command = ['bun', str(vite), 'build', str(gui), '--logLevel', 'warn',
-                       '--assetsInlineLimit', '0']
-            result = subprocess.run(command, cwd=root, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue((gui / 'dist/index.html').is_file())
-            emitted = list((gui / 'dist/assets').glob('logo-*.svg'))
-            self.assertEqual(len(emitted), 1)
-            self.assertEqual(emitted[0].read_bytes(), (ASSETS / 'brand/logo.svg').read_bytes())
-            (root / 'weather-renderer/gui-assets/brand/logo.svg').unlink()
-            result = subprocess.run(command, cwd=root, capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn('Could not resolve', result.stderr)
-            self.assertIn('logo.svg?url', result.stderr)
 
 
 if __name__ == '__main__':

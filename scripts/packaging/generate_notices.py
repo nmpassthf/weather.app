@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-FEATURES = 'daemon,tui,gui-gpui'
+FEATURES = 'desktop'
 SOURCE_INDEX = ROOT / 'scripts/packaging/license-sources/index.json'
 # Conventional notice basenames also occur in implementation modules (copying.rs).
 CODE_SUFFIXES = frozenset('''

@@ -133,7 +133,7 @@ def audit(config_bytes, hooks_bytes, lock_bytes, package_bytes, binary):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dependency-dir", type=Path,
-                        default=ROOT / PROJECT / "node_modules/@tauri-apps/cli-darwin-arm64")
+                        required=True, help="explicit archived legacy CLI directory; never installed by this script")
     args = parser.parse_args()
     if not shutil.which("git"):
         parser.exit(2, "identity audit: required tool missing: git\n")

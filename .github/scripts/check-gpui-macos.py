@@ -15,20 +15,19 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ['-p', 'weather-app', '--no-default-features']
 CHECKS = {
     'default': ['cargo', 'check', '--locked', '-p', 'weather-app'],
-    'headless-build': ['cargo', 'check', '--locked', *APP, '--features', 'daemon,tui'],
+    'headless-build': ['cargo', 'build', '--locked', *APP, '--features', 'daemon,tui'],
     'headless-isolation': ['cargo', 'tree', '--locked', *APP, '--features', 'daemon,tui',
                            '--prefix', 'none', '--format', '{p}'],
-    'tauri': ['cargo', 'check', '--locked', *APP, '--features', 'daemon,gui-tauri'],
-    'gpui-build': ['cargo', 'build', '--locked', *APP, '--features', 'daemon,gui-gpui'],
-    'gpui-tui': ['cargo', 'check', '--locked', *APP, '--features', 'daemon,tui,gui-gpui'],
-    'coexist': ['cargo', 'check', '--locked', '--workspace', '--all-targets', '--all-features'],
+    'gpui-build': ['cargo', 'build', '--locked', *APP, '--features', 'daemon,gui'],
+    'gpui-tui': ['cargo', 'check', '--locked', *APP, '--features', 'desktop'],
+    'workspace': ['cargo', 'check', '--locked', '--workspace', '--all-targets', '--all-features'],
     'clippy': ['cargo', 'clippy', '--locked', '-p', 'weather-app', '-p', 'weather-gpui',
                '--all-targets', '--all-features', '--', '-D', 'warnings'],
     'core-tests': ['cargo', 'test', '--locked', '-p', 'weather-gui-core', '--lib'],
     'gpui-tests': ['cargo', 'test', '--locked', '-p', 'weather-gpui', '--lib',
                    '--features', 'gui-fixtures'],
     'launcher-production-tests': ['cargo', 'test', '--locked', *APP, '--features',
-                                  'gui-gpui', '--bin', 'weather-app'],
+                                  'gui', '--bin', 'weather-app'],
     'launcher-fixture-tests': ['cargo', 'test', '--locked', *APP, '--features',
                                'gui-fixtures', '--bin', 'weather-app'],
 }
@@ -39,7 +38,7 @@ def now():
 
 
 def headless_violation(text):
-    # Parse package names, never filesystem paths (launcher lives in src-tauri).
+    # Parse package names, never filesystem paths.
     packages = {m.group(1) for line in text.splitlines()
                 if (m := re.match(r'^([\w-]+) v\S+', line))}
     if 'weather-app' not in packages:

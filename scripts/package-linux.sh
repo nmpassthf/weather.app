@@ -3,7 +3,7 @@ set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/packaging/common.sh"
 case "$target" in x86_64-unknown-linux-gnu) deb_arch=amd64; appimage_arch=x86_64;; aarch64-unknown-linux-gnu) deb_arch=arm64; appimage_arch=aarch64;; *) echo "unsupported Linux target: $target" >&2; exit 2;; esac
 if [[ "$dry_run" == 1 ]]; then
-  echo "renderer=gui-gpui features=daemon,tui,gui-gpui target=$target profile=$profile version=$version; DEB + real AppImage; pinned local APPIMAGETOOL + APPIMAGETOOL_SHA256 required"; exit 0
+  echo "renderer=gpui features=desktop target=$target profile=$profile version=$version; DEB + real AppImage; pinned local APPIMAGETOOL + APPIMAGETOOL_SHA256 required"; exit 0
 fi
 [[ "$(uname -s)" == Linux ]] || { echo 'Linux host required' >&2; exit 1; }
 : "${APPIMAGETOOL:?provide an existing pinned appimagetool (no automatic download)}"
@@ -27,7 +27,7 @@ cat > "$root/usr/share/applications/dev.weather.desktop.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=Weather
-Exec=weather.app gui --renderer gpui
+Exec=weather.app gui
 Icon=weather
 Categories=Utility;
 Terminal=false

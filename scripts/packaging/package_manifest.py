@@ -30,8 +30,8 @@ def generate(output, target, profile, version, minimum):
     dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True))
     artifacts = [output / 'Weather.app.zip', output / f'Weather_{version}_{target}.dmg']
     manifest = dict(schema=1, target=target, commit=commit, source_run=None, bundle_run=None,
-                    version=version, profile=profile, renderer='gui-gpui',
-                    features=['daemon', 'tui', 'gui-gpui'], source_dirty=dirty,
+                    version=version, profile=profile, renderer='gpui',
+                    features=['desktop'], source_dirty=dirty,
                     minimum_system_declaration=minimum, minimum_system_runtime='NOT RUN',
                     delivery='LOCAL CANDIDATE ONLY — DO NOT DISTRIBUTE OR PUBLISH',
                     signing='ad-hoc integrity only; not Developer ID/notarized',

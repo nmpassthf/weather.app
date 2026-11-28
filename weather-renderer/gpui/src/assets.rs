@@ -1,4 +1,4 @@
-//! Project artwork comes from the same files as Vite and platform packaging.
+//! Project artwork comes from the shared files used by platform packaging.
 //! Kit owns component icons; fonts remain platform-provided, not embedded here.
 use gpui_kit::{AssetSource, Result, SharedString};
 use std::borrow::Cow;

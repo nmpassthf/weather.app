@@ -28,7 +28,7 @@ if name == 'cargo':
     elif args[0] == 'build':
         assert '--locked' in args and '--offline' in args
         assert '--remap-path-prefix=' in os.environ['CARGO_ENCODED_RUSTFLAGS']
-        assert args[args.index('--features')+1] == 'daemon,tui,gui-gpui'
+        assert args[args.index('--features')+1] == 'desktop'
         assert 'universal-apple-darwin' not in args
         with open(os.environ['TEST_CALLS'], 'a') as f:
             f.write(json.dumps(['build-minimum', os.environ.get('MACOSX_DEPLOYMENT_TARGET')]) + '\n')

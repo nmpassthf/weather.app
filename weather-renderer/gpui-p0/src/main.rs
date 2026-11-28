@@ -3,14 +3,6 @@ use std::time::Duration;
 use weather_gpui_p0::{Assets, Probe, trace};
 
 fn main() {
-    // Retain a real reference to the legacy adapter when testing coexistence.
-    // The experiment never calls it: doing so would access user configuration.
-    #[cfg(feature = "legacy-tauri")]
-    {
-        std::hint::black_box(weather_app_lib::run as fn());
-        trace("legacy-linked", true);
-    }
-
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()

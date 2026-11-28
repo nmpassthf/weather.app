@@ -8,7 +8,7 @@ if [[ "$dry_run" == 1 ]]; then
   if [[ "$target" == universal-apple-darwin ]]; then
     echo 'build x86_64-apple-darwin + aarch64-apple-darwin; lipo -create (never a Cargo universal target)'
   fi
-  echo "renderer=gui-gpui features=daemon,tui,gui-gpui target=$target profile=$profile version=$version minimum=$MACOSX_DEPLOYMENT_TARGET"
+  echo "renderer=gpui features=desktop target=$target profile=$profile version=$version minimum=$MACOSX_DEPLOYMENT_TARGET"
   echo "output=$output/Weather.app + Weather.app.zip + Weather_${version}_${target}.dmg; local candidate, not notarized"
   exit 0
 fi

@@ -24,6 +24,28 @@ jobs:
           ref: ${{ inputs.tested_commit }}
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
+      - name: Install GPUI Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential \
+            pkg-config \
+            libfontconfig1-dev \
+            libfreetype-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libx11-xcb-dev \
+            libxcb1-dev \
+            libxcb-randr0-dev \
+            libxcb-render0-dev \
+            libxcb-shm0-dev \
+            libxcb-xinput-dev \
+            libxcb-xkb-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libwayland-dev \
+            libvulkan-dev \
+            dpkg-dev patchelf libfuse2
       - name: Build and prepare Linux artifact
         env:
           TESTED_COMMIT: ${{ inputs.tested_commit }}

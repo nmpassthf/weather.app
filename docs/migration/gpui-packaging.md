@@ -1,110 +1,91 @@
-# P6a local GPUI candidates (not phase acceptance)
+# GPUI packaging and reproduction
 
-## Delivery checkpoint — 2026-11-28
-
-- Managed evidence root: `98a0dcd3-4c8a-440b-9def-2e82cb97d1da/delivery/` under
-  the current session's `subagent-artifacts/outputs`; sole report:
-  `consolidated-closure-implementation.md` (artifact paths/hashes and commands).
-- Actual ARM64 dev app/ZIP/DMG: `candidate/`, source
-  `a3053c353b9238d940eb587c940a79b11cfb72e7`, clean independent Git checkout,
-  isolated build output. Ad-hoc signature, DMG integrity, file hashes, embedded
-  106 Kit icons + 10 project inputs and private-path scans PASS. Two failed
-  build attempts remain in evidence; corrected candidate reuses only this
-  batch's isolated target, not a previous accepted binary. No byte-determinism claim.
-- License inventory: 530 packages; 913 original documents plus 19 exact upstream
-  declarations; **22 gaps remain OPEN**. Strict CLI and strict release packaging
-  both exit 1 before build; only explicit local/dev mode creates this candidate.
-  Modern objc2 grants remain absent; exact mac/seahash source archives also lack
-  grant files; pathfinder_geometry exact commit returned 422/404. No substitutes.
-- 41 packaging/resource tests and 8 non-native launcher dispatch tests PASS.
-  Standalone daemon and standalone TUI builds PASS in a separate target; selected
-  trees and 430 build fingerprints contain no GPUI/Tauri/Wry. Neither was launched.
-- Six pre-existing strict-clippy diagnostics remain (daily/recent/chart/weather
-  view); baseline fmt fails only at fixtures.rs:424. Optional renderer lint cleanup
-  deferred rather than widening this delivery patch. Application Rust is unchanged.
-- Runtime/install/upgrade/rollback/uninstall, broader IME/a11y/lifecycle/visual/
-  performance and release-license gates remain OPEN; other platforms NOT RUN.
-  Windows NSIS remains fail-closed. Human-pagination USER ACCEPTANCE is separately
-  recorded in gpui-acceptance.md; empirical pagination is NOT DEMONSTRATED.
-  No P7/default switch, Tauri deletion, signing credentials or publication.
-
-Keep `make bundle` / legacy CI Tauri defaults. Explicit GPUI entry (no Bun):
+The `feat/gpui` branch uses GPUI for `gui`/`desktop`, `make bundle` and all platform
+CI wrappers. The launcher moved to `weather-app/`. No frontend build or Tauri
+adapter remains in the production workspace. `default=daemon` and
+`desktop=daemon,tui,gui`; fixtures/profiler are explicit non-production options.
+`gui-gpui`/`gui-tauri` Cargo aliases were removed. The CLI still accepts
+`gui --renderer gpui`; `tauri` fails with an actionable removal/rollback error.
 
 ```sh
-make bundle-gpui GPUI_PACKAGE_ARGS='--target aarch64-apple-darwin --output /tmp/weather-candidate'
-# Development-layout candidate, not a release/performance measurement:
-./scripts/package-macos.sh --target aarch64-apple-darwin --profile dev --output /tmp/weather-dev-candidate
-./scripts/packaging/test-selectors.sh
-```
-
-All builds use existing dependencies with `--locked --offline`. Version is Cargo
-metadata's `weather-app` version. macOS preserves Weather/dev.weather.desktop/
-weather.app, bundles icon, candidate notice and license, audits system-only dylibs,
-records Mach-O commands, remaps build paths and rejects checkout-path leaks, locally ad-hoc signs the completed app, then creates ZIP
-and DMG with checksums. No Developer ID, notarization, certificate installation or
-publication. Minimum declaration defaults to macOS 14; older-system runtime is OPEN.
-Universal builds two real Rust targets, lipo merges, then signs. No Cargo pseudo-target.
-Kit icons and Metal shaders are embedded by locked upstream code; the dev package
-build disables debug assertions only for `gpui-kit-assets` and its `rust-embed`
-runtime (their cfg-gated iterator types must agree) so RustEmbed includes icon
-bytes instead of consulting a registry checkout. Copied dev payloads have
-debug-map information stripped before signing, not the original Cargo binary.
-Text uses platform font fallback. No cwd adjustment or launcher wrapper is needed
-for these resources.
-No daemon or service hooks are added to macOS packaging; executable dispatch stays intact.
-
-Linux entry: `scripts/package-linux.sh --target x86_64-unknown-linux-gnu`. Requires
-existing dpkg tools plus pinned local `APPIMAGETOOL` and `APPIMAGETOOL_SHA256`; no
-network/download bootstrap. Builds actual AppDir/AppImage and DEB with desktop/icon,
-GLIBC <=2.35 check, GLIBCXX inventory and resolved DEB library dependencies. AppImage
-bundles resolved non-system libraries with relative rpaths, excluding libc and
-hardware-specific Vulkan/OpenGL/DRM drivers. AppImage
-system dependencies remain explicit in dependencies.txt; clean-host execution,
-X11/Wayland/FUSE and Vulkan driver compatibility remain OPEN, not portable-certified.
-
-Windows entry (PowerShell 7): `scripts/package-windows.ps1 -Format portable`.
-MSVC only, static CRT request plus dumpbin inventory; no service mutation. `-Format
-nsis` intentionally fails: actual legacy InstallDir and uninstall registry identity
-have not been verified from an old installer. Product name/bundle ID alone cannot
-establish those values. Existing `.github/scripts/bundle-windows.ps1` and Tauri NSIS
-per-machine configuration/hooks stay untouched. Independent NSIS migration, hook
-failure semantics and real upgrade compatibility are OPEN, not permanently waived.
-
-Do not install to real /Applications or modify LaunchAgents/system services for this
-bounded candidate check. Safe copy/remove testing under a temporary installation
-prefix is filesystem-layout regression only, not Finder/GUI/install acceptance.
-A real pre-GPUI build is necessary for old-version config/cache rollback claims.
-P3/P4/P5/P6 native visibility, IME, focus, performance and daemon ownership gates stay
-OPEN; CLI or package-creation success cannot satisfy them. Do not publish this candidate.
-
-Dependency license/notice completeness must be reviewed before release; the
-strict default refuses missing original texts. An explicitly authorized isolated
-**local development candidate only** may be generated while gaps remain:
-
-```sh
-CARGO_TARGET_DIR=/absolute/fresh/build-target ./scripts/package-macos.sh \
+make bundle GPUI_PACKAGE_ARGS='--target aarch64-apple-darwin --output /absolute/new/output'
+# Strict by default; no network/dependency fallback:
+bash scripts/package-macos.sh --target aarch64-apple-darwin --output /absolute/new/output
+# Explicit local macOS development candidate only:
+CARGO_TARGET_DIR=/absolute/new/target bash scripts/package-macos.sh \
   --target aarch64-apple-darwin --profile dev --allow-incomplete-notices \
-  --output /absolute/fresh/local-candidate
+  --output /absolute/new/local-candidate
 ```
 
-This opt-in is rejected for release profiles, non-macOS targets and CI. It does
-not waive license delivery: bundled notices and top-level `manifest.json` retain
-all gaps and `notices_complete=false`; `CANDIDATE.txt` prominently prohibits
-distribution/publication. The CI wrapper additionally rejects incomplete or
-non-release manifests. Exact objc2 declarations (including upstream SDK caveats)
-are delivered as declarations only, never represented as recovered grants.
-Notice generation remains entirely offline; acquisition is separate and explicit.
-The manifest records version/target/features, source commit/dirty state, lock,
-per-file/artifact hashes and unexecuted runtime gates; SHA256SUMS covers it too.
+All packaging builds use `--locked --offline --no-default-features --features
+desktop`. Version comes from workspace Cargo metadata (0.1.4); no version bump or
+publication was authorized. Original Weather / dev.weather.desktop / weather.app
+identities, ZIP/DMG naming, CI artifact names, manifest fields and SHA256SUMS
+semantics are preserved. The package manifest now records renderer `gpui` and
+feature `desktop`. macOS bundles embedded assets, records Mach-O/dylib inventories,
+rejects private build paths, strips only copied dev debug maps, ad-hoc signs,
+and creates app/ZIP/DMG. Kit assets and RustEmbed receive matching embedding cfgs
+in dev packages; application assertions remain enabled. No Developer ID/notarization.
+Minimum declaration defaults to macOS 14; runtime macOS14 remains NOT RUN.
+Universal still builds two real Rust targets, merges with lipo and signs afterward.
 
-`reproduce-clean-macos.sh SOURCE FULL_COMMIT NEW_DIRECTORY` retains strict release
-behavior. Its optional fourth `--allow-incomplete-notices` argument selects this
-local dev path from an independent immutable checkout/fresh target. It no longer
-executes the application even for `--version`; provenance uses static metadata.
-Neither reproducible build steps nor ZIP/DMG creation prove byte-determinism,
-license clearance, runtime compatibility, installation or stage acceptance.
+The root lock was pruned without dependency additions/upgrades. The actual selected
+ARM64 desktop closure was recomputed after pruning: **530 third parties / 932
+documents / 22 original-grant gaps**. All 47 overlay entries were rebound only
+after verifying registry archives, lock checksums, published manifests/VCS and
+original document hashes. The 19 modern objc2 declarations remain declaration-only;
+mac 0.1.1, seahash 4.1.0 and pathfinder_geometry 0.5.1 grants remain absent.
+Optional gpui-fast entries remain in Cargo resolution but are not selected; the
+remaining tauri-winrt-notification entry belongs to notify-rust on Windows and
+provides notifications, not a WebView adapter. These counts describe this closure,
+not legal clearance. Strict notices/release/CI
+must fail closed. No new acquisition or substitute grants were introduced.
 
-CI wrappers accept `WEATHER_RENDERER=gpui` explicitly on macOS/Linux, retain the
-existing manifest fields and checksum semantics, and default to Tauri. Windows CI
-rejects GPUI explicitly until independent NSIS identity migration is implemented;
-it must not silently produce a Tauri bundle for an explicit GPUI request.
+`--allow-incomplete-notices` requires explicit macOS `--profile dev`, is rejected
+for CI/release/other platforms, and never acts as fallback. Both manifests retain
+every gap and `notices_complete=false`; CANDIDATE says **LOCAL CANDIDATE ONLY —
+DO NOT DISTRIBUTE OR PUBLISH**. CI independently rejects incomplete/non-release
+manifests. Existing license documents and resource/golden fixture bytes remain.
+
+For a correctly bound fresh build, commit scoped changes first, then use:
+
+```sh
+bash scripts/packaging/reproduce-clean-macos.sh /absolute/source/repo FULL_COMMIT \
+  /absolute/initially-absent/run --allow-incomplete-notices
+```
+
+Omit the opt-in for strict release (currently expected to stop at missing grants).
+The harness fetches the immutable commit through local Git transport into a clean
+independent checkout, verifies no alternates/shared object inodes, uses an initially
+empty target, records tools/environment/lock/source/artifacts, and statically checks
+signature, DMG integrity and build-path leaks. It never executes Weather. Existing
+cached dependencies and toolchain are prerequisites; archives are not claimed
+byte-deterministic. Source, build, package and runtime acceptance remain separate.
+
+Linux keeps real DEB/AppImage generation, GLIBC<=2.35 enforcement, symbol/dylib
+inventories, relative rpaths and desktop/icon integration. Native prerequisites
+include C/C++ tools, pkg-config, fontconfig/freetype, X11/XCB/xkbcommon,
+Wayland and Vulkan SDK libraries; CI lists them explicitly. Packaging additionally
+requires dpkg tools, patchelf, and **existing pinned** `APPIMAGETOOL` plus
+`APPIMAGETOOL_SHA256`; no automatic download. The AppImage implementation refuses
+unaccounted native-library license sources instead of silently bundling them.
+Ubuntu22.04, X11/Wayland/FUSE and driver/runtime compatibility remain NOT RUN here;
+production distribution remains blocked by these unresolved gates.
+
+Windows keeps MSVC/static CRT request, actual dumpbin inspection, portable tar
+layout and strict notices. `scripts/package-windows.ps1 -Format nsis` fails closed
+until attributable old installer identity/InstallDir/MANUFACTURER/registry evidence
+is supplied. `packaging/windows/nsis-hooks.nsh` preserves the exact original hook
+bytes; its known unchecked preinstall-removal result is not approved for a new
+installer. CI requests NSIS and portable; it cannot silently satisfy this contract
+with portable alone or fall back to Tauri. Existing offline identity audit reads
+pinned historical Git objects and requires an explicit archived CLI directory;
+it installs nothing. Windows/SCM/install/upgrade/rollback/uninstall are NOT RUN.
+
+Prior accepted bounded delivery: managed output
+`98a0dcd3-4c8a-440b-9def-2e82cb97d1da/delivery/`, reports
+`consolidated-closure-implementation.md` and `consolidated-closure-review.md`.
+Their successful corrected build used an isolated incremental target; its final
+empty-target reproduction was NOT DEMONSTRATED. Current cutover evidence belongs
+only to `69456b87-012b-4b78-82cc-ba2f2f1b39f3/p7/` and does not overwrite it.
+See [release/recovery](gpui-release.md) and [acceptance](gpui-acceptance.md).

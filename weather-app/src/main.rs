@@ -129,47 +129,40 @@ fn run_tui(_args: Vec<OsString>) -> Result<()> {
     ))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Renderer {
-    Tauri,
-    Gpui,
-}
-
-// Only the GUI branch consumes renderer selectors. Keep every other argument intact.
-fn select_renderer(
-    args: Vec<OsString>,
-    tauri: bool,
-    gpui: bool,
-) -> Result<(Renderer, Vec<OsString>)> {
-    let mut selected = None;
+// Consume the transitional selector only in GUI mode. GPUI stays explicit;
+// removed renderers must fail before any runtime or platform initialization.
+fn gui_arguments(args: Vec<OsString>, available: bool) -> Result<Vec<OsString>> {
+    let mut selected = false;
     let mut forwarded = Vec::new();
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
-        if arg == "--renderer" {
-            anyhow::ensure!(selected.is_none(), "--renderer may only be specified once");
-            selected = Some(match args.next().as_deref().and_then(OsStr::to_str) {
-                Some("tauri") => Renderer::Tauri,
-                Some("gpui") => Renderer::Gpui,
-                Some(value) => anyhow::bail!("unknown renderer `{value}`; expected tauri or gpui"),
-                None => anyhow::bail!("--renderer requires tauri or gpui"),
-            });
+        if arg == "--renderer" || arg.to_string_lossy().starts_with("--renderer=") {
+            anyhow::ensure!(!selected, "--renderer may only be specified once");
+            selected = true;
+            let value = if arg == "--renderer" {
+                args.next()
+            } else {
+                Some(OsString::from(
+                    arg.to_string_lossy().trim_start_matches("--renderer="),
+                ))
+            };
+            match value.as_deref().and_then(OsStr::to_str) {
+                Some("gpui") => {}
+                Some("tauri") => anyhow::bail!(
+                    "Tauri renderer was removed; use gui (GPUI), or an earlier release for rollback"
+                ),
+                Some(value) => anyhow::bail!("unknown renderer `{value}`; only gpui is supported"),
+                None => anyhow::bail!("--renderer requires gpui"),
+            }
         } else {
             forwarded.push(arg);
         }
     }
-    let renderer = selected.unwrap_or(if tauri {
-        Renderer::Tauri
-    } else {
-        Renderer::Gpui
-    });
-    match renderer {
-        Renderer::Tauri => anyhow::ensure!(
-            tauri,
-            "Tauri renderer was not compiled; enable gui-tauri (or gui)"
-        ),
-        Renderer::Gpui => anyhow::ensure!(gpui, "GPUI renderer was not compiled; enable gui-gpui"),
-    }
-    Ok((renderer, forwarded))
+    anyhow::ensure!(
+        available,
+        "GUI support was not compiled; rebuild with --features gui"
+    );
+    Ok(forwarded)
 }
 
 // Reject fixture switches before any renderer, runtime, or backend initialization.
@@ -206,46 +199,27 @@ fn fixture_argument(args: Vec<OsString>) -> Result<(Option<String>, Vec<OsString
 
 fn run_gui(args: Vec<OsString>) -> Result<()> {
     let (fixture, args) = fixture_argument(args)?;
-    let (renderer, _args) = select_renderer(
-        args,
-        cfg!(feature = "gui-tauri"),
-        cfg!(feature = "gui-gpui"),
-    )?;
-    anyhow::ensure!(
-        fixture.is_none() || renderer == Renderer::Gpui,
-        "fixtures require --renderer gpui"
-    );
-    #[cfg(feature = "gui-gpui")]
-    let mode = match fixture {
-        #[cfg(feature = "gui-fixtures")]
-        Some(name) => weather_gpui::RunMode::fixture(&name)?,
-        #[cfg(not(feature = "gui-fixtures"))]
-        Some(_) => unreachable!("fixture feature checked before renderer initialization"),
-        None => weather_gpui::RunMode::Production,
-    };
-    match renderer {
-        Renderer::Tauri => {
-            #[cfg(feature = "gui-tauri")]
-            {
-                hide_desktop_console();
-                weather_app_lib::run();
-                Ok(())
+    let _args = gui_arguments(args, cfg!(feature = "gui"))?;
+    #[cfg(feature = "gui")]
+    {
+        let mode = match fixture {
+            #[cfg(feature = "gui-fixtures")]
+            Some(name) => weather_gpui::RunMode::fixture(&name)?,
+            #[cfg(not(feature = "gui-fixtures"))]
+            Some(_) => {
+                anyhow::bail!("fixtures require the non-production gui-fixtures build feature")
             }
-            #[cfg(not(feature = "gui-tauri"))]
-            unreachable!("selector checked feature availability")
-        }
-        Renderer::Gpui => {
-            #[cfg(feature = "gui-gpui")]
-            {
-                hide_desktop_console();
-                let runtime = runtime()?;
-                // AppKit need not return from run. Cleanup completes before GPUI quits.
-                weather_gpui::run_with_mode(runtime.handle().clone(), mode)?;
-                Ok(())
-            }
-            #[cfg(not(feature = "gui-gpui"))]
-            unreachable!("selector checked feature availability")
-        }
+            None => weather_gpui::RunMode::Production,
+        };
+        hide_desktop_console();
+        let runtime = runtime()?;
+        // AppKit need not return from run. Cleanup completes before GPUI quits.
+        weather_gpui::run_with_mode(runtime.handle().clone(), mode)
+    }
+    #[cfg(not(feature = "gui"))]
+    {
+        let _ = fixture;
+        anyhow::bail!("GUI support was not compiled; rebuild with --features gui")
     }
 }
 
@@ -256,7 +230,7 @@ fn component_args(program: &str, args: Vec<OsString>) -> Vec<OsString> {
         .collect()
 }
 
-#[cfg(any(feature = "daemon", feature = "tui", feature = "gui-gpui"))]
+#[cfg(any(feature = "daemon", feature = "tui", feature = "gui"))]
 fn runtime() -> Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -280,7 +254,7 @@ fn interactive_launch() -> bool {
     unsafe { GetConsoleProcessList(processes.as_mut_ptr(), processes.len() as u32) > 1 }
 }
 
-#[cfg(all(any(feature = "gui-tauri", feature = "gui-gpui"), windows))]
+#[cfg(all(feature = "gui", windows))]
 fn hide_desktop_console() {
     use windows_sys::Win32::{
         System::Console::GetConsoleWindow,
@@ -295,7 +269,7 @@ fn hide_desktop_console() {
     }
 }
 
-#[cfg(all(any(feature = "gui-tauri", feature = "gui-gpui"), not(windows)))]
+#[cfg(all(feature = "gui", not(windows)))]
 fn hide_desktop_console() {}
 
 #[cfg(test)]
@@ -358,43 +332,43 @@ mod tests {
     }
 
     #[test]
-    fn renderer_defaults_and_explicit_selection() {
-        for (tauri, gpui, expected) in [
-            (true, false, Renderer::Tauri),
-            (false, true, Renderer::Gpui),
-            (true, true, Renderer::Tauri),
+    fn gui_default_and_compatible_gpui_selector() {
+        assert_eq!(gui_arguments(vec![], true).unwrap(), Vec::<OsString>::new());
+        for input in [
+            args(&["before", "--renderer", "gpui", "after"]),
+            args(&["before", "--renderer=gpui", "after"]),
         ] {
-            assert_eq!(select_renderer(vec![], tauri, gpui).unwrap().0, expected);
+            assert_eq!(
+                gui_arguments(input, true).unwrap(),
+                args(&["before", "after"])
+            );
         }
-        assert!(select_renderer(vec![], false, false).is_err());
-        assert_eq!(
-            select_renderer(args(&["before", "--renderer", "gpui", "after"]), true, true).unwrap(),
-            (Renderer::Gpui, args(&["before", "after"]))
-        );
-        assert_eq!(
-            select_renderer(args(&["--renderer", "tauri"]), true, true)
-                .unwrap()
-                .0,
-            Renderer::Tauri
+        assert!(
+            gui_arguments(vec![], false)
+                .unwrap_err()
+                .to_string()
+                .contains("--features gui")
         );
     }
 
     #[test]
-    fn renderer_errors_are_explicit() {
-        for input in [
-            &["--renderer"][..],
-            &["--renderer", "other"],
-            &["--renderer", "gpui", "--renderer", "tauri"],
-        ] {
-            assert!(select_renderer(args(input), true, true).is_err());
+    fn removed_and_invalid_selectors_fail_before_startup() {
+        for input in [args(&["--renderer", "tauri"]), args(&["--renderer=tauri"])] {
+            assert!(
+                run_gui(input)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("Tauri renderer was removed")
+            );
         }
-        assert!(
-            select_renderer(args(&["--renderer", "gpui"]), true, false)
-                .unwrap_err()
-                .to_string()
-                .contains("not compiled")
-        );
-        assert!(select_renderer(args(&["--renderer", "tauri"]), false, true).is_err());
+        for input in [
+            args(&["--renderer"]),
+            args(&["--renderer", "other"]),
+            args(&["--renderer="]),
+            args(&["--renderer", "gpui", "--renderer=gpui"]),
+        ] {
+            assert!(gui_arguments(input, true).is_err());
+        }
     }
 
     #[test]

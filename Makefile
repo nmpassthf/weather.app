@@ -5,7 +5,6 @@ MUSL_TARGET ?= x86_64-unknown-linux-musl
 MUSL_TARGET_ENV := $(subst -,_,$(MUSL_TARGET))
 RELEASE_PROFILE ?= release-lto-static
 CARGO_ARGS ?=
-BUN ?= bun
 GPUI_PACKAGE_ARGS ?=
 
 NATIVE_ALL_FEATURES ?= daemon,tui,gui
@@ -13,7 +12,6 @@ NATIVE_GUI_FEATURES ?= daemon,gui
 NATIVE_TUI_FEATURES ?= daemon,tui
 MUSL_TUI_FEATURES ?= daemon,tui
 
-GUI_DIR := weather-renderer/gui
 RELEASE_ARTIFACT_ROOT := target/release-artifacts
 MUSL_CC ?= $(shell command -v x86_64-linux-musl-gcc 2>/dev/null || command -v musl-gcc 2>/dev/null)
 SHA256SUM ?= $(shell command -v sha256sum 2>/dev/null || command -v shasum 2>/dev/null)
@@ -51,18 +49,10 @@ case "$$dynamic_section" in *NEEDED*) echo "dynamic dependency found in $$artifa
 endef
 
 .PHONY: bundle all gui tui native-all native-gui native-tui musl-tui \
-	frontend-assets release-static help clean
+	release-static help clean
 
-# Build the current platform's installable desktop bundle. Tauri's desktop
-# feature includes the daemon, TUI, and GUI in the published application.
+# Installable GPUI desktop bundle; strict notices are required by default.
 bundle:
-	@command -v "$(BUN)" >/dev/null 2>&1 || { echo "missing Bun: $(BUN)" >&2; exit 1; }
-	cd "$(GUI_DIR)" && "$(BUN)" install --frozen-lockfile
-	cd "$(GUI_DIR)" && "$(BUN)" run bundle
-
-# Explicit transition path; default/legacy Tauri targets remain unchanged.
-.PHONY: bundle-gpui
-bundle-gpui:
 ifeq ($(shell uname -s),Darwin)
 	./scripts/package-macos.sh $(GPUI_PACKAGE_ARGS)
 else ifeq ($(shell uname -s),Linux)
@@ -71,6 +61,10 @@ else
 	pwsh -File scripts/package-windows.ps1 $(GPUI_PACKAGE_ARGS)
 endif
 
+# Compatibility alias for the former explicit GPUI packaging entry.
+.PHONY: bundle-gpui
+bundle-gpui: bundle
+
 # Keep `make all` as a compatibility alias for the default bundle target.
 all: bundle
 
@@ -78,13 +72,13 @@ gui: native-gui
 
 tui: native-tui
 
-native-all: frontend-assets
+native-all:
 	cargo build -p weather-app --no-default-features \
 		--features "$(NATIVE_ALL_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 		--target "$(NATIVE_TARGET)" $(CARGO_ARGS)
 	@$(call publish_artifact,$(NATIVE_TARGET),all)
 
-native-gui: frontend-assets
+native-gui:
 	cargo build -p weather-app --no-default-features \
 		--features "$(NATIVE_GUI_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 		--target "$(NATIVE_TARGET)" $(CARGO_ARGS)
@@ -112,18 +106,13 @@ musl-tui:
 	@$(call verify_static_elf,$(MUSL_TARGET))
 	@$(call publish_artifact,$(MUSL_TARGET),musl-tui)
 
-frontend-assets:
-	@command -v "$(BUN)" >/dev/null 2>&1 || { echo "missing Bun: $(BUN)" >&2; exit 1; }
-	cd "$(GUI_DIR)" && "$(BUN)" install --frozen-lockfile
-	cd "$(GUI_DIR)" && "$(BUN)" run build
-
 # Backward-compatible name for the static terminal release.
 release-static: musl-tui
 
 help:
 	@echo "make              Current platform desktop bundle (daemon + TUI + GUI)"
 	@echo "make bundle       Same as make"
-	@echo "make bundle-gpui  Explicit GPUI local candidate; no Bun (GPUI_PACKAGE_ARGS)"
+	@echo "make bundle-gpui  Alias for bundle (GPUI_PACKAGE_ARGS)"
 	@echo "make gui          Current platform single binary (daemon + GUI)"
 	@echo "make tui          Current platform single binary (daemon + TUI)"
 	@echo "make musl-tui     Static musl single binary (daemon + TUI)"

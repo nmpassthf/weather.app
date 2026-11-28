@@ -8,17 +8,11 @@ publish = false
 [workspace]
 resolver = "3"
 
-[features]
-default = []
-# Link the existing Tauri adapter into the same executable to expose native conflicts.
-legacy-tauri = ["dep:weather-app"]
-
 [dependencies]
 gpui-kit = "=0.10.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "~1.45.0", features = ["rt-multi-thread", "sync", "time"] }
-weather-app = { path = "../gui/src-tauri", default-features = false, features = ["gui"], optional = true }
 
 [dev-dependencies]
 gpui-kit = { version = "=0.10.0", features = ["test-support"] }

@@ -71,7 +71,7 @@ class WindowsIdentityAuditTests(unittest.TestCase):
 
     def test_missing_git_tool_fails_explicitly(self):
         with tempfile.TemporaryDirectory() as empty:
-            result = subprocess.run([sys.executable, str(SCRIPT)], cwd=empty,
+            result = subprocess.run([sys.executable, str(SCRIPT), "--dependency-dir", empty], cwd=empty,
                                     env={**os.environ, "PATH": empty}, capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertIn("required tool missing: git", result.stderr)
@@ -109,13 +109,15 @@ class WindowsIdentityAuditTests(unittest.TestCase):
         self.assertIn("RmDir /r", text)
         self.assertIn('"$APPDATA\\${BUNDLEID}"', text)
 
-    def test_existing_nsis_entry_stays_closed_no_default_switch(self):
+    def test_nsis_default_stays_closed_without_legacy_fallback(self):
         text = (ROOT / "scripts/package-windows.ps1").read_text()
         self.assertLess(text.index("if ($Format -eq 'nsis')"), text.index("cargo metadata"))
         self.assertIn("GPUI NSIS migration OPEN", text)
         wrapper = (ROOT / ".github/scripts/bundle-windows.ps1").read_text()
-        self.assertIn("if ($env:WEATHER_RENDERER -eq 'gpui')", wrapper)
-        self.assertIn("bun run tauri build --features desktop --bundles nsis", wrapper)
+        self.assertIn("$env:WEATHER_RENDERER -ne 'gpui'", wrapper)
+        self.assertIn("./scripts/package-windows.ps1 -Format nsis", wrapper)
+        self.assertNotIn("bun run", wrapper)
+        self.assertEqual((ROOT / "packaging/windows/nsis-hooks.nsh").read_bytes(), self.hooks)
 
 
 if __name__ == "__main__":

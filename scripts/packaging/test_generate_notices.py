@@ -24,13 +24,13 @@ class NoticesTests(unittest.TestCase):
                            repository='https://example.test/upstream', license='MIT',
                            license_file=None, manifest_path=str(source / 'Cargo.toml'))
             for name in ('a', 'b'):
-                result = notices.generate([package], root / name, 'aarch64-apple-darwin', 'gui-gpui')
+                result = notices.generate([package], root / name, 'aarch64-apple-darwin', 'gui')
                 self.assertEqual(result['gaps'], [])
                 self.assertEqual((root / name / 'texts/fixture-1.2.3/LICENSE').read_bytes(), body)
             self.assertEqual((root / 'a/manifest.json').read_bytes(), (root / 'b/manifest.json').read_bytes())
             self.assertNotIn(str(root), (root / 'a/manifest.json').read_text())
             (source / 'LICENSE').unlink()
-            result = notices.generate([package], root / 'missing', 'aarch64-apple-darwin', 'gui-gpui')
+            result = notices.generate([package], root / 'missing', 'aarch64-apple-darwin', 'gui')
             self.assertIn('fixture-1.2.3: no original', result['gaps'][0])
 
     def test_code_named_copying_does_not_satisfy_license_text(self):
@@ -42,7 +42,7 @@ class NoticesTests(unittest.TestCase):
                 file.write_text('fn copy() {}\n')
             package = dict(name='fixture', version='1', source='registry+example',
                            license='MIT', manifest_path=str(root / 'Cargo.toml'))
-            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui')
+            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui')
             self.assertEqual(result['packages'][0]['texts'], [])
             self.assertEqual(result['gaps'], [
                 'fixture-1: no original license/notice text in cached crate'])
@@ -63,7 +63,7 @@ class NoticesTests(unittest.TestCase):
                                    license='MIT', license_file=declared,
                                    manifest_path=str(source / 'Cargo.toml'))
                     result = notices.generate([package], root / ('out-' + declared),
-                                              'aarch64-apple-darwin', 'gui-gpui')
+                                              'aarch64-apple-darwin', 'gui')
                     self.assertEqual(result['gaps'], [])
                     self.assertEqual({t['source_path'] for t in result['packages'][0]['texts']},
                                      set(documents) | {declared})
@@ -81,10 +81,10 @@ class NoticesTests(unittest.TestCase):
                 with self.subTest(declared=declared):
                     with self.assertRaisesRegex(ValueError, 'escapes cached crate'):
                         notices.generate([{**package, 'license_file': declared}], root / f'out-{index}',
-                                         'aarch64-apple-darwin', 'gui-gpui')
+                                         'aarch64-apple-darwin', 'gui')
             (source / 'LICENSE').symlink_to(outside)
             with self.assertRaisesRegex(ValueError, 'escapes cached crate'):
-                notices.generate([package], root / 'out-symlink', 'aarch64-apple-darwin', 'gui-gpui')
+                notices.generate([package], root / 'out-symlink', 'aarch64-apple-darwin', 'gui')
 
     def test_returning_parent_path_is_exported_canonically(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -101,7 +101,7 @@ class NoticesTests(unittest.TestCase):
             before = {f.relative_to(root): f.read_bytes() for f in root.rglob('*') if f.is_file()}
             for name in ('out-a', 'out-b'):
                 output = root / name
-                result = notices.generate([package], output, 'aarch64-apple-darwin', 'gui-gpui')
+                result = notices.generate([package], output, 'aarch64-apple-darwin', 'gui')
                 text = result['packages'][0]['texts'][0]
                 self.assertEqual(text['source_path'], 'terms.data')
                 self.assertEqual(text['path'], 'texts/fixture-1/terms.data')
@@ -142,7 +142,7 @@ class NoticesTests(unittest.TestCase):
 
                 with self.subTest(kind=kind), patch.object(Path, 'mkdir', inject_destination):
                     with self.assertRaisesRegex(ValueError, 'destination escapes package payload'):
-                        notices.generate([package], output, 'aarch64-apple-darwin', 'gui-gpui')
+                        notices.generate([package], output, 'aarch64-apple-darwin', 'gui')
                 self.assertEqual(sentinel.read_bytes(), b'keep')
                 self.assertEqual(list(outside.iterdir()), [sentinel])
 
@@ -175,14 +175,14 @@ class NoticesTests(unittest.TestCase):
             root = Path(temp)
             package, index, original = self.overlay_fixture(root)
             for name in ('a', 'b'):
-                result = notices.generate([package], root / name, 'aarch64-apple-darwin', 'gui-gpui', index)
+                result = notices.generate([package], root / name, 'aarch64-apple-darwin', 'gui', index)
                 self.assertEqual(result['gaps'], [])
                 text = result['packages'][0]['texts'][0]
                 self.assertEqual((root / name / text['path']).read_bytes(), original.read_bytes())
                 self.assertEqual(text['provenance']['sha256'], hashlib.sha256(original.read_bytes()).hexdigest())
             self.assertEqual((root / 'a/manifest.json').read_bytes(), (root / 'b/manifest.json').read_bytes())
             unmatched = {**package, 'version': '2'}
-            result = notices.generate([unmatched], root / 'unmatched', 'aarch64-apple-darwin', 'gui-gpui', index)
+            result = notices.generate([unmatched], root / 'unmatched', 'aarch64-apple-darwin', 'gui', index)
             self.assertEqual(len(result['gaps']), 1)
             self.assertEqual(result['packages'][0]['texts'], [])
 
@@ -217,7 +217,7 @@ class NoticesTests(unittest.TestCase):
                     data['packages'][0]['files'][0]['upstream_path'] = 'copying.rs'
                 index.write_text(json.dumps(data))
                 with self.assertRaisesRegex(ValueError, expected):
-                    notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui', index)
+                    notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui', index)
 
     def test_upstream_declaration_is_delivered_but_remains_open(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -226,7 +226,7 @@ class NoticesTests(unittest.TestCase):
             data = json.loads(index.read_text())
             data['packages'][0]['classification'] = 'upstream-declaration-only'
             index.write_text(json.dumps(data))
-            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui', index)
+            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui', index)
             self.assertFalse(result['notices_complete'])
             self.assertEqual(len(result['gaps']), 1)
             self.assertIn('original license grant/copyright text unavailable', result['gaps'][0])
@@ -239,7 +239,7 @@ class NoticesTests(unittest.TestCase):
             root = Path(temp)
             package, index, original = self.overlay_fixture(root)
             (Path(package['manifest_path']).parent / 'NOTICE').write_text('Required fixture attribution\n')
-            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui', index)
+            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui', index)
             self.assertTrue(result['notices_complete'])
             self.assertEqual(len(result['packages'][0]['texts']), 2)
             self.assertEqual({t['source_path'] for t in result['packages'][0]['texts']},
@@ -247,7 +247,7 @@ class NoticesTests(unittest.TestCase):
             self.assertNotIn('delivery remains OPEN', (root / 'out/README.txt').read_text())
             original.write_text('tampered')
             with self.assertRaisesRegex(ValueError, 'text hash mismatch'):
-                notices.generate([package], root / 'tampered', 'aarch64-apple-darwin', 'gui-gpui', index)
+                notices.generate([package], root / 'tampered', 'aarch64-apple-darwin', 'gui', index)
 
     def test_private_paths_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -256,7 +256,7 @@ class NoticesTests(unittest.TestCase):
             package = dict(name='fixture', version='1', source='registry+example',
                            manifest_path=str(root / 'Cargo.toml'))
             with self.assertRaisesRegex(ValueError, 'private path'):
-                notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui')
+                notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui')
 
 
 if __name__ == '__main__':

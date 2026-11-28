@@ -7,9 +7,9 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-# Do not invent a second uninstall identity. Existing Tauri NSIS entry remains supported.
+# The installer identity must be verified before generating an NSIS replacement.
 if ($Format -eq 'nsis') {
-    throw 'GPUI NSIS migration OPEN: verify the existing installer InstallDir and uninstall registry key first. Legacy entry: .github/scripts/bundle-windows.ps1 (default Tauri). Hooks: weather-renderer/gui/src-tauri/nsis-hooks.nsh. Portable is not installer acceptance.'
+    throw 'GPUI NSIS migration OPEN: verify the existing installer InstallDir and uninstall registry key first. Retained hooks: packaging/windows/nsis-hooks.nsh. Historical identity audit: docs/migration/evidence/p6c/identity-audit.json. Portable is not installer acceptance.'
 }
 if ($Target -notin @('x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc')) { throw "unsupported MSVC target: $Target" }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -26,7 +26,7 @@ try {
     $version = ($metadata.packages | Where-Object name -eq 'weather-app').version
     if (-not $Output) { $Output = Join-Path $metadata.target_directory 'gpui-candidate-windows' }
     if ($DryRun) {
-        Write-Output "renderer=gui-gpui features=daemon,tui,gui-gpui target=$Target profile=$Profile version=$version crt-static portable-only; no SCM changes"
+        Write-Output "renderer=gpui features=desktop target=$Target profile=$Profile version=$version crt-static portable-only; no SCM changes"
         return
     }
     if (-not $IsWindows) { throw 'Windows host required' }
@@ -43,7 +43,7 @@ try {
     if ($env:USERPROFILE) { $flags += "--remap-path-prefix=$env:USERPROFILE=/build-home" }
     try {
         [Environment]::SetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS', ($flags -join [char]31))
-        Invoke-Checked { cargo build --locked --offline -p weather-app --no-default-features --features daemon,tui,gui-gpui --target $Target --profile $Profile }
+        Invoke-Checked { cargo build --locked --offline -p weather-app --no-default-features --features desktop --target $Target --profile $Profile }
     } finally { [Environment]::SetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS', $oldEncoded) }
     $profileDir = if ($Profile -eq 'dev') { 'debug' } else { $Profile }
     $binary = Join-Path $metadata.target_directory "$Target/$profileDir/weather-app.exe"

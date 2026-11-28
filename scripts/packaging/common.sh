@@ -45,7 +45,7 @@ binary_path() {
 build_gpui() {
   local build_target="$1"
   local build_args=(--locked --offline -p weather-app --no-default-features
-    --features daemon,tui,gui-gpui --profile "$profile")
+    --features desktop --profile "$profile")
   if [[ "$profile" == dev ]]; then
     # RustEmbed otherwise reads Kit icons from the developer's registry checkout.
     # Keep application assertions; the generated asset impl and RustEmbed's

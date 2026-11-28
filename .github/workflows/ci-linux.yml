@@ -8,24 +8,32 @@ permissions:
 
 jobs:
   native:
-    name: Ubuntu 22.04 (minimum supported)
+    name: Ubuntu 22.04 (compatibility build)
     runs-on: ubuntu-22.04
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
-      - name: Install Tauri Linux dependencies
+      - name: Install GPUI Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
             build-essential \
             pkg-config \
-            libglib2.0-dev \
-            libgtk-3-dev \
-            libwebkit2gtk-4.1-dev \
-            libxdo-dev \
-            libssl-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev
+            libfontconfig1-dev \
+            libfreetype-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libx11-xcb-dev \
+            libxcb1-dev \
+            libxcb-randr0-dev \
+            libxcb-render0-dev \
+            libxcb-shm0-dev \
+            libxcb-xinput-dev \
+            libxcb-xkb-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libwayland-dev \
+            libvulkan-dev
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -33,8 +41,7 @@ jobs:
       - name: Verify minimum Linux ABI
         run: |
           test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.35"
-          pkg-config --atleast-version=2.70 glib-2.0
-          pkg-config --exists gtk+-3.0 webkit2gtk-4.1
+          pkg-config --exists fontconfig freetype2 xkbcommon wayland-client vulkan
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check application feature matrix
@@ -49,14 +56,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Run tests
         run: cargo test --workspace --all-features
-      - name: Install Bun
-        run: npm install --global bun@1.3.14
-      - name: Check frontend
-        working-directory: weather-renderer/gui
-        run: |
-          bun install --frozen-lockfile
-          bun test
-          bun run build
+      - name: Check packaging and shared assets
+        run: python3 -m unittest discover -s scripts/packaging -p 'test_*.py'
 
   musl:
     name: Linux musl (daemon + TUI)

@@ -13,7 +13,7 @@ members = [
   "weather-renderer/common",
   "weather-renderer/gui-core",
   "weather-renderer/gpui",
-  "weather-renderer/gui/src-tauri",
+  "weather-app",
   "weather-renderer/tui",
 ]
 

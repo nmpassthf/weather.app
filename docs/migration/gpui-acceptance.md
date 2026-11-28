@@ -9,7 +9,7 @@ slice 记录为 **USER ACCEPTANCE — 通过（用户决定）**。这与实证�
 未交付人工提示、零 History traffic、两张图完全相同，约 40.83s 为预定 graceful exit0，
 不是已建立的 crash；UI→History 分页成功路径仍 **NOT DEMONSTRATED**。
 不再重跑人工分页或开发 cue 工具；IME/a11y、完整生命周期、视觉/性能及安装门仍按原证据 OPEN。
-当前非运行交付批次入口见 [gpui-packaging.md](gpui-packaging.md)；未授权 P7/default cutover。
+用户已授权当前 `feat/gpui` 分支 P7 切换；生产 `gui`/`desktop` 改为 GPUI，launcher 移至 `weather-app/`，旧 adapter/frontend 移除。当前代码/构建证据入口见 [gpui-packaging.md](gpui-packaging.md) 和 [回退说明](gpui-release.md)。这不是阶段、目标或完整迁移验收通过。六项既有 strict-Clippy 诊断及 fixtures.rs:424 格式问题仍为 FAIL；无 blanket suppression。本批不执行应用/helper/daemon/service、权限/PID/窗口/输入查询或真实用户数据访问。
 
 ## 当前 CI / 原生证据入口
 

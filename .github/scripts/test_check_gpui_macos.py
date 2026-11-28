@@ -14,7 +14,7 @@ SPEC.loader.exec_module(CI)
 
 class GpuiMacosChecksTests(unittest.TestCase):
     def test_headless_parses_packages_not_launcher_paths(self):
-        self.assertIsNone(CI.headless_violation('weather-app v0.1.4 (/repo/src-tauri)\ntokio v1.0.0\n'))
+        self.assertIsNone(CI.headless_violation('weather-app v0.1.4 (/repo/weather-app)\ntokio v1.0.0\n'))
         for name in ['weather-gpui', 'weather-gui-core', 'gpui-kit', 'gpui', 'tauri',
                      'tauri-runtime', 'wry', 'webkit2gtk', 'webview2-com']:
             with self.subTest(name=name):
@@ -138,9 +138,9 @@ class GpuiMacosChecksTests(unittest.TestCase):
             command = CI.CHECKS[name]
             self.assertNotIn('--workspace', command)
             self.assertEqual(command[command.index('--features') + 1], 'daemon,tui')
-        self.assertIn('daemon,gui-gpui', CI.CHECKS['gpui-build'])
+        self.assertIn('daemon,gui', CI.CHECKS['gpui-build'])
         self.assertIn('gui-fixtures', CI.CHECKS['launcher-fixture-tests'])
-        self.assertIn('--all-features', CI.CHECKS['coexist'])
+        self.assertIn('--all-features', CI.CHECKS['workspace'])
         self.assertIn('--lib', CI.CHECKS['gpui-tests'])
         self.assertNotIn('--ignored', CI.CHECKS['gpui-tests'])
 
