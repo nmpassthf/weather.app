@@ -1,5 +1,33 @@
 # P6a local GPUI candidates (not phase acceptance)
 
+## Delivery checkpoint — 2026-11-28
+
+- Managed evidence root: `98a0dcd3-4c8a-440b-9def-2e82cb97d1da/delivery/` under
+  the current session's `subagent-artifacts/outputs`; sole report:
+  `consolidated-closure-implementation.md` (artifact paths/hashes and commands).
+- Actual ARM64 dev app/ZIP/DMG: `candidate/`, source
+  `a3053c353b9238d940eb587c940a79b11cfb72e7`, clean independent Git checkout,
+  isolated build output. Ad-hoc signature, DMG integrity, file hashes, embedded
+  106 Kit icons + 10 project inputs and private-path scans PASS. Two failed
+  build attempts remain in evidence; corrected candidate reuses only this
+  batch's isolated target, not a previous accepted binary. No byte-determinism claim.
+- License inventory: 530 packages; 913 original documents plus 19 exact upstream
+  declarations; **22 gaps remain OPEN**. Strict CLI and strict release packaging
+  both exit 1 before build; only explicit local/dev mode creates this candidate.
+  Modern objc2 grants remain absent; exact mac/seahash source archives also lack
+  grant files; pathfinder_geometry exact commit returned 422/404. No substitutes.
+- 41 packaging/resource tests and 8 non-native launcher dispatch tests PASS.
+  Standalone daemon and standalone TUI builds PASS in a separate target; selected
+  trees and 430 build fingerprints contain no GPUI/Tauri/Wry. Neither was launched.
+- Six pre-existing strict-clippy diagnostics remain (daily/recent/chart/weather
+  view); baseline fmt fails only at fixtures.rs:424. Optional renderer lint cleanup
+  deferred rather than widening this delivery patch. Application Rust is unchanged.
+- Runtime/install/upgrade/rollback/uninstall, broader IME/a11y/lifecycle/visual/
+  performance and release-license gates remain OPEN; other platforms NOT RUN.
+  Windows NSIS remains fail-closed. Human-pagination USER ACCEPTANCE is separately
+  recorded in gpui-acceptance.md; empirical pagination is NOT DEMONSTRATED.
+  No P7/default switch, Tauri deletion, signing credentials or publication.
+
 Keep `make bundle` / legacy CI Tauri defaults. Explicit GPUI entry (no Bun):
 
 ```sh
