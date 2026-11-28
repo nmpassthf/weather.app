@@ -407,16 +407,25 @@ pub(super) fn tooltip(
         .into_any_element()
 }
 
+pub(super) struct PaintInput<'a> {
+    pub geometry: &'a Geometry,
+    pub rows: &'a [Observation],
+    pub samples: &'a [TemperaturePlotSample],
+}
+
 pub(super) fn paint(
-    geometry: &Geometry,
-    rows: &[Observation],
-    samples: &[TemperaturePlotSample],
+    input: PaintInput<'_>,
     entrance: Entrance,
     palette: Palette,
     cache: &mut PathCache,
     window: &mut Window,
     cx: &mut App,
 ) {
+    let PaintInput {
+        geometry,
+        rows,
+        samples,
+    } = input;
     let bounds = geometry.bounds;
     let plot = geometry.plot_bounds();
     Grid::new()
@@ -734,7 +743,9 @@ mod tests {
                 u32::from(image.size(0).height),
                 (HEIGHT * scale).ceil() as u32
             );
-            assert!(image.as_bytes(0).unwrap().chunks_exact(4).any(|p| p[3] > 0));
+            let (pixels, remainder) = image.as_bytes(0).unwrap().as_chunks::<4>();
+            assert!(remainder.is_empty());
+            assert!(pixels.iter().any(|p| p[3] > 0));
             // Transparent padding keeps ellipse/stroke edges inside the backing image.
             let bytes = image.as_bytes(0).unwrap();
             let width = u32::from(image.size(0).width) as usize;
@@ -911,9 +922,10 @@ mod tests {
             assert!((f32::from(path.bounds.bottom()) - 48.5).abs() < 0.1);
             // A horizontal round 3-unit stroke has area 291*3 + pi*1.5²;
             // an even-odd fill would wrongly punch holes at every disk overlap.
-            let area: f32 = path
-                .vertices
-                .chunks_exact(3)
+            let (triangles, remainder) = path.vertices.as_chunks::<3>();
+            assert!(remainder.is_empty());
+            let area: f32 = triangles
+                .iter()
                 .map(|t| {
                     let a = t[0].xy_position;
                     let b = t[1].xy_position;

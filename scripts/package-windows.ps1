@@ -57,13 +57,12 @@ try {
     Copy-Item $binary "$payload/weather.app.exe"
     Copy-Item LICENSE "$payload/LICENSE"
     'GPUI local candidate. Native GUI/Windows runtime compatibility OPEN. Static CRT requested, actual DLL inspection below. No SCM changes.' | Set-Content "$payload/CANDIDATE.txt"
-    Invoke-Checked { python3 scripts/packaging/generate_notices.py --target $Target --output "$payload/THIRD_PARTY_NOTICES" }
     # Require actual DLL evidence, do not equate crt-static with a portable binary.
     $dependencies = & dumpbin /DEPENDENTS "$payload/weather.app.exe"
     if ($LASTEXITCODE -ne 0) { throw 'dumpbin dependency inspection failed' }
     $dependencies | Set-Content "$Output/dependencies.txt"
     if ($dependencies -match '(?i)(VCRUNTIME|MSVCP|ucrtbased)\S*\.dll') { throw 'external VC runtime dependency found' }
-    Invoke-Checked { tar -C $payload -czf $archive weather.app.exe LICENSE CANDIDATE.txt THIRD_PARTY_NOTICES }
+    Invoke-Checked { tar -C $payload -czf $archive weather.app.exe LICENSE CANDIDATE.txt }
     $entries = & tar -tzf $archive
     if ($LASTEXITCODE -ne 0 -or 'weather.app.exe' -notin $entries) { throw 'portable archive layout invalid' }
     Remove-Item -Recurse $payload

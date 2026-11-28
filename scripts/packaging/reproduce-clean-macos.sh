@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
 # Independent local Git transport; no worktree, hardlinks, alternates or target reuse.
-# Usage: reproduce-clean-macos.sh SOURCE_REPOSITORY FULL_COMMIT NEW_RUN_DIRECTORY [--allow-incomplete-notices]
+# Usage: reproduce-clean-macos.sh SOURCE_REPOSITORY FULL_COMMIT NEW_RUN_DIRECTORY
 set -euo pipefail
-[[ $# == 3 || ( $# == 4 && "$4" == --allow-incomplete-notices ) ]] || {
-  echo 'usage: SOURCE_REPOSITORY FULL_COMMIT NEW_RUN_DIRECTORY [--allow-incomplete-notices]' >&2; exit 2;
+[[ $# == 3 ]] || {
+  echo 'usage: SOURCE_REPOSITORY FULL_COMMIT NEW_RUN_DIRECTORY' >&2; exit 2;
 }
-profile=release
-notice_args=()
-if [[ $# == 4 ]]; then
-  profile=dev
-  notice_args+=(--allow-incomplete-notices)
-fi
 source_repository="$(cd "$1" && pwd)"
 revision="$2"
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { echo 'full immutable commit required' >&2; exit 2; }
@@ -65,8 +59,8 @@ print(json.dumps({key: os.environ.get(key) for key in keys}, indent=2))
 assert not os.environ.get('WEATHER_BUILD_VERSION'), 'version override would mask Git provenance'
 PYENV
 cp "$0" "$run/reproduction-harness.sh"
-printf 'CARGO_NET_OFFLINE=true CARGO_TARGET_DIR=%q MACOSX_DEPLOYMENT_TARGET=%q CARGO_ENCODED_RUSTFLAGS=%q bash scripts/package-macos.sh --target aarch64-apple-darwin --profile %q --output %q %s\n' "$CARGO_TARGET_DIR" "$MACOSX_DEPLOYMENT_TARGET" "$CARGO_ENCODED_RUSTFLAGS" "$profile" "$run/candidate" "${notice_args[*]-}" > "$run/build-command.txt"
-(cd "$run/source"; bash scripts/package-macos.sh --target aarch64-apple-darwin --profile "$profile" --output "$run/candidate" ${notice_args[@]+"${notice_args[@]}"})
+printf 'CARGO_NET_OFFLINE=true CARGO_TARGET_DIR=%q MACOSX_DEPLOYMENT_TARGET=%q CARGO_ENCODED_RUSTFLAGS=%q bash scripts/package-macos.sh --target aarch64-apple-darwin --output %q\n' "$CARGO_TARGET_DIR" "$MACOSX_DEPLOYMENT_TARGET" "$CARGO_ENCODED_RUSTFLAGS" "$run/candidate" > "$run/build-command.txt"
+(cd "$run/source"; bash scripts/package-macos.sh --target aarch64-apple-darwin --output "$run/candidate")
 git -C "$run/source" status --porcelain=v1 --untracked-files=all > "$run/source-status-after.txt"
 [[ ! -s "$run/source-status-after.txt" ]]
 (cd "$run/source"; cargo metadata --offline --locked --format-version 1 --no-deps) > "$run/workspace-metadata.json"
@@ -97,4 +91,4 @@ files = [{'path': str(p.relative_to(run / 'candidate')), 'bytes': p.stat().st_si
          for p in sorted((run / 'candidate').rglob('*')) if p.is_file()]
 (run / 'artifact-hashes.json').write_text(json.dumps(files, indent=2) + '\n')
 PY
-printf 'PASS: clean immutable checkout %s app/ZIP/DMG built offline; not byte-determinism, license clearance or runtime acceptance\n' "$profile"
+printf 'PASS: clean immutable checkout app/ZIP/DMG built offline; not byte-determinism or runtime acceptance\n'

@@ -634,18 +634,30 @@ fn observation_badge(fixture: bool) -> &'static str {
     }
 }
 
+pub(crate) struct RenderInput<'a> {
+    pub snapshot: Option<&'a WeatherSnapshot>,
+    pub station: Option<&'a str>,
+    pub loading: bool,
+    pub fixture: bool,
+    pub layout: Layout,
+    pub palette: Palette,
+}
+
 pub(crate) fn render(
-    snapshot: Option<&WeatherSnapshot>,
-    station: Option<&str>,
-    loading: bool,
-    fixture: bool,
-    layout: Layout,
-    p: Palette,
+    input: RenderInput<'_>,
     refresh: AnyElement,
     recent_chart: AnyElement,
     charts: AnyElement,
     #[cfg(feature = "gui-fixtures")] fixture_section: Option<crate::fixtures::DailyPosition>,
 ) -> Div {
+    let RenderInput {
+        snapshot,
+        station,
+        loading,
+        fixture,
+        layout,
+        palette: p,
+    } = input;
     let daily_slot = div().min_w_0().mt(px(14.)).child(charts);
     #[cfg(feature = "gui-fixtures")]
     let daily_slot = match fixture_section {

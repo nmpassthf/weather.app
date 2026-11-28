@@ -51,7 +51,7 @@ endef
 .PHONY: bundle all gui tui native-all native-gui native-tui musl-tui \
 	release-static help clean
 
-# Installable GPUI desktop bundle; strict notices are required by default.
+# Installable GPUI desktop bundle.
 bundle:
 ifeq ($(shell uname -s),Darwin)
 	./scripts/package-macos.sh $(GPUI_PACKAGE_ARGS)

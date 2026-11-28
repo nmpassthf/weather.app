@@ -92,10 +92,10 @@ impl Entrance {
         let ease = gpui_kit::base::animation::cubic_bezier(0.23, 1., 0.32, 1.);
         let mut progress = [1.; 2];
         let mut running = false;
-        for series in 0..2 {
+        for (series, progress) in progress.iter_mut().enumerate() {
             if metrics.total[series] > 0. {
                 let delay = series as f32 * 0.035;
-                progress[series] = ease(((elapsed - delay) / 0.380).clamp(0., 1.));
+                *progress = ease(((elapsed - delay) / 0.380).clamp(0., 1.));
                 running |= elapsed < delay + 0.380;
             }
         }
@@ -492,16 +492,25 @@ fn release_inspector(window: &mut Window, image: std::sync::Arc<RenderImage>) {
         eprintln!("daily inspector atlas release: {error}");
     }
 }
+pub(super) struct InspectorInput<'a> {
+    pub geometry: &'a super::PlotGeometry,
+    pub rows: &'a [DailyTemperaturePoint],
+    pub selected: Option<usize>,
+}
+
 pub(super) fn inspector(
-    geometry: &super::PlotGeometry,
-    rows: &[DailyTemperaturePoint],
-    selected: Option<usize>,
+    input: InspectorInput<'_>,
     fade: &mut InspectorFade,
     extent: Extent,
     palette: Palette,
     window: &mut Window,
     cx: &mut App,
 ) -> Option<AnyElement> {
+    let InspectorInput {
+        geometry,
+        rows,
+        selected,
+    } = input;
     // One registration per mounted cache, including hidden frames; no captured
     // strong entity, no per-frame release registration and no full-chart raster.
     let cache = window.use_keyed_state("daily-inspector-image", cx, |window, cx| {
@@ -902,9 +911,7 @@ pub(super) fn forecast_annotation(
     first_forecast: Option<usize>,
     palette: Palette,
 ) -> Option<ForecastAnnotation> {
-    let Some(index) = first_forecast.filter(|&i| i < len) else {
-        return None;
-    };
+    let index = first_forecast.filter(|&i| i < len)?;
     let coordinates = PaintCoordinates::new(geometry);
     let raw_boundary = if index == 0 {
         0.
@@ -1314,7 +1321,6 @@ mod tests {
                     .collect(),
                 has_more_history: true,
                 next_before_date: Some("2026-11-10".into()),
-                ..Default::default()
             }),
         );
         (before, history)
@@ -1595,6 +1601,45 @@ mod tests {
                 )
                 .running
         );
+    }
+
+    #[test]
+    fn daily_entrance_missing_series_preserves_high_low_stagger() {
+        use std::time::{Duration, Instant};
+        for (max, min, active, completion_ms) in
+            [(Some(20.), None, 0, 380), (None, Some(-5.), 1, 415)]
+        {
+            let (before, history) = entrance_history(vec![row(max, min); 2]);
+            let g = geometry(320., 2);
+            let now = Instant::now();
+            let mut effect = Entrance::default();
+            effect.sync(&before, &history);
+            let first = effect.sample(&g, &history.points, entrance_extent(), now, false);
+            assert_eq!(first.progress[active], 0.);
+            assert_eq!(first.progress[1 - active], 1.);
+            assert!(first.running);
+            let high_done = effect.sample(
+                &g,
+                &history.points,
+                entrance_extent(),
+                now + Duration::from_millis(380),
+                false,
+            );
+            assert_eq!(high_done.progress[0], 1.);
+            assert_eq!(high_done.running, active == 1);
+            if active == 1 {
+                assert!(high_done.progress[1] > 0. && high_done.progress[1] < 1.);
+            }
+            let done = effect.sample(
+                &g,
+                &history.points,
+                entrance_extent(),
+                now + Duration::from_millis(completion_ms),
+                false,
+            );
+            assert_eq!(done.progress, [1., 1.]);
+            assert!(!done.running && effect.metrics.is_none());
+        }
     }
 
     #[test]
@@ -1962,7 +2007,6 @@ mod tests {
                         points: history.points.as_ref().clone(),
                         has_more_history: true,
                         next_before_date: Some("2026-11-10".into()),
-                        ..Default::default()
                     }),
                 );
                 effect.sync(
@@ -2008,7 +2052,6 @@ mod tests {
                 points: old.points.as_ref().clone(),
                 has_more_history: true,
                 next_before_date: Some("2026-11-10".into()),
-                ..Default::default()
             }),
         );
         let next = history.begin().unwrap();
@@ -2198,7 +2241,9 @@ mod tests {
                         assert_eq!(row[3], 0);
                         assert_eq!(row[(width - 1) * 4 + 3], 0);
                     }
-                    assert!(bytes.chunks_exact(4).any(|p| p[3] > 0)); // guide even with both series absent
+                    let (pixels, remainder) = bytes.as_chunks::<4>();
+                    assert!(remainder.is_empty());
+                    assert!(pixels.iter().any(|p| p[3] > 0)); // guide even with both series absent
                 }
             }
         }
@@ -2863,8 +2908,10 @@ mod tests {
     }
 
     fn area(path: &Path<Pixels>) -> f32 {
-        path.vertices
-            .chunks_exact(3)
+        let (triangles, remainder) = path.vertices.as_chunks::<3>();
+        assert!(remainder.is_empty());
+        triangles
+            .iter()
             .map(|t| {
                 let [a, b, c] = [t[0].xy_position, t[1].xy_position, t[2].xy_position];
                 (f32::from(b.x - a.x) * f32::from(c.y - a.y)

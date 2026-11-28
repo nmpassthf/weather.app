@@ -31,10 +31,8 @@ Dependency-provided assets are not project assets: pinned `gpui-kit-assets`
 0.10.0 `Assets` embeds the default Lucide/component SVG icons (not `AllAssets`).
 Its upstream `LICENSE-LUCIDE` remains in the dependency and in the existing
 `docs/migration/evidence/p0/licenses/gpui-kit-assets/` inventory. Dependency
-Metal/shader handling is unchanged. `scripts/packaging/generate_notices.py`
-continues inventorying these sources, original notices and existing gaps; this
-move makes no completeness/legal certification and adds no downloaded material.
-The obsolete HTML/TS markup was removed at P7; Rust inline SVGs remain inventoried.
+Metal/shader handling is unchanged. The obsolete HTML/TS markup was removed at P7;
+Rust inline SVGs remain in the application asset table.
 
 ## Fonts (not bundled)
 

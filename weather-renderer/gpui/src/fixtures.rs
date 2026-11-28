@@ -424,7 +424,9 @@ mod ready_completion_tests {
         let mut trace = FirstReadyTrace::new(&RunMode::Fixture(scenario), true);
         let entity = gpui_kit::EntityId::from(1);
         let completion = trace.take(entity, &display).unwrap();
-        let applied = Err(anyhow::anyhow!("entity released; detail must not be logged"));
+        let applied = Err(anyhow::anyhow!(
+            "entity released; detail must not be logged"
+        ));
         assert_eq!(
             completion.update_returned(&applied),
             format!("ready-update-returned id={entity:?} revision=0 weak_update_ok=false")

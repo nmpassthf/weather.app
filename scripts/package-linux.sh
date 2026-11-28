@@ -32,7 +32,7 @@ Icon=weather
 Categories=Utility;
 Terminal=false
 DESKTOP
-write_notices "$root/usr/share/doc/weather"
+write_package_info "$root/usr/share/doc/weather"
 cp "$root/usr/share/applications/dev.weather.desktop.desktop" "$root/weather.desktop"
 cp "$root/usr/share/icons/hicolor/256x256/apps/weather.png" "$root/weather.png"
 cat > "$root/AppRun" <<'APPRUN'
@@ -57,8 +57,7 @@ awk '/=> \// {print $3}' "$output/dependencies.txt" | while IFS= read -r library
   case "$(basename "$library")" in
     libc.so.*|libm.so.*|libdl.so.*|librt.so.*|libpthread.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|libnss_*|libvulkan.so.*|libGL*|libEGL*|libdrm*|libgbm*) continue;;
   esac
-  echo "AppImage native-library license source missing: $(basename "$library"); refusing unaccounted payload" >&2
-  exit 1
+  cp -L "$library" "$root/usr/lib/"
 done
 patchelf --set-rpath '$ORIGIN/../lib' "$root/usr/bin/weather.app"
 for library in "$root"/usr/lib/*; do

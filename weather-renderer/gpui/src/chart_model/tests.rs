@@ -541,7 +541,7 @@ fn daily_narrow_metrics_extent_initial_restore_and_reveal() {
         near(m.max_start(), max_start);
         if len == 19 && width == 200. {
             assert_eq!(v.start(&rows), 9.);
-            near(m.x(11., v.start(&rows)), 87.777778);
+            near(m.x(11., v.start(&rows)), 87.777_78);
         }
         v.set(&rows, max_start, width);
         near(v.start(&rows), max_start);

@@ -23,11 +23,9 @@ adapter remains in the production workspace. `default=daemon` and
 
 ```sh
 make bundle GPUI_PACKAGE_ARGS='--target aarch64-apple-darwin --output /absolute/new/output'
-# Strict by default; no network/dependency fallback:
 bash scripts/package-macos.sh --target aarch64-apple-darwin --output /absolute/new/output
-# Explicit local macOS development candidate only:
-CARGO_TARGET_DIR=/absolute/new/target bash scripts/package-macos.sh \
-  --target aarch64-apple-darwin --profile dev --allow-incomplete-notices \
+# Optional development profile:
+bash scripts/package-macos.sh --target aarch64-apple-darwin --profile dev \
   --output /absolute/new/local-candidate
 ```
 
@@ -43,32 +41,16 @@ in dev packages; application assertions remain enabled. No Developer ID/notariza
 Minimum declaration defaults to macOS 14; runtime macOS14 remains NOT RUN.
 Universal still builds two real Rust targets, merges with lipo and signs afterward.
 
-The root lock was pruned without dependency additions/upgrades. The actual selected
-ARM64 desktop closure was recomputed after pruning: **530 third parties / 932
-documents / 22 original-grant gaps**. All 47 overlay entries were rebound only
-after verifying registry archives, lock checksums, published manifests/VCS and
-original document hashes. The 19 modern objc2 declarations remain declaration-only;
-mac 0.1.1, seahash 4.1.0 and pathfinder_geometry 0.5.1 grants remain absent.
-Optional gpui-fast entries remain in Cargo resolution but are not selected; the
-remaining tauri-winrt-notification entry belongs to notify-rust on Windows and
-provides notifications, not a WebView adapter. These counts describe this closure,
-not legal clearance. Strict notices/release/CI
-must fail closed. No new acquisition or substitute grants were introduced.
-
-`--allow-incomplete-notices` requires explicit macOS `--profile dev`, is rejected
-for CI/release/other platforms, and never acts as fallback. Both manifests retain
-every gap and `notices_complete=false`; CANDIDATE says **LOCAL CANDIDATE ONLY —
-DO NOT DISTRIBUTE OR PUBLISH**. CI independently rejects incomplete/non-release
-manifests. Existing license documents and resource/golden fixture bytes remain.
+Packaging copies the project `LICENSE` into the payload. Dependency license audits,
+notice manifests and license-completeness checks are not part of builds or CI.
 
 For a correctly bound fresh build, commit scoped changes first, then use:
 
 ```sh
 bash scripts/packaging/reproduce-clean-macos.sh /absolute/source/repo FULL_COMMIT \
-  /absolute/initially-absent/run --allow-incomplete-notices
+  /absolute/initially-absent/run
 ```
 
-Omit the opt-in for strict release (currently expected to stop at missing grants).
 The harness fetches the immutable commit through local Git transport into a clean
 independent checkout, verifies no alternates/shared object inodes, uses an initially
 empty target, records tools/environment/lock/source/artifacts, and statically checks
@@ -81,13 +63,13 @@ inventories, relative rpaths and desktop/icon integration. Native prerequisites
 include C/C++ tools, pkg-config, fontconfig/freetype, X11/XCB/xkbcommon,
 Wayland and Vulkan SDK libraries; CI lists them explicitly. Packaging additionally
 requires dpkg tools, patchelf, and **existing pinned** `APPIMAGETOOL` plus
-`APPIMAGETOOL_SHA256`; no automatic download. The AppImage implementation refuses
-unaccounted native-library license sources instead of silently bundling them.
+`APPIMAGETOOL_SHA256`; no automatic download. The AppImage implementation bundles
+resolved non-system libraries; glibc and hardware drivers stay on the host.
 Ubuntu22.04, X11/Wayland/FUSE and driver/runtime compatibility remain NOT RUN here;
 production distribution remains blocked by these unresolved gates.
 
 Windows keeps MSVC/static CRT request, actual dumpbin inspection, portable tar
-layout and strict notices. `scripts/package-windows.ps1 -Format nsis` fails closed
+layout. `scripts/package-windows.ps1 -Format nsis` fails closed
 until attributable old installer identity/InstallDir/MANUFACTURER/registry evidence
 is supplied. `packaging/windows/nsis-hooks.nsh` preserves the exact original hook
 bytes; its known unchecked preinstall-removal result is not approved for a new

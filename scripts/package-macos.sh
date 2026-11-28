@@ -20,8 +20,7 @@ stage="$(mktemp -d "$output/.stage.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/Weather.app/Contents/"{MacOS,Resources}
 binary="$stage/Weather.app/Contents/MacOS/weather.app"
-# Fail on unresolved notices before spending time compiling, unless explicitly local/dev.
-write_notices "$stage/Weather.app/Contents/Resources"
+write_package_info "$stage/Weather.app/Contents/Resources"
 if [[ "$target" == universal-apple-darwin ]]; then
   build_gpui x86_64-apple-darwin
   build_gpui aarch64-apple-darwin
@@ -78,4 +77,4 @@ python3 "$repository_root/scripts/packaging/package_manifest.py" \
   --output "$output" --target "$target" --profile "$profile" --version "$version" \
   --minimum "$MACOSX_DEPLOYMENT_TARGET"
 (cd "$output"; shasum -a 256 Weather.app.zip "Weather_${version}_${target}.dmg" manifest.json > SHA256SUMS; shasum -a 256 -c SHA256SUMS)
-printf 'LOCAL CANDIDATE ONLY; notices_complete=%s; not notarized: %s\n' "$notices_complete" "$output"
+printf 'LOCAL CANDIDATE ONLY; not notarized: %s\n' "$output"

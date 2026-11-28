@@ -19,15 +19,15 @@ manual selection unless a bridge version already exported preferences. Actual
 new/old alternating runtime and rollback remain unverified; source availability
 alone is not installation acceptance. Preserve existing installers and backups.
 
-[Packaging/reproduction](gpui-packaging.md) documents strict defaults and the
-explicit local-dev-only incomplete-notices mode. The final managed implementation
-report records exact commits, checks, artifact paths and hashes. No candidate may
-be distributed while original grant texts remain missing. New release credentials
-and old Windows installer provenance are separate unresolved requirements.
+[Packaging/reproduction](gpui-packaging.md) documents platform builds and clean
+reproduction. The final managed implementation report records exact commits,
+checks, artifact paths and hashes. Dependency license auditing was removed from
+builds and CI. Release credentials and old Windows installer provenance are
+separate unresolved requirements.
 
 The following gates remain open: broader F01–F16 runtime/error paths, actual native
 IME/focus/a11y/input/DPI/visual behavior, owned/shared lifecycle, install/upgrade/
-rollback/uninstall, performance comparison, release-license delivery and independent
+rollback/uninstall, performance comparison and independent
 review. Pagination is USER ACCEPTANCE by explicit user decision; empirical
 UI→History success remains NOT DEMONSTRATED. Current host is macOS ARM64;
 macOS14/Intel/Universal/Linux/Windows runtime remains NOT RUN, not a new host gate.

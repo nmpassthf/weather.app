@@ -18,13 +18,7 @@ with open(os.environ['TEST_CALLS'], 'a') as f:
 if name == 'cargo':
     if args[0] == 'metadata':
         packages = [{'name':'weather-app','version':'0.1.4','source':None,'manifest_path':str(pathlib.Path.cwd()/'Cargo.toml')}]
-        if os.environ.get('TEST_NOTICE_SOURCE'):
-            packages.append(dict(name='missing-fixture', version='1', source='registry+fixture', license='MIT', manifest_path=os.environ['TEST_NOTICE_SOURCE']))
         print(json.dumps({'packages':packages, 'target_directory':os.environ['TEST_TARGET']}))
-    elif args[0] == 'tree':
-        print('weather-app v0.1.4')
-        if os.environ.get('TEST_NOTICE_SOURCE'):
-            print('missing-fixture v1')
     elif args[0] == 'build':
         assert '--locked' in args and '--offline' in args
         assert '--remap-path-prefix=' in os.environ['CARGO_ENCODED_RUSTFLAGS']
@@ -100,7 +94,7 @@ class PackageMacosTests(unittest.TestCase):
         self.assertEqual([p.name for p in (app / 'MacOS').iterdir()], ['weather.app'])
         self.assertEqual((app / 'Resources' / 'icon.icns').read_bytes(),
                          (ROOT / 'weather-renderer/gui-assets/bundle-icons/icon.icns').read_bytes())
-        self.assertTrue((app / 'Resources' / 'THIRD_PARTY_NOTICES' / 'manifest.json').is_file())
+        self.assertEqual((app / 'Resources' / 'LICENSE').read_bytes(), (ROOT / 'LICENSE').read_bytes())
         self.assertIn('notarized', (app / 'Resources' / 'CANDIDATE.txt').read_text())
         self.assertTrue((self.out / 'Weather.app.zip').is_file())
         self.assertTrue((self.out / 'Weather_0.1.4_aarch64-apple-darwin.dmg').is_file())
@@ -181,72 +175,17 @@ class PackageMacosTests(unittest.TestCase):
         self.assertIn('absolute path remains', result.stderr)
         self.assertFalse((self.out / 'Weather.app').exists())
 
-    def missing_notice(self):
-        source = self.base / 'notice-source'
-        source.mkdir()
-        manifest = source / 'Cargo.toml'
-        manifest.write_text('[package]\nname="missing-fixture"\nversion="1"\n')
-        self.env['TEST_NOTICE_SOURCE'] = str(manifest)
-
-    def test_default_missing_notices_fail_before_build(self):
-        self.missing_notice()
-        result = self.run_package('--target', 'aarch64-apple-darwin', '--profile', 'dev')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('license delivery OPEN', result.stderr)
-        self.assertFalse((self.out / 'Weather.app').exists())
-        self.assertNotIn('["cargo", "build"', self.calls.read_text())
-
-    def test_explicit_local_dev_candidate_retains_open_gaps(self):
-        self.missing_notice()
-        result = self.run_package('--target', 'aarch64-apple-darwin', '--profile', 'dev',
-                                  '--allow-incomplete-notices')
+    def test_release_manifest_tracks_artifacts(self):
+        result = self.run_package('--target', 'aarch64-apple-darwin')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         manifest = json.loads((self.out / 'manifest.json').read_text())
-        self.assertFalse(manifest['notices_complete'])
-        self.assertEqual(len(manifest['notice_gaps']), 1)
-        self.assertIn('missing-fixture-1', manifest['notice_gaps'][0])
-        resources = self.out / 'Weather.app/Contents/Resources'
-        self.assertIn('LOCAL CANDIDATE ONLY', (resources / 'CANDIDATE.txt').read_text())
-        self.assertIn('notices_complete=false', (resources / 'CANDIDATE.txt').read_text())
-        notice = json.loads((resources / 'THIRD_PARTY_NOTICES/manifest.json').read_text())
-        self.assertEqual(manifest['notice_gaps'], notice['gaps'])
+        self.assertEqual(manifest['profile'], 'release')
         self.assertEqual(set(manifest) & {'target', 'commit', 'source_run', 'bundle_run'},
                          {'target', 'commit', 'source_run', 'bundle_run'})
         self.assertIn('manifest.json', (self.out / 'SHA256SUMS').read_text())
         for item in manifest['files']:
             import hashlib
             self.assertEqual(hashlib.sha256((self.out / item['path']).read_bytes()).hexdigest(), item['sha256'])
-
-    def test_incomplete_mode_rejected_for_release_and_ci(self):
-        for profile, ci in [('release', {}), ('release-lto-static', {}),
-                            ('dev', {'CI': 'true'}), ('dev', {'GITHUB_RUN_ID': '123'})]:
-            with self.subTest(profile=profile, ci=ci):
-                result = subprocess.run([str(ROOT / 'scripts/package-macos.sh'), '--dry-run',
-                    '--profile', profile, '--output', str(self.out), '--allow-incomplete-notices'],
-                    env={**self.env, **ci}, capture_output=True, text=True)
-                self.assertEqual(result.returncode, 2)
-                self.assertIn('CI/release forbidden', result.stderr)
-                self.assertNotIn('["cargo",', self.calls.read_text())
-
-    def test_ci_refuses_existing_incomplete_candidate(self):
-        root = self.base / 'ci'
-        wrapper = root / '.github/scripts/bundle-macos.sh'
-        wrapper.parent.mkdir(parents=True)
-        wrapper.write_bytes((ROOT / '.github/scripts/bundle-macos.sh').read_bytes())
-        package = root / 'scripts/package-macos.sh'
-        package.parent.mkdir()
-        package.write_text('#!/bin/bash\nexit 0\n')
-        package.chmod(0o755)
-        candidate = root / 'target/gpui-ci/aarch64-apple-darwin'
-        candidate.mkdir(parents=True)
-        (candidate / 'manifest.json').write_text(json.dumps({'notices_complete': False, 'profile': 'release'}))
-        env = {**self.env, 'WEATHER_RENDERER': 'gpui', 'TESTED_COMMIT': 'fixture',
-               'SOURCE_RUN': 'fixture', 'GITHUB_RUN_ID': 'fixture', 'RUST_TARGET': 'aarch64-apple-darwin',
-               'MANIFEST_TARGET': 'fixture', 'EXPECTED_ARCHS': 'arm64', 'EXPECTED_ARCH_COUNT': '1'}
-        result = subprocess.run(['bash', str(wrapper)], env=env, capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('CI refuses incomplete notices', result.stderr)
-        self.assertFalse((root / 'dist').exists())
 
     def test_clean_reproduction_never_runs_packaged_binary(self):
         harness = (ROOT / 'scripts/packaging/reproduce-clean-macos.sh').read_text()

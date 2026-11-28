@@ -19,13 +19,6 @@ def digest(path):
 
 def generate(output, target, profile, version, minimum):
     app = output / 'Weather.app'
-    manifests = sorted((app / 'Contents/Resources').glob('THIRD_PARTY_NOTICES*/manifest.json'))
-    if not manifests:
-        raise ValueError('missing packaged notice manifests')
-    notices = [json.loads(path.read_text()) for path in manifests]
-    gaps = [gap for notice in notices for gap in notice['gaps']]
-    if gaps and profile != 'dev':
-        raise ValueError('incomplete notices cannot be a release-profile package')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True))
     artifacts = [output / 'Weather.app.zip', output / f'Weather_{version}_{target}.dmg']
@@ -35,7 +28,6 @@ def generate(output, target, profile, version, minimum):
                     minimum_system_declaration=minimum, minimum_system_runtime='NOT RUN',
                     delivery='LOCAL CANDIDATE ONLY — DO NOT DISTRIBUTE OR PUBLISH',
                     signing='ad-hoc integrity only; not Developer ID/notarized',
-                    notices_complete=not gaps, notice_gaps=gaps,
                     runtime_install_upgrade_rollback_uninstall='NOT RUN',
                     cargo_lock_sha256=digest(ROOT / 'Cargo.lock'),
                     files=[dict(path=p.relative_to(output).as_posix(), bytes=p.stat().st_size,

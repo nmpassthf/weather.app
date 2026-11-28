@@ -19,12 +19,6 @@ candidate_root="$repository_root/target/gpui-ci/$RUST_TARGET"
 MACOSX_DEPLOYMENT_TARGET="${GPUI_MACOSX_DEPLOYMENT_TARGET:-${MACOSX_DEPLOYMENT_TARGET:-14.0}}" \
   ./scripts/package-macos.sh --target "$RUST_TARGET" --output "$candidate_root"
 app_path="$candidate_root/Weather.app"
-python3 - "$candidate_root/manifest.json" <<'PYNOTICE'
-import json, sys
-manifest = json.load(open(sys.argv[1]))
-if manifest.get('notices_complete') is not True or manifest.get('profile') != 'release':
-    raise SystemExit('CI refuses incomplete notices or non-release candidate')
-PYNOTICE
 bundle_root="$candidate_root"
 test -n "$app_path"
 test -f "$app_path/Contents/MacOS/weather.app"

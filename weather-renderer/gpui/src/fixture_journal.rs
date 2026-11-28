@@ -528,7 +528,6 @@ mod tests {
                 let before = calls.get();
                 let captured = capture_if_enabled(&mode, trace, || {
                     calls.set(before + 1);
-                    ()
                 });
                 let expected = matches!(mode, RunMode::Fixture(_)) && trace;
                 assert_eq!(captured.is_some(), expected);

@@ -413,12 +413,14 @@ impl Render for Preview {
             None
         } else {
             Some(weather_view::render(
-                self.display.weather.as_ref(),
-                self.display.station.as_deref(),
-                loading,
-                self.display.fixture,
-                layout,
-                p,
+                weather_view::RenderInput {
+                    snapshot: self.display.weather.as_ref(),
+                    station: self.display.station.as_deref(),
+                    loading,
+                    fixture: self.display.fixture,
+                    layout,
+                    palette: p,
+                },
                 refresh,
                 chart_view::RecentChart(self.charts.clone()).into_any_element(),
                 self.charts.clone().into_any_element(),

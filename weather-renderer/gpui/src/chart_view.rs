@@ -514,25 +514,23 @@ impl Charts {
                 if entrance.is_some_and(|e| e.running) {
                     window.request_animation_frame();
                 }
-                if let Some(content) = daily_tooltip {
-                    if let Some(anchor) =
+                if let Some(content) = daily_tooltip
+                    && let Some(anchor) =
                         daily::tooltip_anchor(&geometry, &tooltip_rows, selected, extent)
-                    {
-                        let target = daily::tooltip_bounds(bounds);
-                        let mut tooltip =
-                            daily::tooltip(content, palette, target.size.width).into_any_element();
-                        let measured = tooltip.layout_as_root(
-                            size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
-                            window,
-                            cx,
-                        );
-                        let origin = daily::tooltip_origin(anchor, target, measured);
-                        // Escape only the daily plot mask, not weather-scroll or
-                        // any enclosing clip. Capture comes from before chart overflow.
-                        let ancestor_clip =
-                            captured_tooltip_clip.as_ref().expect("daily plot").get();
-                        window.defer_draw(tooltip, origin, 4, Some(ancestor_clip));
-                    }
+                {
+                    let target = daily::tooltip_bounds(bounds);
+                    let mut tooltip =
+                        daily::tooltip(content, palette, target.size.width).into_any_element();
+                    let measured = tooltip.layout_as_root(
+                        size(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+                        window,
+                        cx,
+                    );
+                    let origin = daily::tooltip_origin(anchor, target, measured);
+                    // Escape only the daily plot mask, not weather-scroll or
+                    // any enclosing clip. Capture comes from before chart overflow.
+                    let ancestor_clip = captured_tooltip_clip.as_ref().expect("daily plot").get();
+                    window.defer_draw(tooltip, origin, 4, Some(ancestor_clip));
                 }
                 let tooltip = tooltip_data.map(|(i, time, value)| {
                     let time = time
@@ -592,9 +590,11 @@ impl Charts {
                 let daily_inspector = daily
                     .then(|| {
                         daily::inspector(
-                            &geometry,
-                            &daily_rows,
-                            selected,
+                            daily::InspectorInput {
+                                geometry: &geometry,
+                                rows: &daily_rows,
+                                selected,
+                            },
                             &mut daily_fade.borrow_mut(),
                             extent,
                             palette,
@@ -618,13 +618,15 @@ impl Charts {
                   cx| {
                 if !daily {
                     recent::paint(
-                        &recent::Geometry {
-                            bounds,
-                            len: recent.len(),
-                            extent,
+                        recent::PaintInput {
+                            geometry: &recent::Geometry {
+                                bounds,
+                                len: recent.len(),
+                                extent,
+                            },
+                            rows: &recent,
+                            samples: &samples,
                         },
-                        &recent,
-                        &samples,
                         entrance.expect("recent prepaint samples entrance"),
                         palette,
                         &mut cache.borrow_mut(),

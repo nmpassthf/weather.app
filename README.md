@@ -52,9 +52,8 @@ Fixtures/profiler remain explicit non-production features.
 
 `make` / `make bundle` invokes the platform GPUI packaging script; `make
 bundle-gpui` is a compatibility alias. Outputs default to `target/gpui-candidate`.
-Strict packaging refuses missing original notices; release/CI currently remains
-blocked. An explicitly selected local macOS dev candidate is **DO NOT DISTRIBUTE**;
-see the guards and reproduction commands in [packaging](docs/migration/gpui-packaging.md).
+Builds do not run dependency license audits. See [packaging](docs/migration/gpui-packaging.md)
+for platform requirements and reproduction commands.
 `make gui`, `make tui`, `make musl-tui` retain single-binary variants and checksums
 under `target/release-artifacts/<target>/<variant>`. musl requires its Rust target
 and C compiler (`MUSL_TARGET`/`MUSL_CC`). Raw binaries are not packaged releases.
@@ -73,4 +72,4 @@ complete migration and release acceptance are still open. Local build/test succe
 does not authorize publication. Roll back using the earlier release or preserved
 commit described in [release/recovery notes](docs/migration/gpui-release.md).
 
-License: WTFPL. Dependency originals and unresolved grants are inventoried separately.
+License: WTFPL.
