@@ -1,5 +1,19 @@
 # GPUI packaging and reproduction
 
+Current build evidence: production-source commit
+`31c3a0653202cb95222e0c23b47d6bfd3f9541bd` was fetched into a clean independent
+checkout and built from an initially absent target. Offline ARM64 desktop compile
+and local-dev app/ZIP/DMG packaging passed (2m29s compile); signature, DMG and
+940-file payload/942-entry manifest verification passed. Standalone daemon-only
+and TUI-only binaries were actually built in a separate initially absent target;
+368 fingerprints and their selected trees contain no graphical packages. No
+Weather executable was launched. This addresses the prior corrected empty-target
+build evidence gap for this production source; archive byte determinism and
+runtime acceptance are not claimed. Exact commands/hashes are in managed report
+`69456b87-012b-4b78-82cc-ba2f2f1b39f3/p7/branch-cutover-implementation.md` and
+its sibling `evidence/` (including the immutable checkout and build environment).
+Later documentation/CI test-host edits do not change the built production inputs.
+
 The `feat/gpui` branch uses GPUI for `gui`/`desktop`, `make bundle` and all platform
 CI wrappers. The launcher moved to `weather-app/`. No frontend build or Tauri
 adapter remains in the production workspace. `default=daemon` and

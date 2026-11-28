@@ -32,6 +32,10 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts -p test_check_gpui_macos.py
       - name: Check GPUI features, Rust tests and headless isolation
         run: python3 .github/scripts/check-gpui-macos.py --output target/gpui-ci/checks
+      - name: Check packaging selectors and shared assets
+        run: |
+          python3 -m unittest discover -s scripts/packaging -p 'test_*.py'
+          bash scripts/packaging/test-selectors.sh
       - name: Collect checks (not local native acceptance)
         if: always()
         uses: actions/upload-artifact@v4

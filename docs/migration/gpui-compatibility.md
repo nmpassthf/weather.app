@@ -1,5 +1,8 @@
 # GPUI P0 兼容性与技术验证
 
+> 以下保留 P0 历史修订及当时的命令/判断。当前分支已按用户授权切换 GPUI；
+> 当前入口、构建证据和剩余验收门见 [packaging](gpui-packaging.md) 与 [recovery](gpui-release.md)。
+
 ## 恢复检查点更新（2026-11-20，P1a 前）
 
 用户最新指示“不要纠结于 VoiceOver。继续实现”。VoiceOver 明确为 **DEFERRED（用户指示）**，不是 PASS，也不阻塞已授权的 P1a 依赖下沉；完整 gui-core/P2 本轮未实施。下文旧轮次的“禁止进入 P1”及权限 false 描述是历史状态，以本节为准；其余未经验证的门槛没有被改写为通过。
@@ -30,7 +33,7 @@ MSRV：Kit/GPUI 家族发布 manifest 未声明 `rust-version`；normal/build �
 
 **已发现 FOLLOW_UP：** `gpui-kit` 0.10.0 归档本身没有 LICENSE/NOTICE；根据 `.cargo_vcs_info.json` 的 `f697c3133d55c64fa8a5b67926147fb3dadd276d` 到元数据仓库取根 LICENSE 返回 HTTP 404（`kit-license-fetch.log/result.json`）。已记录 Apache-2.0 元数据，不能声称随包完整归属声明已解决。正式分发前须补核上游版权/notice、所有传递依赖与字体/图标的随包要求。P0 不制作发布安装包，也不把其他包的版权文本冒充 Kit 归属。
 
-现有项目 SVG/PNG 直接 `include_bytes!` 引用原资产；其说明见 `weather-renderer/gui/assets/README.md`，未复制成第二套生产资产。旧打包工具/Tauri/平台许可证及安装器替换仍按 P6/P7 审计，本轮没有引入新打包工具。
+现有项目 SVG/PNG 直接 `include_bytes!` 引用原资产；原说明现位于 `weather-renderer/gui-assets/README.md`，未复制成第二套生产资产。旧打包工具/Tauri/平台许可证及安装器替换仍按 P6/P7 审计，本轮没有引入新打包工具。
 
 ## 能力实验与实际证据
 

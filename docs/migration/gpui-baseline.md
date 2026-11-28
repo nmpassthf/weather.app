@@ -1,5 +1,8 @@
 # GPUI 迁移基线（P0）
 
+> 以下保留 P0 历史修订及当时的命令/判断。当前分支已按用户授权切换 GPUI；
+> 当前入口、构建证据和剩余验收门见 [packaging](gpui-packaging.md) 与 [recovery](gpui-release.md)。
+
 ## 恢复检查点更新（2026-11-20，P1a 前）
 
 用户最新指示“不要纠结于 VoiceOver。继续实现”。VoiceOver 明确为 **DEFERRED（用户指示）**，不是 PASS，也不阻塞已授权的 P1a 依赖下沉；完整 gui-core/P2 本轮未实施。下文旧轮次的“禁止进入 P1”及权限 false 描述是历史状态，以本节为准；其余未经验证的门槛没有被改写为通过。

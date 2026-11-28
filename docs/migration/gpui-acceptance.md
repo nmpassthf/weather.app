@@ -11,6 +11,17 @@ slice 记录为 **USER ACCEPTANCE — 通过（用户决定）**。这与实证�
 不再重跑人工分页或开发 cue 工具；IME/a11y、完整生命周期、视觉/性能及安装门仍按原证据 OPEN。
 用户已授权当前 `feat/gpui` 分支 P7 切换；生产 `gui`/`desktop` 改为 GPUI，launcher 移至 `weather-app/`，旧 adapter/frontend 移除。当前代码/构建证据入口见 [gpui-packaging.md](gpui-packaging.md) 和 [回退说明](gpui-release.md)。这不是阶段、目标或完整迁移验收通过。六项既有 strict-Clippy 诊断及 fixtures.rs:424 格式问题仍为 FAIL；无 blanket suppression。本批不执行应用/helper/daemon/service、权限/PID/窗口/输入查询或真实用户数据访问。
 
+## 当前分支切换的非运行证据
+
+`31c3a0653202cb95222e0c23b47d6bfd3f9541bd` 的干净独立 checkout、初始空 target
+完成实际 ARM64 GPUI desktop app/ZIP/DMG 构建；另一个新 target 完成 standalone daemon
+与 standalone TUI 构建。workspace all-target/all-feature check 和全 workspace test
+编译通过；广域运行/生命周期测试未执行。Strict release 在 22 项原始 grant 缺口处
+预期 exit1，未编译/生成 release。允许的 dev candidate 仍为 DO NOT DISTRIBUTE。
+43 项 packaging/resource/cutover 与 9 项 CI recorder 单测通过；launcher default/TUI/GUI 各 8 项、fixture+profiler 9 项通过。gui-core 43 项（排除 35 项 service tests）、GPUI 211 项（排除 2 项 process sequence tests）通过；所有执行测试限 CPU/合成临时数据。
+这分别是源码/CPU、构建和受限候选包证据，不是原生、安装或完整迁移验收。
+后续仅文档/CI test host 调整；详见 managed cutover report 与 packaging 索引。
+
 ## 当前 CI / 原生证据入口
 
 macOS GPUI 专项非图形检查与产物索引见 [macos-ci](evidence/macos-ci/README.md)；
