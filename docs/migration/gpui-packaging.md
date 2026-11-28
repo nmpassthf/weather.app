@@ -14,7 +14,7 @@ metadata's `weather-app` version. macOS preserves Weather/dev.weather.desktop/
 weather.app, bundles icon, candidate notice and license, audits system-only dylibs,
 records Mach-O commands, remaps build paths and rejects checkout-path leaks, locally ad-hoc signs the completed app, then creates ZIP
 and DMG with checksums. No Developer ID, notarization, certificate installation or
-publication. Minimum declaration defaults to macOS 15; older-system runtime is OPEN.
+publication. Minimum declaration defaults to macOS 14; older-system runtime is OPEN.
 Universal builds two real Rust targets, lipo merges, then signs. No Cargo pseudo-target.
 Kit icons and Metal shaders are embedded by locked upstream code; text uses platform
 font fallback. No cwd adjustment or launcher wrapper is needed for these resources.
@@ -44,8 +44,32 @@ A real pre-GPUI build is necessary for old-version config/cache rollback claims.
 P3/P4/P5/P6 native visibility, IME, focus, performance and daemon ownership gates stay
 OPEN; CLI or package-creation success cannot satisfy them. Do not publish this candidate.
 
-Dependency license/notice completeness must be reviewed before release; this local
-candidate carries the application license and is not a third-party-license clearance.
+Dependency license/notice completeness must be reviewed before release; the
+strict default refuses missing original texts. An explicitly authorized isolated
+**local development candidate only** may be generated while gaps remain:
+
+```sh
+CARGO_TARGET_DIR=/absolute/fresh/build-target ./scripts/package-macos.sh \
+  --target aarch64-apple-darwin --profile dev --allow-incomplete-notices \
+  --output /absolute/fresh/local-candidate
+```
+
+This opt-in is rejected for release profiles, non-macOS targets and CI. It does
+not waive license delivery: bundled notices and top-level `manifest.json` retain
+all gaps and `notices_complete=false`; `CANDIDATE.txt` prominently prohibits
+distribution/publication. The CI wrapper additionally rejects incomplete or
+non-release manifests. Exact objc2 declarations (including upstream SDK caveats)
+are delivered as declarations only, never represented as recovered grants.
+Notice generation remains entirely offline; acquisition is separate and explicit.
+The manifest records version/target/features, source commit/dirty state, lock,
+per-file/artifact hashes and unexecuted runtime gates; SHA256SUMS covers it too.
+
+`reproduce-clean-macos.sh SOURCE FULL_COMMIT NEW_DIRECTORY` retains strict release
+behavior. Its optional fourth `--allow-incomplete-notices` argument selects this
+local dev path from an independent immutable checkout/fresh target. It no longer
+executes the application even for `--version`; provenance uses static metadata.
+Neither reproducible build steps nor ZIP/DMG creation prove byte-determinism,
+license clearance, runtime compatibility, installation or stage acceptance.
 
 CI wrappers accept `WEATHER_RENDERER=gpui` explicitly on macOS/Linux, retain the
 existing manifest fields and checksum semantics, and default to Tauri. Windows CI

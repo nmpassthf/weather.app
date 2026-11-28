@@ -20,14 +20,18 @@ versions (4; exact-commit root MIT text), pathfinder_simd (1; root Apache/MIT),
 profiling (2; root Apache/MIT), rust-i18n (2; root license), svg_fmt and taffy (1 each).
 The separate GPUI documentation license was not attributed to the runtime crate.
 Modern objc2 LICENSE.md contains links/discussion, not original license grant
-texts; those 19 package gaps stay OPEN. No nearby-version substitution occurred.
-Vendored compiler source attribution is not resolved merely by its wrapper license.
+texts; those 19 package gaps stay OPEN. The exact declarations are now explicitly
+classified `upstream-declaration-only` and delivered without satisfying the grant
+requirement; their SDK caveat and linked terms remain unchanged. No nearby-version
+substitution or generic grant is supplied. Vendored compiler source attribution
+is not resolved merely by its wrapper license.
 
-Generator uses this overlay only when its exact selected package has no cached
-original texts. It rejects identity/hash changes, missing originals and escaping
-paths; per-file provenance accompanies payload copies. Lock changes deliberately
-invalidate existing entries until explicitly reverified. Remaining-source details
-and current audit counts: docs/migration/evidence/p6-notices/results.json.
+Generator always adds matching overlay documents, including supplementary
+notices when a crate already contains its own text. It rejects identity/hash
+changes, missing originals and escaping paths; per-file provenance accompanies
+payload copies. Lock changes deliberately invalidate entries until reverified.
+Historical audit counts remain at docs/migration/evidence/p6-notices/results.json;
+current delivery status is indexed in docs/migration/gpui-packaging.md.
 
 Follow-up: zune-inflate 0.2.54 original LICENSE-ZLIB permission text and LICENSE.md
 attribution/terms notice added at exact published VCS commit. Cargo.toml.orig

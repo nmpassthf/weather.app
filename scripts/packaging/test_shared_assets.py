@@ -48,7 +48,13 @@ class SharedAssetsTests(unittest.TestCase):
         # real checkout file. Production module is separately cargo-checked/tested.
         source = (ROOT / 'weather-renderer/gpui/src/assets.rs').read_text()
         includes = re.findall(r'include_bytes!\("([^"]+)"\)', source)
-        self.assertEqual(len(includes), 2)
+        self.assertEqual(set(includes), {
+            '../../gui-assets/brand/logo.svg', '../../gui-assets/bundle-icons/128x128.png',
+            '../../gui-assets/illustrations/empty-stations.svg',
+            *(f'../../gui-assets/weather/{name}.svg'
+              for name in ('clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'unknown')),
+        })
+        self.assertEqual(len(includes), len(set(includes)))
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             shutil.copytree(ASSETS, root / 'weather-renderer/gui-assets')

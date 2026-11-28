@@ -21,6 +21,13 @@ case "${WEATHER_RENDERER:-tauri}" in
     MACOSX_DEPLOYMENT_TARGET="${GPUI_MACOSX_DEPLOYMENT_TARGET:-${MACOSX_DEPLOYMENT_TARGET:-14.0}}" \
       ./scripts/package-macos.sh --target "$RUST_TARGET" --output "$candidate_root"
     app_path="$candidate_root/Weather.app"
+    # A local dev candidate is never promotable by omitting its opt-in flag here.
+    python3 - "$candidate_root/manifest.json" <<'PYNOTICE'
+import json, sys
+manifest = json.load(open(sys.argv[1]))
+if manifest.get('notices_complete') is not True or manifest.get('profile') != 'release':
+    raise SystemExit('CI refuses incomplete notices or non-release candidate')
+PYNOTICE
     bundle_root="$candidate_root"
     ;;
   tauri)

@@ -83,6 +83,7 @@ def overlay_documents(package, source, index_path):
         if hashlib.sha256(data).hexdigest() != item['sha256']:
             raise ValueError('license overlay original text hash mismatch')
         documents.append((file, 'upstream/' + relative.as_posix(), dict(item,
+            classification=entry.get('classification', 'original-license-notice'),
             repository=entry['repository'], vcs=entry['vcs'], crate_sha256=entry['crate_sha256'],
             manifest_sha256=entry['manifest_sha256'])))
     return documents
@@ -102,8 +103,9 @@ def generate(packages, output, target, features, overlay_index=SOURCE_INDEX):
         texts = []
         documents = [(file, file.relative_to(source).as_posix(), None)
                      for file in license_files(source, p.get('license_file'))]
-        if not documents and overlay_index is not None:
-            documents = overlay_documents(p, source, overlay_index)
+        # Supplementary notices must survive even when a crate already ships a text.
+        if overlay_index is not None:
+            documents.extend(overlay_documents(p, source, overlay_index))
         for file, relative, provenance in documents:
             package_payload = output.resolve() / 'texts' / key
             destination = package_payload / relative
@@ -124,6 +126,9 @@ def generate(packages, output, target, features, overlay_index=SOURCE_INDEX):
         issues = []
         if not texts:
             issues.append('no original license/notice text in cached crate')
+        elif all(text.get('provenance', {}).get('classification') == 'upstream-declaration-only'
+                 for text in texts):
+            issues.append('upstream declaration contains links only; original license grant/copyright text unavailable')
         if not p.get('license'):
             issues.append('SPDX expression unavailable; declared license_file requires review')
         if p.get('license_file') and not (source / p['license_file']).is_file():
@@ -142,24 +147,25 @@ def generate(packages, output, target, features, overlay_index=SOURCE_INDEX):
             if shaders:
                 resource_entries.append(dict(owner=key, kind='Metal shader sources compiled/embedded by dependency',
                     texts=texts, files=[file_hash(f, source) for f in shaders]))
-    icons = ['weather-renderer/gui-assets/brand/logo.svg',
-             'weather-renderer/gui-assets/brand/app-icon.svg',
-             'weather-renderer/gui-assets/bundle-icons/128x128.png',
-             'weather-renderer/gui-assets/bundle-icons/128x128@2x.png',
-             'weather-renderer/gui-assets/bundle-icons/icon.icns']
+    artwork = sorted((ROOT / 'weather-renderer/gui-assets').rglob('*.svg'))
+    artwork.extend(ROOT / 'weather-renderer/gui-assets/bundle-icons' / name
+                   for name in ('128x128.png', '128x128@2x.png', 'icon.icns'))
     resource_entries.append(dict(owner='weather-app', kind='project renderer artwork, icon source and platform bundle variants',
         provenance='weather-renderer/gui-assets/README.md', license='LICENSE',
-        files=[file_hash(ROOT / f, ROOT) for f in icons]))
+        files=[file_hash(file, ROOT) for file in artwork]))
+    resource_entries.append(dict(owner='weather-app', kind='inline UI SVGs embedded in Rust asset table',
+        license='LICENSE', files=[file_hash(ROOT / 'weather-renderer/gpui/src/assets.rs', ROOT)]))
     resource_entries.append(dict(kind='system fonts', distribution='not bundled; OS fallback runtime dependency'))
     resource_entries.append(dict(kind='remote weather images', distribution='runtime provider data, not candidate payload'))
     manifest = dict(schema=1, target=target, features=features.split(','),
         selection='weather-app normal + build dependencies; excludes dev edges; locked offline Cargo tree',
         cargo_lock_sha256=hashlib.sha256((ROOT / 'Cargo.lock').read_bytes()).hexdigest(),
-        packages=entries, resources=resource_entries, gaps=gaps,
+        packages=entries, resources=resource_entries, gaps=gaps, notices_complete=not gaps,
         assessment='Original texts inventory only; no legal conclusion or completeness certification.')
     (output / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     (output / 'README.txt').write_text('Third-party original license/notice texts: see manifest.json and texts/.\n'
-        'Missing source texts/metadata (delivery remains OPEN):\n' + '\n'.join(gaps) + '\n')
+        + ('Missing source texts/metadata (delivery remains OPEN):\n' + '\n'.join(gaps)
+           if gaps else 'No missing-text/metadata gaps detected; not legal clearance.') + '\n')
     return manifest
 
 

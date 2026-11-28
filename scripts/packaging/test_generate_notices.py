@@ -219,6 +219,36 @@ class NoticesTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, expected):
                     notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui', index)
 
+    def test_upstream_declaration_is_delivered_but_remains_open(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package, index, original = self.overlay_fixture(root)
+            data = json.loads(index.read_text())
+            data['packages'][0]['classification'] = 'upstream-declaration-only'
+            index.write_text(json.dumps(data))
+            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui', index)
+            self.assertFalse(result['notices_complete'])
+            self.assertEqual(len(result['gaps']), 1)
+            self.assertIn('original license grant/copyright text unavailable', result['gaps'][0])
+            text = result['packages'][0]['texts'][0]
+            self.assertEqual((root / 'out' / text['path']).read_bytes(), original.read_bytes())
+            self.assertEqual(text['provenance']['classification'], 'upstream-declaration-only')
+
+    def test_overlay_supplements_existing_crate_notice(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package, index, original = self.overlay_fixture(root)
+            (Path(package['manifest_path']).parent / 'NOTICE').write_text('Required fixture attribution\n')
+            result = notices.generate([package], root / 'out', 'aarch64-apple-darwin', 'gui-gpui', index)
+            self.assertTrue(result['notices_complete'])
+            self.assertEqual(len(result['packages'][0]['texts']), 2)
+            self.assertEqual({t['source_path'] for t in result['packages'][0]['texts']},
+                             {'NOTICE', 'upstream/LICENSE-MIT'})
+            self.assertNotIn('delivery remains OPEN', (root / 'out/README.txt').read_text())
+            original.write_text('tampered')
+            with self.assertRaisesRegex(ValueError, 'text hash mismatch'):
+                notices.generate([package], root / 'tampered', 'aarch64-apple-darwin', 'gui-gpui', index)
+
     def test_private_paths_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

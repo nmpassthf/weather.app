@@ -1,5 +1,16 @@
 # GPUI 验收记录（P0）
 
+## 最新交付与人工分页状态（2026-11-28）
+
+用户指示 **“直接标记人工验收通过，后续存在问题再迭代优化”**：最新 human-pagination
+slice 记录为 **USER ACCEPTANCE — 通过（用户决定）**。这与实证结论分栏，不把用户
+接受改写成原生测试 PASS。原 observation/review `0ce3fd75-3e83-47aa-9595-d5b9b53051e5/ui-parity/`
+的 `history-human-observation.md` / `history-human-observation-review.md` 保持不变：
+未交付人工提示、零 History traffic、两张图完全相同，约 40.83s 为预定 graceful exit0，
+不是已建立的 crash；UI→History 分页成功路径仍 **NOT DEMONSTRATED**。
+不再重跑人工分页或开发 cue 工具；IME/a11y、完整生命周期、视觉/性能及安装门仍按原证据 OPEN。
+当前非运行交付批次入口见 [gpui-packaging.md](gpui-packaging.md)；未授权 P7/default cutover。
+
 ## 当前 CI / 原生证据入口
 
 macOS GPUI 专项非图形检查与产物索引见 [macos-ci](evidence/macos-ci/README.md)；

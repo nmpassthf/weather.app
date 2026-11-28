@@ -20,6 +20,8 @@ stage="$(mktemp -d "$output/.stage.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/Weather.app/Contents/"{MacOS,Resources}
 binary="$stage/Weather.app/Contents/MacOS/weather.app"
+# Fail on unresolved notices before spending time compiling, unless explicitly local/dev.
+write_notices "$stage/Weather.app/Contents/Resources"
 if [[ "$target" == universal-apple-darwin ]]; then
   build_gpui x86_64-apple-darwin
   build_gpui aarch64-apple-darwin
@@ -30,11 +32,13 @@ else
   cp "$(binary_path "$target")" "$binary"
 fi
 chmod 755 "$binary"
-python3 - "$binary" "$repository_root" <<'PYPATH'
+python3 - "$binary" "$repository_root" "$target_directory" <<'PYPATH'
 from pathlib import Path
-import sys
-if sys.argv[2].encode() in Path(sys.argv[1]).read_bytes():
-    raise SystemExit('checkout absolute path remains in binary; refusing candidate')
+import os, sys
+body = Path(sys.argv[1]).read_bytes()
+for private in [*sys.argv[2:], os.environ.get('HOME')]:
+    if private and private.encode() in body:
+        raise SystemExit('checkout/home/target absolute path remains in binary; refusing candidate')
 PYPATH
 archs="$(lipo -archs "$binary")"
 case "$target:$archs" in aarch64-apple-darwin:arm64|x86_64-apple-darwin:x86_64|universal-apple-darwin:'x86_64 arm64'|universal-apple-darwin:'arm64 x86_64') ;; *) echo "unexpected architectures: $archs" >&2; exit 1;; esac
@@ -45,7 +49,6 @@ if awk '/^\t/ {print $1}' "$output/dependencies.txt" | grep -Ev '^(/usr/lib/|/Sy
 fi
 otool -l "$binary" > "$output/load-commands.txt"
 cp weather-renderer/gui-assets/bundle-icons/icon.icns "$stage/Weather.app/Contents/Resources/icon.icns"
-write_notices "$stage/Weather.app/Contents/Resources"
 python3 - "$stage/Weather.app/Contents/Info.plist" "$version" "$MACOSX_DEPLOYMENT_TARGET" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], 'wb') as f:
@@ -68,5 +71,8 @@ mkdir "$stage/dmg"
 ditto "$app" "$stage/dmg/Weather.app"
 ln -s /Applications "$stage/dmg/Applications"
 hdiutil create -volname Weather -srcfolder "$stage/dmg" -ov -format UDZO "$output/Weather_${version}_${target}.dmg"
-(cd "$output"; shasum -a 256 Weather.app.zip "Weather_${version}_${target}.dmg" > SHA256SUMS; shasum -a 256 -c SHA256SUMS)
-printf 'Local ad-hoc candidate only; not notarized: %s\n' "$output"
+python3 "$repository_root/scripts/packaging/package_manifest.py" \
+  --output "$output" --target "$target" --profile "$profile" --version "$version" \
+  --minimum "$MACOSX_DEPLOYMENT_TARGET"
+(cd "$output"; shasum -a 256 Weather.app.zip "Weather_${version}_${target}.dmg" manifest.json > SHA256SUMS; shasum -a 256 -c SHA256SUMS)
+printf 'LOCAL CANDIDATE ONLY; notices_complete=%s; not notarized: %s\n' "$notices_complete" "$output"
