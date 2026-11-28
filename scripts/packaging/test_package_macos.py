@@ -64,7 +64,7 @@ class PackageMacosTests(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.tools = self.base / 'bin'
         self.tools.mkdir()
-        for name in ('cargo', 'rustc', 'lipo', 'otool', 'codesign', 'ditto', 'hdiutil'):
+        for name in ('cargo', 'rustc', 'lipo', 'otool', 'codesign', 'ditto', 'hdiutil', 'strip'):
             tool = self.tools / name
             tool.write_text(FAKE_TOOL)
             tool.chmod(0o755)
@@ -106,8 +106,12 @@ class PackageMacosTests(unittest.TestCase):
         self.assertTrue((self.out / 'Weather_0.1.4_aarch64-apple-darwin.dmg').is_file())
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
         self.assertEqual([c[1] for c in calls if c[0] == 'build-minimum'], ['14.0'])
+        build = next(c for c in calls if c[:2] == ['cargo', 'build'])
+        self.assertIn('profile.dev.package.gpui-kit-assets.debug-assertions=false', build)
+        strip = next(i for i, c in enumerate(calls) if c[:2] == ['strip', '-S'])
         sign = next(i for i, c in enumerate(calls) if c[:2] == ['codesign', '--force'])
         archive = next(i for i, c in enumerate(calls) if c[:2] == ['ditto', '-c'])
+        self.assertLess(strip, sign)
         self.assertLess(sign, archive)
 
     def test_explicit_minimum_reaches_build_and_plist(self):

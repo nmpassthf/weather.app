@@ -46,6 +46,11 @@ build_gpui() {
   local build_target="$1"
   local build_args=(--locked --offline -p weather-app --no-default-features
     --features daemon,tui,gui-gpui --profile "$profile")
+  if [[ "$profile" == dev ]]; then
+    # RustEmbed otherwise reads Kit icons from the developer's registry checkout.
+    # Keep application debug assertions; only the asset crate must embed bytes.
+    build_args+=(--config 'profile.dev.package.gpui-kit-assets.debug-assertions=false')
+  fi
   if [[ "$build_target" != "$(rustc -vV | awk '/^host:/ {print $2}')" ]]; then
     build_args+=(--target "$build_target")
   fi

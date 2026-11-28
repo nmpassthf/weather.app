@@ -16,8 +16,12 @@ records Mach-O commands, remaps build paths and rejects checkout-path leaks, loc
 and DMG with checksums. No Developer ID, notarization, certificate installation or
 publication. Minimum declaration defaults to macOS 14; older-system runtime is OPEN.
 Universal builds two real Rust targets, lipo merges, then signs. No Cargo pseudo-target.
-Kit icons and Metal shaders are embedded by locked upstream code; text uses platform
-font fallback. No cwd adjustment or launcher wrapper is needed for these resources.
+Kit icons and Metal shaders are embedded by locked upstream code; the dev package
+build disables debug assertions only for `gpui-kit-assets` so RustEmbed includes
+icon bytes instead of consulting a registry checkout. Copied dev payloads have
+debug-map information stripped before signing, not the original Cargo binary.
+Text uses platform font fallback. No cwd adjustment or launcher wrapper is needed
+for these resources.
 No daemon or service hooks are added to macOS packaging; executable dispatch stays intact.
 
 Linux entry: `scripts/package-linux.sh --target x86_64-unknown-linux-gnu`. Requires

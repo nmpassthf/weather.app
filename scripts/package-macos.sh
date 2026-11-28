@@ -13,7 +13,7 @@ if [[ "$dry_run" == 1 ]]; then
   exit 0
 fi
 [[ "$(uname -s)" == Darwin ]] || { echo 'macOS host required' >&2; exit 1; }
-for tool in lipo otool plutil codesign ditto hdiutil python3; do command -v "$tool" >/dev/null; done
+for tool in lipo otool plutil codesign ditto hdiutil strip python3; do command -v "$tool" >/dev/null; done
 app="$output/Weather.app"
 [[ ! -e "$app" ]] || { echo "output already exists: $app (choose a fresh --output)" >&2; exit 1; }
 stage="$(mktemp -d "$output/.stage.XXXXXX")"
@@ -32,6 +32,9 @@ else
   cp "$(binary_path "$target")" "$binary"
 fi
 chmod 755 "$binary"
+# Dev linker debug-map OSO entries retain absolute object paths even with Rust
+# remapping. Strip only debug information from the copied payload, never the build.
+[[ "$profile" != dev ]] || strip -S "$binary"
 python3 - "$binary" "$repository_root" "$target_directory" <<'PYPATH'
 from pathlib import Path
 import os, sys
