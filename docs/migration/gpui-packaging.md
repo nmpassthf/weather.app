@@ -17,8 +17,9 @@ and DMG with checksums. No Developer ID, notarization, certificate installation 
 publication. Minimum declaration defaults to macOS 14; older-system runtime is OPEN.
 Universal builds two real Rust targets, lipo merges, then signs. No Cargo pseudo-target.
 Kit icons and Metal shaders are embedded by locked upstream code; the dev package
-build disables debug assertions only for `gpui-kit-assets` so RustEmbed includes
-icon bytes instead of consulting a registry checkout. Copied dev payloads have
+build disables debug assertions only for `gpui-kit-assets` and its `rust-embed`
+runtime (their cfg-gated iterator types must agree) so RustEmbed includes icon
+bytes instead of consulting a registry checkout. Copied dev payloads have
 debug-map information stripped before signing, not the original Cargo binary.
 Text uses platform font fallback. No cwd adjustment or launcher wrapper is needed
 for these resources.

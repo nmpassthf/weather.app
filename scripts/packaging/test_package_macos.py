@@ -108,6 +108,7 @@ class PackageMacosTests(unittest.TestCase):
         self.assertEqual([c[1] for c in calls if c[0] == 'build-minimum'], ['14.0'])
         build = next(c for c in calls if c[:2] == ['cargo', 'build'])
         self.assertIn('profile.dev.package.gpui-kit-assets.debug-assertions=false', build)
+        self.assertIn('profile.dev.package.rust-embed.debug-assertions=false', build)
         strip = next(i for i, c in enumerate(calls) if c[:2] == ['strip', '-S'])
         sign = next(i for i, c in enumerate(calls) if c[:2] == ['codesign', '--force'])
         archive = next(i for i, c in enumerate(calls) if c[:2] == ['ditto', '-c'])

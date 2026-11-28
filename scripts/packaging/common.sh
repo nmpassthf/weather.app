@@ -48,8 +48,10 @@ build_gpui() {
     --features daemon,tui,gui-gpui --profile "$profile")
   if [[ "$profile" == dev ]]; then
     # RustEmbed otherwise reads Kit icons from the developer's registry checkout.
-    # Keep application debug assertions; only the asset crate must embed bytes.
-    build_args+=(--config 'profile.dev.package.gpui-kit-assets.debug-assertions=false')
+    # Keep application assertions; the generated asset impl and RustEmbed's
+    # cfg-gated Filenames enum must agree on embedded rather than filesystem mode.
+    build_args+=(--config 'profile.dev.package.gpui-kit-assets.debug-assertions=false'
+      --config 'profile.dev.package.rust-embed.debug-assertions=false')
   fi
   if [[ "$build_target" != "$(rustc -vV | awk '/^host:/ {print $2}')" ]]; then
     build_args+=(--target "$build_target")
