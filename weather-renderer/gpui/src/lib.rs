@@ -5,6 +5,7 @@ mod chart_view;
 mod diagnostics;
 #[cfg(feature = "gui-fixtures")]
 mod fixtures;
+mod hero_scene;
 mod image_model;
 mod image_view;
 #[cfg(target_os = "macos")]
@@ -69,6 +70,9 @@ struct Preview {
     palette_target: style::Palette,
     palette_transition: Option<(style::Palette, Instant)>,
     pending_station: Option<String>,
+    pending_since: Option<Instant>,
+    switch_direction: f32,
+    station_enter_at: Option<(String, Instant)>,
     forecast_scroll: ScrollHandle,
     charts: Entity<chart_view::Charts>,
     page_scroll: ScrollHandle,
@@ -173,10 +177,17 @@ impl Preview {
                         }
                         if display.phase != Phase::Loading {
                             this.pending_station = None;
+                            this.pending_since = None;
                         }
+                        this.hidden = display.hidden.clone();
                         this.charts
                             .update(cx, |charts, cx| charts.sync(&display, cx));
                         if this.display.station != display.station {
+                            if this.display.station.is_some()
+                                && let Some(next_name) = display.station.clone()
+                            {
+                                this.station_enter_at = Some((next_name, Instant::now()));
+                            }
                             this.image_trigger = None;
                             this.page_scroll.set_offset(point(px(0.), px(0.)));
                         }
@@ -249,6 +260,9 @@ impl Preview {
             palette_target: initial_palette,
             palette_transition: None,
             pending_station: None,
+            pending_since: None,
+            switch_direction: 1.0,
+            station_enter_at: None,
             forecast_scroll: ScrollHandle::new(),
             charts,
             page_scroll: ScrollHandle::new(),
@@ -332,25 +346,41 @@ impl Preview {
         }
         match &command {
             Command::Select(station) => {
-                if self
+                let current = self
                     .pending_station
                     .as_ref()
-                    .or(self.display.station.as_ref())
-                    == Some(station)
-                {
+                    .or(self.display.station.as_ref());
+                if current == Some(station) {
                     return;
                 }
+                let stations_list: Vec<String> =
+                    self.visible_stations().map(|s| s.name.clone()).collect();
+                let from_idx = current.and_then(|c| stations_list.iter().position(|s| s == c));
+                let to_idx = stations_list.iter().position(|s| s == station);
+                if let (Some(fi), Some(ti)) = (from_idx, to_idx) {
+                    self.switch_direction = if ti < fi { -1.0 } else { 1.0 };
+                } else {
+                    self.switch_direction = 1.0;
+                }
                 self.pending_station = Some(station.clone());
+                self.pending_since = Some(Instant::now());
             }
-            Command::RestoreSelection(station) => self.pending_station = station.clone(),
+            Command::RestoreSelection(station) => {
+                self.pending_station = station.clone();
+                self.pending_since = station.as_ref().map(|_| Instant::now());
+            }
             Command::ClearSelection
             | Command::Hidden(_)
             | Command::SaveStations(_)
-            | Command::Reload => self.pending_station = None,
+            | Command::Reload => {
+                self.pending_station = None;
+                self.pending_since = None;
+            }
             _ => {}
         }
         if let Err(error) = self.bridge.send(command) {
             self.pending_station = None;
+            self.pending_since = None;
             self.display.error = Some(error);
         }
         cx.notify();
@@ -500,13 +530,6 @@ impl Render for Preview {
                 })),
             )
             .child(
-                icon_button("toolbar-manage", "sliders-horizontal", 15., p, window, cx)
-                    .disabled(closing)
-                    .accessibility_label("管理站点")
-                    .tooltip(|window, cx| Tooltip::new("管理站点列表").build(window, cx))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_stations(window, cx))),
-            )
-            .child(
                 icon_button("toolbar-settings", "settings-2", 15.5, p, window, cx)
                     .disabled(closing)
                     .accessibility_label("关于与设置")
@@ -605,25 +628,43 @@ impl Render for Preview {
                     .into_any_element()
             });
 
+        // Only dim subtly if a slow network switch takes > 110ms, avoiding fast-switch flicker.
+        let slow_pending = self
+            .pending_since
+            .is_some_and(|t| t.elapsed() >= Duration::from_millis(110))
+            && self.display.weather.is_some();
+        if self.pending_since.is_some() && !slow_pending {
+            window.request_animation_frame();
+        }
         let content_dim = gpui_kit::base::motion::transition(
             "station-content-dim",
-            if self.pending_station.is_some() && self.display.weather.is_some() {
-                0.72_f32
-            } else {
-                1.0_f32
-            },
-            gpui_kit::base::motion::Transition::new(Duration::from_millis(140))
+            if slow_pending { 0.86_f32 } else { 1.0_f32 },
+            gpui_kit::base::motion::Transition::new(Duration::from_millis(150))
                 .reduced_motion(gpui_kit::base::motion::ReducedMotion::Continue),
             window,
             cx,
         );
-        let station_key = self
-            .display
-            .station
-            .clone()
-            .unwrap_or_else(|| "none".into());
+
+        let enter_progress = if cx.reduce_motion() {
+            1.0_f32
+        } else if let Some((entered_name, started)) = &self.station_enter_at
+            && self.display.station.as_ref() == Some(entered_name)
+        {
+            let raw = (started.elapsed().as_secs_f32() / 0.24).min(1.0);
+            if raw < 1.0 {
+                window.request_animation_frame();
+                gpui_kit::base::animation::cubic_bezier(0.22, 1.0, 0.36, 1.0)(raw)
+            } else {
+                1.0
+            }
+        } else {
+            1.0
+        };
+        let slide_offset_y = (1.0 - enter_progress) * self.switch_direction * 22.0;
+        let enter_opacity = (0.78 + 0.22 * enter_progress) * content_dim;
+
         let weather_content = (!empty).then(|| {
-            let rendered = weather_view::render(
+            weather_view::render(
                 weather_view::RenderInput {
                     snapshot: self.display.weather.as_ref(),
                     station: self.display.station.as_deref(),
@@ -633,20 +674,9 @@ impl Render for Preview {
                 },
                 self.forecast_scroll.clone(),
                 chart_view::RecentChart(self.charts.clone()).into_any_element(),
+                window,
+                cx,
             )
-            .opacity(content_dim);
-            if cx.reduce_motion() {
-                rendered.into_any_element()
-            } else {
-                gpui_kit::base::animation::EffectTransition::new(Duration::from_millis(180))
-                    .fade(0.45, 1.0)
-                    .slide_y(px(5.), px(0.))
-                    .apply(
-                        rendered.relative(),
-                        SharedString::from(format!("station-enter-{station_key}")),
-                    )
-                    .into_any_element()
-            }
         });
 
         let radar_section = (!empty).then(|| self.image_resources(window, cx));
@@ -693,17 +723,11 @@ impl Render for Preview {
             .flex()
             .flex_col()
             .child(
-                // Atmospheric sky wash spans behind the main canvas area
+                // Full-window multi-stop atmospheric sky wash behind sidebar vibrancy & canvas
                 div()
                     .absolute()
-                    .top_0()
-                    .right_0()
-                    .bottom_0()
-                    .left(px(if layout.narrow { 0. } else { layout.sidebar_width }))
-                    .child(weather_material::layer(
-                        weather_material::Material::Atmosphere,
-                        p,
-                    )),
+                    .inset_0()
+                    .child(weather_material::atmosphere(p)),
             )
             .child(title_bar)
             .when(closing, |d| {
@@ -825,7 +849,7 @@ impl Render for Preview {
                                                 .child(
                                                     label(
                                                         if has_hidden {
-                                                            "你可以立即恢复当前会话中隐藏的城市，或搜索添加新的气象站。"
+                                                            "你可以恢复已隐藏的城市，或搜索添加新的气象站。"
                                                         } else {
                                                             "搜索全国城市、区县或气象观测站，查看实时气温、逐日趋势、空气质量与气象雷达。"
                                                         },
@@ -904,20 +928,30 @@ impl Render for Preview {
                                                 ),
                                         )
                                     })
-                                    .children(weather_content)
-                                    .when(!empty, |d| d.child(daily_section))
                                     .when(!empty, |d| {
                                         d.child(
                                             div()
-                                                .mt(px(16.))
-                                                .grid()
-                                                .grid_cols(if layout.narrow { 1 } else { 2 })
-                                                .gap(px(16.))
-                                                .children(radar_section)
-                                                .child(weather_view::climate(
-                                                    self.display.weather.as_ref(),
-                                                    p,
-                                                )),
+                                                .relative()
+                                                .top(px(slide_offset_y))
+                                                .opacity(enter_opacity)
+                                                .children(weather_content)
+                                                .child(daily_section)
+                                                .child(
+                                                    div()
+                                                        .mt(px(16.))
+                                                        .grid()
+                                                        .grid_cols(if layout.narrow {
+                                                            1
+                                                        } else {
+                                                            2
+                                                        })
+                                                        .gap(px(16.))
+                                                        .children(radar_section)
+                                                        .child(weather_view::climate(
+                                                            self.display.weather.as_ref(),
+                                                            p,
+                                                        )),
+                                                ),
                                         )
                                     }),
                             ),

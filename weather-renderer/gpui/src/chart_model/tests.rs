@@ -860,3 +860,44 @@ fn daily_default_span_sync_failure_rejection_and_existing_generation_reset() {
         }
     }
 }
+
+#[test]
+fn daily_zoom_anchors_right_point_stationary_across_dense_and_sparse_spans() {
+    let rows = daily_rows(30, 23);
+    let width = 640.;
+    let mut v = Viewport::default();
+    v.initialize(&rows, width);
+    // Initially anchored near the right end (index 29 at x = 610)
+    let initial_right_x = v.metrics(&rows, width).x(29., v.start(&rows));
+    near(initial_right_x, width - 30.);
+
+    for step in [
+        DailyZoom::Out,
+        DailyZoom::Out,
+        DailyZoom::Out,
+        DailyZoom::In,
+        DailyZoom::In,
+    ] {
+        v.zoom(&rows, width, step);
+        let m = v.metrics(&rows, width);
+        near(m.x(29., v.start(&rows)), width - 30.);
+    }
+
+    // Even when zoomed out wider than total loaded points (e.g. 8 days -> 7 total intervals),
+    // the rightmost point remains pinned at `width - 30`: first revealing left points 2..0,
+    // then compressing `x(0)` rightward from `30.` once `intervals > 7.`.
+    let short = daily_rows(8, 5);
+    let mut sv = Viewport::default();
+    sv.initialize(&short, width);
+    for _ in 0..5 {
+        sv.zoom(&short, width, DailyZoom::Out);
+        let m = sv.metrics(&short, width);
+        near(m.x(7., sv.start(&short)), width - 30.);
+        if sv.intervals > 7. {
+            near(sv.start(&short), 0.);
+            assert!(m.x(0., sv.start(&short)) > 30.);
+        } else {
+            near(sv.start(&short), 7. - sv.intervals);
+        }
+    }
+}

@@ -788,6 +788,15 @@ impl GuiService {
         self.ensure_running()?;
         config.set_debug(debug)
     }
+    pub async fn set_hidden_stations(
+        &self,
+        hidden: HashSet<String>,
+    ) -> Result<GuiConfigPayload, String> {
+        self.ensure_running()?;
+        let mut config = self.inner.gui_config.lock().await;
+        self.ensure_running()?;
+        config.set_hidden_stations(hidden)
+    }
     pub async fn status(&self) -> Result<EngineStatus, String> {
         self.ensure_running()?;
         let identity = self.identity("status".into()).await;

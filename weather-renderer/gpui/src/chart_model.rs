@@ -184,11 +184,20 @@ impl DailyMetrics {
     pub fn scroll(self, start: f32) -> f32 {
         start * self.spacing
     }
-    pub fn content_x(self, index: f32) -> f32 {
-        if self.len == 1 {
+    /// Right-anchors when zoomed out wider than the available historical span so the
+    /// rightmost point stays pinned instead of leaving empty space for nonexistent future dates.
+    pub fn origin_x(self) -> f32 {
+        if self.len <= 1 {
             self.content_width / 2.
         } else {
-            30. + index * self.spacing
+            (self.content_width - 30. - (self.len - 1) as f32 * self.spacing).max(30.)
+        }
+    }
+    pub fn content_x(self, index: f32) -> f32 {
+        if self.len <= 1 {
+            self.origin_x()
+        } else {
+            self.origin_x() + index * self.spacing
         }
     }
     pub fn x(self, index: f32, start: f32) -> f32 {
@@ -220,7 +229,8 @@ impl DailyMetrics {
             return None;
         }
         let start = self.clamp_start(start);
-        let index = ((x + self.scroll(start) - 30.) / self.spacing)
+        let ox = if self.len == 1 { 30. } else { self.origin_x() };
+        let index = ((x + self.scroll(start) - ox) / self.spacing)
             .round()
             .clamp(0., self.len.saturating_sub(1) as f32) as usize;
         Some(index)
@@ -230,9 +240,10 @@ impl DailyMetrics {
             return (0, 0);
         }
         let scroll = self.scroll(start);
+        let ox = self.origin_x();
         let end = self.len - 1;
-        let first = ((scroll - 30.) / self.spacing).floor().max(0.) as usize;
-        let last = ((scroll + self.width - 30.) / self.spacing).ceil().max(0.) as usize;
+        let first = ((scroll - ox) / self.spacing).floor().max(0.) as usize;
+        let last = ((scroll + self.width - ox) / self.spacing).ceil().max(0.) as usize;
         (first.min(end), last.min(end))
     }
 }
@@ -310,9 +321,18 @@ impl Viewport {
         if intervals == self.intervals {
             return;
         }
+        // Keep the current right-hand point stationary and expand/contract toward the left
+        // (historical side), since there is never extra future data beyond the right edge.
+        let old_metrics = self.metrics(points, width);
+        let old_start = old_metrics.clamp_start(self.start(points));
+        let right_edge = width.max(60.) - 30.;
+        let right_anchor = old_start + (right_edge - old_metrics.origin_x()) / old_metrics.spacing;
         self.intervals = intervals;
         self.explicit_zoom = true;
-        self.clamp(points, width);
+        let new_metrics = self.metrics(points, width);
+        let target_start =
+            right_anchor - (right_edge - new_metrics.origin_x()) / new_metrics.spacing;
+        self.set(points, target_start, width);
     }
     fn default_span(points: &[DailyTemperaturePoint]) -> (usize, f32) {
         let last = points.len().saturating_sub(1);

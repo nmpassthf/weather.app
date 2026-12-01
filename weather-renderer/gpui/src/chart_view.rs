@@ -352,19 +352,36 @@ impl Charts {
         };
         let progress = (started.elapsed().as_secs_f32() / 0.22).min(1.);
         let progress = 1. - (1. - progress).powi(3);
+        let width = self.daily_width();
         let mut view = self.viewport.clone();
         view.intervals = from.intervals + (self.viewport.intervals - from.intervals) * progress;
-        let start = from.start(&self.daily_rows)
-            + (self.viewport.start(&self.daily_rows) - from.start(&self.daily_rows)) * progress;
-        view.set(&self.daily_rows, start, self.daily_width());
+        let start = if (from.intervals - self.viewport.intervals).abs() > 1e-4
+            && !self.daily_rows.is_empty()
+        {
+            let right_edge = width.max(60.) - 30.;
+            let from_m = from.metrics(&self.daily_rows, width);
+            let to_m = self.viewport.metrics(&self.daily_rows, width);
+            let from_right = from_m.clamp_start(from.start(&self.daily_rows))
+                + (right_edge - from_m.origin_x()) / from_m.spacing;
+            let to_right = to_m.clamp_start(self.viewport.start(&self.daily_rows))
+                + (right_edge - to_m.origin_x()) / to_m.spacing;
+            let right_anchor = from_right + (to_right - from_right) * progress;
+            let view_m = view.metrics(&self.daily_rows, width);
+            right_anchor - (right_edge - view_m.origin_x()) / view_m.spacing
+        } else {
+            from.start(&self.daily_rows)
+                + (self.viewport.start(&self.daily_rows) - from.start(&self.daily_rows)) * progress
+        };
+        view.set(&self.daily_rows, start, width);
         view
     }
 
-    fn zoom_daily(&mut self, input: DailyZoom) {
+    fn zoom_daily(&mut self, input: DailyZoom, cx: &mut Context<Self>) {
         let from = self.presented_viewport();
         self.viewport
             .zoom(&self.daily_rows, self.daily_width(), input);
         self.viewport_motion = Some((from, Instant::now()));
+        self.reach_past(None, cx);
     }
 
     fn reset_daily_viewport(&mut self) {
@@ -865,7 +882,7 @@ impl Charts {
             }))
             .on_pinch(cx.listener(move |this, e: &PinchEvent, _, cx| {
                 if daily && this.bounds[slot].get().contains(&e.position) && e.delta.is_finite() {
-                    this.zoom_daily(DailyZoom::Pinch(e.delta));
+                    this.zoom_daily(DailyZoom::Pinch(e.delta), cx);
                     cx.notify();
                     cx.stop_propagation();
                 }
@@ -1264,7 +1281,7 @@ impl Render for Charts {
                                         .disabled(daily_empty)
                                         .on_click(
                                             cx.listener(|this, _, _, cx| {
-                                                this.zoom_daily(DailyZoom::Out);
+                                                this.zoom_daily(DailyZoom::Out, cx);
                                                 cx.notify();
                                             }),
                                         ),
@@ -1287,7 +1304,7 @@ impl Render for Charts {
                                         .disabled(daily_empty)
                                         .on_click(
                                             cx.listener(|this, _, _, cx| {
-                                                this.zoom_daily(DailyZoom::In);
+                                                this.zoom_daily(DailyZoom::In, cx);
                                                 cx.notify();
                                             }),
                                         ),
@@ -1299,7 +1316,7 @@ impl Render for Charts {
                 div()
                     .relative()
                     .min_w_0()
-                    .min_h(px(176.))
+                    .min_h(px(196.))
                     .when(daily_empty, |d| {
                         d.flex()
                             .items_center()

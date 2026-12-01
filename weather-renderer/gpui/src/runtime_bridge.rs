@@ -52,6 +52,7 @@ pub(crate) struct DisplayState {
     pub logs: Vec<String>,
     pub config_text: String,
     pub debug: bool,
+    pub hidden: HashSet<String>,
     pub theme: ThemePreference,
     pub preference_error: Option<String>,
     pub history: History,
@@ -81,6 +82,7 @@ impl Default for DisplayState {
             logs: vec![],
             config_text: String::new(),
             debug: false,
+            hidden: HashSet::new(),
             theme: ThemePreference::System,
             preference_error: None,
             history: History::default(),
@@ -420,7 +422,17 @@ async fn drive(
     let mut mutation: Option<Job> = None;
     let mut generation = 0u64;
     let mut search_generation = 0u64;
-    let mut hidden = HashSet::new();
+    let mut hidden = match service.gui_config().await {
+        Ok(gui_cfg) => {
+            let loaded = gui_cfg.hidden_stations();
+            publish(states, |s| {
+                s.debug = gui_cfg.debug();
+                s.hidden = loaded.clone();
+            });
+            loaded
+        }
+        Err(_) => HashSet::new(),
+    };
     let mut pending_selection = None;
     loop {
         publish(states, |s| {
@@ -478,8 +490,19 @@ async fn drive(
                         if history.is_none() && read.is_none() { history = start_history(svc, states); }
                     }
                     Command::Hidden(names) => {
-                        hidden = names;
-                        pending_selection = Some(Command::RestoreSelection(states.borrow().station.clone()));
+                        match svc.set_hidden_stations(names).await {
+                            Ok(payload) => {
+                                hidden = payload.hidden_stations();
+                                publish(states, |s| {
+                                    s.hidden = hidden.clone();
+                                    s.mutation_error = None;
+                                });
+                                pending_selection = Some(Command::RestoreSelection(states.borrow().station.clone()));
+                            }
+                            Err(error) => {
+                                publish(states, |s| s.mutation_error = Some(error));
+                            }
+                        }
                     }
                     Command::ClearSelection | Command::RestoreSelection(None) => {
                         if mutation.is_some() { pending_selection = Some(Command::ClearSelection); continue; }
@@ -541,7 +564,7 @@ async fn drive(
                     Ok(Ok(Reply::Boot(data, debug))) => {
                         eprintln!("weather-gpui: bootstrap ready; configured_stations={}", data.config.stations.len());
                         let selected = visible_selection(&data.config, states.borrow().station.as_deref(), &hidden);
-                        publish(states, |s| { s.phase = Phase::Ready; s.station = selected.clone(); s.config = Some(data.config); s.status = Some(data.status.clone()); s.ready = data.status.ready; s.debug = debug; s.summaries = data.cached_weather.into_iter().filter_map(|w| w.station.as_ref().map(|station| (station.name.clone(), w.clone()))).collect(); s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); s.source = if selected.is_some() { "GUI 当日缓存 · 正在查询引擎" } else { "没有可见城市；可恢复隐藏城市或搜索添加" }; s.error = None; });
+                        publish(states, |s| { s.phase = Phase::Ready; s.station = selected.clone(); s.config = Some(data.config); s.status = Some(data.status.clone()); s.ready = data.status.ready; s.debug = debug; s.hidden = hidden.clone(); s.summaries = data.cached_weather.into_iter().filter_map(|w| w.station.as_ref().map(|station| (station.name.clone(), w.clone()))).collect(); s.weather = selected.as_ref().and_then(|name| s.summaries.get(name)).cloned(); s.source = if selected.is_some() { "GUI 当日缓存 · 正在查询引擎" } else { "没有可见城市；可恢复隐藏城市或搜索添加" }; s.error = None; });
                         cancel(&mut history).await;
                         publish(states, |s| s.history.reset(s.station.clone()));
                         cancel(&mut summaries).await;

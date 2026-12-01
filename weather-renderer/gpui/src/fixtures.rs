@@ -181,7 +181,10 @@ impl Scenario {
             Command::Diagnostics => state
                 .logs
                 .push("FIXTURE · 所有操作仅在内存中；不打开配置、cache、DB或引擎".into()),
-            Command::History | Command::Hidden(_) => {}
+            Command::History => {}
+            Command::Hidden(names) => {
+                state.hidden = names;
+            }
             Command::Select(station) => self.select(state, Some(&station)),
             Command::RestoreSelection(station) => self.select(state, station.as_deref()),
         }

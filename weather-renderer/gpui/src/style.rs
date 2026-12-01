@@ -68,7 +68,10 @@ pub(crate) struct Palette {
     pub temp_warm: Hsla,
     pub temp_cool: Hsla,
     pub sky_top: Hsla,
+    pub sky_mid: Hsla,
+    pub sky_horizon: Hsla,
     pub sky_glow: Hsla,
+    pub sky_secondary_glow: Hsla,
     pub weather_accent: Hsla,
     pub dark: bool,
 }
@@ -76,90 +79,127 @@ pub(crate) struct Palette {
 impl Palette {
     pub fn new(dark: bool, weather: WeatherAtmosphere) -> Self {
         let c = |light: u32, night: u32| -> Hsla { rgb(if dark { night } else { light }).into() };
-        let (sky_top_hex, sky_top_alpha, glow_hex, glow_alpha, weather_accent_hex) = match weather {
+        let (
+            sky_top_hex,
+            sky_mid_hex,
+            sky_horizon_hex,
+            glow_hex,
+            glow_alpha,
+            sec_glow_hex,
+            sec_glow_alpha,
+            weather_accent_hex,
+        ) = match weather {
             WeatherAtmosphere::Clear => {
                 if dark {
-                    (0x13294B, 0.72, 0xF59E0B, 0.14, 0xFBBF24)
+                    (
+                        0x102A4C, 0x0D1D36, 0x15192B, 0xF59E0B, 0.22, 0x38BDF8, 0.12, 0xFBBF24,
+                    )
                 } else {
-                    (0xDCEEFF, 0.85, 0xFCD34D, 0.24, 0xEA580C)
+                    (
+                        0xC8E3FF, 0xE3F0FF, 0xFAF3E8, 0xFBBF24, 0.30, 0x60A5FA, 0.16, 0xEA580C,
+                    )
                 }
             }
             WeatherAtmosphere::Cloudy => {
                 if dark {
-                    (0x182334, 0.68, 0x94A3B8, 0.12, 0x94A3B8)
+                    (
+                        0x18283E, 0x121D2D, 0x0E1521, 0x94A3B8, 0.18, 0x64748B, 0.12, 0x94A3B8,
+                    )
                 } else {
-                    (0xE2E8F2, 0.82, 0x94A3B8, 0.18, 0x475569)
+                    (
+                        0xD2E0F0, 0xE6EDF6, 0xF4F6FA, 0x94A3B8, 0.24, 0x7DD3FC, 0.14, 0x475569,
+                    )
                 }
             }
             WeatherAtmosphere::Rain => {
                 if dark {
-                    (0x10213A, 0.78, 0x38BDF8, 0.15, 0x38BDF8)
+                    (
+                        0x0E2744, 0x0D1D33, 0x0B1424, 0x38BDF8, 0.22, 0x0EA5E9, 0.13, 0x38BDF8,
+                    )
                 } else {
-                    (0xD8E8FC, 0.88, 0x60A5FA, 0.22, 0x0284C7)
+                    (
+                        0xC4DCF6, 0xDCEAF8, 0xEEF4FA, 0x3B82F6, 0.25, 0x38BDF8, 0.16, 0x0284C7,
+                    )
                 }
             }
             WeatherAtmosphere::Storm => {
                 if dark {
-                    (0x1B1936, 0.78, 0x818CF8, 0.16, 0x818CF8)
+                    (
+                        0x1E1D46, 0x151733, 0x0D1122, 0x818CF8, 0.24, 0xF59E0B, 0.10, 0x818CF8,
+                    )
                 } else {
-                    (0xE0E5FA, 0.86, 0x818CF8, 0.20, 0x4F46E5)
+                    (
+                        0xCDD4F4, 0xE2E6F8, 0xF1F3FA, 0x6366F1, 0.24, 0xF59E0B, 0.12, 0x4F46E5,
+                    )
                 }
             }
             WeatherAtmosphere::Snow => {
                 if dark {
-                    (0x142636, 0.72, 0x67E8F9, 0.14, 0x67E8F9)
+                    (
+                        0x112E44, 0x0E2032, 0x0B1522, 0x67E8F9, 0.20, 0xBAE6FD, 0.12, 0x67E8F9,
+                    )
                 } else {
-                    (0xE0F4FA, 0.86, 0x7DD3FC, 0.22, 0x0891B2)
+                    (
+                        0xCAF0FA, 0xE4F6FC, 0xF5FAFD, 0x38BDF8, 0.24, 0xA5F3FC, 0.18, 0x0891B2,
+                    )
                 }
             }
             WeatherAtmosphere::Fog => {
                 if dark {
-                    (0x19212A, 0.68, 0x9CA3AF, 0.11, 0x9CA3AF)
+                    (
+                        0x1B2733, 0x141D26, 0x0E141B, 0xCBD5E1, 0.16, 0x94A3B8, 0.11, 0x9CA3AF,
+                    )
                 } else {
-                    (0xE6E9EF, 0.82, 0x9CA3AF, 0.16, 0x64748B)
+                    (
+                        0xDAE2EC, 0xEAEFF5, 0xF6F8FA, 0x94A3B8, 0.22, 0xCBD5E1, 0.16, 0x64748B,
+                    )
                 }
             }
             WeatherAtmosphere::Unknown => {
                 if dark {
-                    (0x132033, 0.65, 0x3B82F6, 0.12, 0x0A84FF)
+                    (
+                        0x132640, 0x0F1C30, 0x0C1422, 0x3B82F6, 0.19, 0x38BDF8, 0.11, 0x0A84FF,
+                    )
                 } else {
-                    (0xE3EEFB, 0.80, 0x60A5FA, 0.16, 0x007AFF)
+                    (
+                        0xCFE3FA, 0xE5EFFB, 0xF4F7FC, 0x60A5FA, 0.24, 0x93C5FD, 0.15, 0x007AFF,
+                    )
                 }
             }
         };
 
         Self {
-            bg: c(0xF3F6FA, 0x0D1219),
-            sidebar: rgb(if dark { 0x121822 } else { 0xE8EEF5 })
-                .opacity(if dark { 0.92 } else { 0.88 })
+            bg: c(0xEEF3F9, 0x0B111B),
+            sidebar: rgb(if dark { 0x0D1420 } else { 0xEBF1F8 })
+                .opacity(if dark { 0.72 } else { 0.74 })
                 .into(),
-            card: rgb(if dark { 0x192331 } else { 0xFFFFFF })
-                .opacity(if dark { 0.72 } else { 0.78 })
+            card: rgb(if dark { 0x162131 } else { 0xFFFFFF })
+                .opacity(if dark { 0.66 } else { 0.72 })
                 .into(),
-            card_elevated: rgb(if dark { 0x1D2736 } else { 0xFFFFFF })
-                .opacity(0.97)
+            card_elevated: rgb(if dark { 0x1C2738 } else { 0xFFFFFF })
+                .opacity(0.96)
                 .into(),
             fill_subtle: rgb(if dark { 0xFFFFFF } else { 0x0F172A })
-                .opacity(if dark { 0.065 } else { 0.046 })
+                .opacity(if dark { 0.068 } else { 0.048 })
                 .into(),
             fill_hover: rgb(if dark { 0xFFFFFF } else { 0x0F172A })
-                .opacity(if dark { 0.105 } else { 0.078 })
+                .opacity(if dark { 0.11 } else { 0.08 })
                 .into(),
             fill_active: rgb(if dark { 0xFFFFFF } else { 0x0F172A })
-                .opacity(if dark { 0.155 } else { 0.125 })
+                .opacity(if dark { 0.16 } else { 0.125 })
                 .into(),
             border: rgb(if dark { 0xFFFFFF } else { 0x0F172A })
-                .opacity(if dark { 0.078 } else { 0.068 })
+                .opacity(if dark { 0.085 } else { 0.072 })
                 .into(),
             border_strong: rgb(if dark { 0xFFFFFF } else { 0x0F172A })
-                .opacity(if dark { 0.14 } else { 0.125 })
+                .opacity(if dark { 0.15 } else { 0.13 })
                 .into(),
             specular: rgb(0xFFFFFF)
-                .opacity(if dark { 0.055 } else { 0.72 })
+                .opacity(if dark { 0.065 } else { 0.76 })
                 .into(),
             text: c(0x0F172A, 0xF1F5F9),
-            text_secondary: c(0x475569, 0x94A3B8),
-            muted: c(0x64748B, 0x76859B),
+            text_secondary: c(0x475569, 0x9FB0C7),
+            muted: c(0x64748B, 0x7B8CA4),
             accent: c(0x007AFF, 0x0A84FF),
             accent_soft: rgb(if dark { 0x0A84FF } else { 0x007AFF })
                 .opacity(if dark { 0.18 } else { 0.11 })
@@ -169,8 +209,11 @@ impl Palette {
             danger: c(0xDC2626, 0xFF453A),
             temp_warm: c(0xEA580C, 0xFF9F0A),
             temp_cool: c(0x0284C7, 0x38BDF8),
-            sky_top: rgb(sky_top_hex).opacity(sky_top_alpha).into(),
+            sky_top: rgb(sky_top_hex).into(),
+            sky_mid: rgb(sky_mid_hex).into(),
+            sky_horizon: rgb(sky_horizon_hex).into(),
             sky_glow: rgb(glow_hex).opacity(glow_alpha).into(),
+            sky_secondary_glow: rgb(sec_glow_hex).opacity(sec_glow_alpha).into(),
             weather_accent: rgb(weather_accent_hex).into(),
             dark,
         }
@@ -206,7 +249,10 @@ impl Palette {
             temp_warm: mix(self.temp_warm, target.temp_warm, t),
             temp_cool: mix(self.temp_cool, target.temp_cool, t),
             sky_top: mix(self.sky_top, target.sky_top, t),
+            sky_mid: mix(self.sky_mid, target.sky_mid, t),
+            sky_horizon: mix(self.sky_horizon, target.sky_horizon, t),
             sky_glow: mix(self.sky_glow, target.sky_glow, t),
+            sky_secondary_glow: mix(self.sky_secondary_glow, target.sky_secondary_glow, t),
             weather_accent: mix(self.weather_accent, target.weather_accent, t),
             dark: target.dark,
         }
@@ -296,15 +342,48 @@ pub(crate) fn theme_icon(theme: ThemePreference) -> &'static str {
     }
 }
 
-/// Platform system UI font (SF Pro on macOS) with clean CJK fallbacks.
+/// Primary UI font stack using discrete static platform faces so GPUI's CoreText PostScript
+/// cache never strips variable-font weight axes or collides across OpenType feature sets.
 pub(crate) fn body_font() -> Font {
+    let primary = if cfg!(target_os = "macos") {
+        "PingFang SC"
+    } else if cfg!(target_os = "windows") {
+        "Microsoft YaHei UI"
+    } else {
+        "Noto Sans CJK SC"
+    };
     Font {
         fallbacks: Some(FontFallbacks::from_fonts(vec![
+            "PingFang SC".into(),
+            "Helvetica Neue".into(),
+            "Segoe UI".into(),
+            "Microsoft YaHei".into(),
+            "Noto Sans CJK SC".into(),
+        ])),
+        ..font(primary)
+    }
+}
+
+/// Dedicated geometric-humanist numeric font (`Avenir Next` on macOS, `Segoe UI` on Windows)
+/// with consistent `tnum` features so digits have generous open apertures, discrete static
+/// weights (Light / Regular / Medium / DemiBold), and zero glyph-tile edge clipping.
+pub(crate) fn numeric_font() -> Font {
+    let primary = if cfg!(target_os = "macos") {
+        "Avenir Next"
+    } else if cfg!(target_os = "windows") {
+        "Segoe UI"
+    } else {
+        "Noto Sans"
+    };
+    Font {
+        features: FontFeatures(Arc::new(vec![("tnum".into(), 1)])),
+        fallbacks: Some(FontFallbacks::from_fonts(vec![
+            "Helvetica Neue".into(),
             "PingFang SC".into(),
             "Microsoft YaHei".into(),
             "Noto Sans CJK SC".into(),
         ])),
-        ..font(".SystemUIFont")
+        ..font(primary)
     }
 }
 
@@ -316,15 +395,48 @@ pub(crate) fn label(value: impl Into<SharedString>, size: f32, weight: f32) -> D
 }
 
 pub(crate) fn tabular(value: impl Into<SharedString>, size: f32, weight: f32) -> Div {
-    label(value, size, weight).font_features(FontFeatures(Arc::new(vec![
-        ("tnum".into(), 1),
-        ("lnum".into(), 1),
-    ])))
+    let mut f = numeric_font();
+    f.weight = FontWeight(weight);
+    div().font(f).text_size(px(size)).child(value.into())
 }
 
-/// Optical display typography: light weight and tight leading for large temperatures.
+/// Crisp, open-aperture display temperature element with an optically proportioned degree
+/// superscript so large digits never fall back to CJK full-width `°` or clip adjacent strokes.
 pub(crate) fn display_temp(value: impl Into<SharedString>, size: f32) -> Div {
-    tabular(value, size, 250.).line_height(relative(0.94))
+    let raw: SharedString = value.into();
+    let mut num_f = numeric_font();
+    num_f.weight = FontWeight(300.);
+    if let Some(digits) = raw.as_ref().strip_suffix('°') {
+        let mut deg_f = numeric_font();
+        deg_f.weight = FontWeight(300.);
+        div()
+            .flex()
+            .items_start()
+            .flex_shrink_0()
+            .child(
+                div()
+                    .font(num_f)
+                    .text_size(px(size))
+                    .line_height(relative(1.0))
+                    .px(px(1.))
+                    .child(SharedString::from(digits.to_owned())),
+            )
+            .child(
+                div()
+                    .font(deg_f)
+                    .text_size(px((size * 0.44).max(16.)))
+                    .line_height(relative(1.0))
+                    .mt(px(size * 0.08))
+                    .ml(px(1.5))
+                    .child("°"),
+            )
+    } else {
+        div()
+            .font(num_f)
+            .text_size(px(size))
+            .line_height(relative(1.0))
+            .child(raw)
+    }
 }
 
 /// Optical heading typography: crisp weight and tight leading for titles.
@@ -471,7 +583,7 @@ pub(crate) fn icon_button(
 
 #[cfg(test)]
 mod tests {
-    use super::{Layout, Palette, next_theme, theme_icon, theme_label};
+    use super::{Layout, Palette, body_font, next_theme, numeric_font, theme_icon, theme_label};
     use weather_gui_core::{ThemePreference, presentation::weather::WeatherAtmosphere};
 
     #[test]
@@ -521,5 +633,19 @@ mod tests {
             assert!(!theme_label(pref).is_empty());
             assert!(!theme_icon(pref).is_empty());
         }
+    }
+
+    #[test]
+    fn body_and_numeric_fonts_keep_distinct_families_and_avoid_variable_ui_alias() {
+        let body = body_font();
+        let numeric = numeric_font();
+        assert_ne!(body.family, ".SystemUIFont");
+        assert_ne!(numeric.family, ".SystemUIFont");
+        assert_ne!(
+            body.family, numeric.family,
+            "body and tabular fonts must use separate families so CoreText PostScript caches never collide"
+        );
+        assert_eq!(numeric.features.tag_value_list(), &[("tnum".into(), 1)]);
+        assert!(body.features.tag_value_list().is_empty());
     }
 }

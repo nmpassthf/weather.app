@@ -335,7 +335,27 @@ impl Preview {
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.send(Command::Select(name.clone()), cx)
                                     }))
-                            })),
+                            }))
+                            .when(layout.narrow, |row| {
+                                row.child(
+                                    tactile_button(
+                                        "narrow-manage-stations",
+                                        ControlVariant::Subtle,
+                                        p,
+                                        window,
+                                        cx,
+                                    )
+                                    .h(px(56.))
+                                    .px(px(14.))
+                                    .rounded(px(12.))
+                                    .disabled(disabled)
+                                    .accessibility_label("编辑城市列表")
+                                    .child(label("编辑列表", 12., 580.).text_color(p.accent))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.open_stations(window, cx)
+                                    })),
+                                )
+                            }),
                     ),
             )
             .when(!layout.narrow, |d| {
@@ -507,6 +527,8 @@ impl Preview {
                                 let is_previewing =
                                     self.preview_station.as_deref() == Some(name.as_str());
                                 let exists = configured.iter().any(|s| s.name == name);
+                                let is_hidden = self.hidden.contains(&name);
+                                let unhide_name = name.clone();
                                 let mut next_stations = configured.clone();
                                 if !exists {
                                     next_stations.push(StationConfig {
@@ -615,7 +637,39 @@ impl Preview {
                                                     })),
                                                 )
                                             })
-                                            .child(if exists {
+                                            .child(if exists && is_hidden {
+                                                tactile_button(
+                                                    ("unhide-search", index),
+                                                    ControlVariant::Subtle,
+                                                    p,
+                                                    window,
+                                                    cx,
+                                                )
+                                                .h(px(26.))
+                                                .px(px(10.))
+                                                .disabled(self.display.busy)
+                                                .accessibility_label(format!(
+                                                    "取消隐藏 {unhide_name}"
+                                                ))
+                                                .child(
+                                                    label("取消隐藏", 11.5, 600.)
+                                                        .text_color(p.accent),
+                                                )
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    this.preview_station =
+                                                        Some(unhide_name.clone());
+                                                    this.hidden.remove(&unhide_name);
+                                                    this.send(
+                                                        Command::Hidden(this.hidden.clone()),
+                                                        cx,
+                                                    );
+                                                    this.send(
+                                                        Command::Select(unhide_name.clone()),
+                                                        cx,
+                                                    );
+                                                }))
+                                                .into_any_element()
+                                            } else if exists {
                                                 div()
                                                     .flex()
                                                     .items_center()
@@ -650,6 +704,12 @@ impl Preview {
                                                 )
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.preview_station = Some(add_name.clone());
+                                                    if this.hidden.remove(&add_name) {
+                                                        this.send(
+                                                            Command::Hidden(this.hidden.clone()),
+                                                            cx,
+                                                        );
+                                                    }
                                                     this.send(
                                                         Command::SaveStations(
                                                             next_stations.clone(),
@@ -758,7 +818,7 @@ impl Preview {
     }
 
     fn stations_content(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        use style::{ControlVariant, icon_button, label, tactile_button};
+        use style::{ControlVariant, icon_button, kit_icon, label, tactile_button};
 
         let p = style::Palette::new(
             cx.theme().mode.is_dark(),
@@ -798,28 +858,74 @@ impl Preview {
                     .flex()
                     .items_center()
                     .justify_between()
+                    .gap(px(10.))
                     .child(
                         label(format!("共 {count} 个已配置站点"), 12., 500.)
                             .text_color(p.text_secondary),
                     )
-                    .when(hidden_count > 0, |d| {
-                        d.child(
-                            tactile_button("restore-hidden", ControlVariant::Subtle, p, window, cx)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .when(hidden_count > 0, |d| {
+                                d.child(
+                                    tactile_button(
+                                        "restore-hidden",
+                                        ControlVariant::Subtle,
+                                        p,
+                                        window,
+                                        cx,
+                                    )
+                                    .h(px(26.))
+                                    .px(px(10.))
+                                    .disabled(self.display.busy)
+                                    .child(label(
+                                        format!("恢复 {hidden_count} 个已隐藏城市"),
+                                        11.5,
+                                        550.,
+                                    ))
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.hidden.clear();
+                                            this.send(Command::Hidden(this.hidden.clone()), cx);
+                                            this.send(Command::Reload, cx);
+                                        },
+                                    )),
+                                )
+                            })
+                            .child(
+                                tactile_button(
+                                    "stations-jump-add",
+                                    ControlVariant::Primary,
+                                    p,
+                                    window,
+                                    cx,
+                                )
                                 .h(px(26.))
                                 .px(px(10.))
                                 .disabled(self.display.busy)
-                                .child(label(
-                                    format!("恢复 {hidden_count} 个本次隐藏城市"),
-                                    11.5,
-                                    550.,
-                                ))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.hidden.clear();
-                                    this.send(Command::Hidden(this.hidden.clone()), cx);
-                                    this.send(Command::Reload, cx);
-                                })),
-                        )
-                    }),
+                                .accessibility_label("添加城市")
+                                .tooltip(|window, cx| {
+                                    Tooltip::new("跳转到搜索添加城市").build(window, cx)
+                                })
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(4.))
+                                        .child(kit_icon("plus", 12.5))
+                                        .child(label("添加城市", 11.5, 600.)),
+                                )
+                                .on_click(cx.listener(
+                                    |this, _, window, cx| {
+                                        this.draft = None;
+                                        window.close_dialog(cx);
+                                        this.open_search(window, cx);
+                                    },
+                                )),
+                            ),
+                    ),
             )
             .when(stations.is_empty(), |d| {
                 d.child(
@@ -829,10 +935,40 @@ impl Preview {
                         .border_1()
                         .border_color(p.border)
                         .bg(p.fill_subtle)
-                        .text_center()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(12.))
                         .child(
                             label("当前列表为空，保存后将清空已配置城市", 12.5, 450.)
                                 .text_color(p.muted),
+                        )
+                        .child(
+                            tactile_button(
+                                "stations-empty-jump-add",
+                                ControlVariant::Subtle,
+                                p,
+                                window,
+                                cx,
+                            )
+                            .h(px(28.))
+                            .px(px(12.))
+                            .disabled(self.display.busy)
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(5.))
+                                    .child(kit_icon("plus", 13.).text_color(p.accent))
+                                    .child(label("搜索并添加城市", 12., 580.).text_color(p.accent)),
+                            )
+                            .on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    this.draft = None;
+                                    window.close_dialog(cx);
+                                    this.open_search(window, cx);
+                                },
+                            )),
                         ),
                 )
             })
@@ -880,7 +1016,7 @@ impl Preview {
                                         )
                                         .when(is_hidden, |row| {
                                             row.child(
-                                                label("本次已隐藏", 10.5, 550.)
+                                                label("已隐藏", 10.5, 550.)
                                                     .px(px(6.))
                                                     .py(px(2.))
                                                     .rounded(px(5.))
@@ -939,15 +1075,15 @@ impl Preview {
                                             .size(px(28.))
                                             .disabled(self.display.busy)
                                             .accessibility_label(if is_hidden {
-                                                "恢复本次显示"
+                                                "取消隐藏"
                                             } else {
-                                                "本次会话隐藏"
+                                                "隐藏"
                                             })
                                             .tooltip(move |window, cx| {
                                                 Tooltip::new(if is_hidden {
-                                                    "恢复在侧边栏显示"
+                                                    "取消隐藏"
                                                 } else {
-                                                    "仅在本次会话隐藏"
+                                                    "隐藏"
                                                 })
                                                 .build(window, cx)
                                             })

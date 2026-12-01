@@ -1,4 +1,5 @@
 use std::{
+    collections::{BTreeSet, HashSet},
     env, fs,
     io::Write as _,
     path::{Path, PathBuf},
@@ -17,6 +18,8 @@ struct GuiConfigDocument {
     config_version: u32,
     #[serde(default)]
     debug: bool,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    hidden_stations: BTreeSet<String>,
 }
 
 impl Default for GuiConfigDocument {
@@ -24,6 +27,7 @@ impl Default for GuiConfigDocument {
         Self {
             config_version: GUI_CONFIG_VERSION,
             debug: false,
+            hidden_stations: BTreeSet::new(),
         }
     }
 }
@@ -33,6 +37,7 @@ impl Default for GuiConfigDocument {
 pub struct GuiConfigPayload {
     config_version: u32,
     debug: bool,
+    hidden_stations: Vec<String>,
     config_path: String,
 }
 
@@ -40,6 +45,11 @@ impl GuiConfigPayload {
     /// Native renderers read the validated persisted setting, not a launch fallback.
     pub fn debug(&self) -> bool {
         self.debug
+    }
+
+    /// Persisted GUI-only station visibility exclusions (`weather-gui.toml`).
+    pub fn hidden_stations(&self) -> HashSet<String> {
+        self.hidden_stations.iter().cloned().collect()
     }
 }
 
@@ -69,6 +79,13 @@ impl GuiConfigStore {
         self.document.as_ref().is_some_and(|config| config.debug)
     }
 
+    pub fn hidden_stations_for_launch(&self) -> HashSet<String> {
+        self.document
+            .as_ref()
+            .map(|config| config.hidden_stations.iter().cloned().collect())
+            .unwrap_or_default()
+    }
+
     pub fn payload(&self) -> Result<GuiConfigPayload, String> {
         let document = self.document()?;
         Ok(self.payload_for(document))
@@ -77,6 +94,21 @@ impl GuiConfigStore {
     pub fn set_debug(&mut self, debug: bool) -> Result<GuiConfigPayload, String> {
         let mut candidate = self.document()?.clone();
         candidate.debug = debug;
+        write_atomic(&self.path, &candidate).map_err(|error| format!("{error:#}"))?;
+        self.document = Some(candidate);
+        self.payload()
+    }
+
+    pub fn set_hidden_stations(
+        &mut self,
+        hidden: impl IntoIterator<Item = String>,
+    ) -> Result<GuiConfigPayload, String> {
+        let mut candidate = self.document()?.clone();
+        candidate.hidden_stations = hidden
+            .into_iter()
+            .map(|name| name.trim().to_owned())
+            .filter(|name| !name.is_empty())
+            .collect();
         write_atomic(&self.path, &candidate).map_err(|error| format!("{error:#}"))?;
         self.document = Some(candidate);
         self.payload()
@@ -96,6 +128,7 @@ impl GuiConfigStore {
         GuiConfigPayload {
             config_version: document.config_version,
             debug: document.debug,
+            hidden_stations: document.hidden_stations.iter().cloned().collect(),
             config_path: self.path.display().to_string(),
         }
     }
@@ -312,5 +345,42 @@ mod tests {
         assert!(store.payload().is_err());
         assert!(store.set_debug(false).is_err());
         assert_eq!(fs::read_to_string(path).unwrap(), original);
+    }
+
+    #[test]
+    fn hidden_stations_persist_and_reload_without_breaking_legacy_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("weather-gui.toml");
+        fs::write(&path, "config_version = 1\ndebug = true\n").unwrap();
+
+        let mut store = GuiConfigStore::open(path.clone());
+        assert!(store.debug_for_launch());
+        assert!(store.hidden_stations_for_launch().is_empty());
+
+        let updated = store
+            .set_hidden_stations(["上海".into(), " 北京 ".into(), String::new()])
+            .unwrap();
+        assert_eq!(
+            updated.hidden_stations(),
+            HashSet::from(["北京".into(), "上海".into()])
+        );
+        assert!(updated.debug());
+
+        let reloaded = GuiConfigStore::open(path.clone());
+        assert!(reloaded.debug_for_launch());
+        assert_eq!(
+            reloaded.payload().unwrap().hidden_stations(),
+            HashSet::from(["北京".into(), "上海".into()])
+        );
+
+        let mut cleared = reloaded;
+        cleared.set_hidden_stations(Vec::<String>::new()).unwrap();
+        let persisted = fs::read_to_string(&path).unwrap();
+        assert!(!persisted.contains("hidden_stations"));
+        assert!(
+            GuiConfigStore::open(path)
+                .hidden_stations_for_launch()
+                .is_empty()
+        );
     }
 }

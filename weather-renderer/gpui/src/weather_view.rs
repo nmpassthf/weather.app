@@ -189,6 +189,27 @@ fn day_condition_text(day: Option<&weather_schema::ForecastDay>) -> String {
     }
 }
 
+/// Normalizes multi-day forecast labels so every row renders a concise 2–3 character label
+/// (`今天` / `明天` / `昨天` / `星期X`) instead of falling back to 10-char ISO dates beyond 7 days.
+fn forecast_weekday_label(date_str: Option<&str>, today: Option<LocalCalendarDay>) -> String {
+    let base = multi_day_date_label(date_str, today);
+    if base.len() == 10
+        && let Ok(parsed) = chrono::NaiveDate::parse_from_str(&base, "%Y-%m-%d")
+    {
+        return [
+            "星期日",
+            "星期一",
+            "星期二",
+            "星期三",
+            "星期四",
+            "星期五",
+            "星期六",
+        ][parsed.weekday().num_days_from_sunday() as usize]
+            .into();
+    }
+    base
+}
+
 pub(crate) fn clock_time(value: Option<&str>) -> String {
     let bytes = value.unwrap_or_default().as_bytes();
     for start in 0..bytes.len() {
@@ -277,23 +298,6 @@ pub(crate) fn metrics(
             clock_time(real.and_then(|r| r.sunset.as_deref())),
         ),
     ]
-}
-
-fn hero_weather_image(description: Option<&str>, side: f32, palette: Palette) -> Div {
-    div().relative().size(px(side)).child(
-        div()
-            .absolute()
-            .left(px(-48.))
-            .top(px(-42.))
-            .w(px(side + 96.))
-            .h(px(side + 96.))
-            .child(crate::weather_material::layer(
-                crate::weather_material::Material::WeatherIcon {
-                    asset: weather_asset(description),
-                },
-                palette,
-            )),
-    )
 }
 
 fn aqi_presentation(reading: Option<f64>, p: Palette) -> (String, Hsla) {
@@ -622,6 +626,8 @@ pub(crate) fn render(
     input: RenderInput<'_>,
     _forecast_scroll: ScrollHandle,
     recent_chart: AnyElement,
+    window: &mut Window,
+    cx: &mut App,
 ) -> Div {
     let RenderInput {
         snapshot,
@@ -723,23 +729,29 @@ pub(crate) fn render(
                 )
                 .child(
                     div()
-                        .mt(px(10.))
+                        .mt(px(8.))
                         .flex()
-                        .items_baseline()
+                        .items_end()
                         .flex_wrap()
                         .gap(px(18.))
-                        .child(display_temp(
-                            value(current_temp, "°", 1),
-                            layout.temperature_size,
-                        ))
+                        .child(
+                            display_temp(value(current_temp, "°", 1), layout.temperature_size)
+                                .text_color(p.text),
+                        )
                         .child(
                             div()
+                                .pb(px((layout.temperature_size * 0.13).round()))
                                 .flex()
                                 .flex_col()
                                 .gap(px(5.))
-                                .child(label(plain(desc), 20., 600.).text_color(p.text))
                                 .child(
-                                    tabular(high_low(snapshot), 14.5, 480.)
+                                    label(plain(desc), 20., 600.)
+                                        .line_height(relative(1.15))
+                                        .text_color(p.text),
+                                )
+                                .child(
+                                    tabular(high_low(snapshot), 14.5, 500.)
+                                        .line_height(relative(1.15))
                                         .text_color(p.text_secondary),
                                 ),
                         ),
@@ -782,7 +794,13 @@ pub(crate) fn render(
                 ))
                 .flex_shrink_0()
                 .mr(px(if layout.compact { 4. } else { 14. }))
-                .child(hero_weather_image(desc, layout.weather_size, p)),
+                .child(crate::hero_scene::render(
+                    desc,
+                    layout.weather_size,
+                    p,
+                    window,
+                    cx,
+                )),
         );
 
     let alerts = real.map(|r| r.alerts.as_slice()).unwrap_or_default();
@@ -966,7 +984,7 @@ pub(crate) fn render(
                         day.and_then(|d| d.night_info.as_deref()),
                     ]);
                     let cond_text = day_condition_text(day);
-                    let day_label = multi_day_date_label(day.map(|d| d.date.as_str()), today);
+                    let day_label = forecast_weekday_label(day.map(|d| d.date.as_str()), today);
                     let short_date = day
                         .map(|d| d.date.as_str())
                         .and_then(|s| (s.len() >= 10).then(|| &s[5..10]))
@@ -989,20 +1007,27 @@ pub(crate) fn render(
                         .flex()
                         .items_center()
                         .gap(px(if layout.compact { 10. } else { 16. }))
-                        // Day label
+                        // Equal-width weekday column + aligned MM/DD sub-column
                         .child(
                             div()
-                                .w(px(if layout.compact { 68. } else { 92. }))
+                                .w(px(if layout.compact { 52. } else { 94. }))
                                 .flex_shrink_0()
                                 .flex()
                                 .items_baseline()
                                 .gap(px(6.))
                                 .child(
                                     label(day_label, 13.5, if i == 0 { 650. } else { 520. })
+                                        .w(px(46.))
+                                        .flex_shrink_0()
                                         .text_color(p.text),
                                 )
                                 .when(!layout.compact && !short_date.is_empty(), |d| {
-                                    d.child(tabular(short_date, 11., 420.).text_color(p.muted))
+                                    d.child(
+                                        tabular(short_date, 11.5, 450.)
+                                            .w(px(40.))
+                                            .flex_shrink_0()
+                                            .text_color(p.muted),
+                                    )
                                 }),
                         )
                         // Icon + condition + optional precip
@@ -1196,9 +1221,9 @@ pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
 #[cfg(test)]
 mod tests {
     use super::{
-        alert_location, alert_severity_color, alert_title, aqi_presentation, clock_time,
-        compact_high_low, day_condition_text, description, forecast_days, forecast_wind, high_low,
-        metrics, parse_temp, value,
+        LocalCalendarDay, alert_location, alert_severity_color, alert_title, aqi_presentation,
+        clock_time, compact_high_low, day_condition_text, description, forecast_days,
+        forecast_weekday_label, forecast_wind, high_low, metrics, parse_temp, value,
     };
     use crate::style::Palette;
     use weather_gui_core::presentation::weather::WeatherAtmosphere;
@@ -1277,6 +1302,11 @@ mod tests {
         assert_eq!(parse_temp(Some("-3.5°")), Some(-3.5));
         assert_eq!(forecast_days(None, true).len(), 6);
         assert!(forecast_days(None, false).is_empty());
+
+        let today = LocalCalendarDay::new(2026, 12, 1);
+        assert_eq!(forecast_weekday_label(Some("2026-12-01"), today), "今天");
+        assert_eq!(forecast_weekday_label(Some("2026-12-02"), today), "明天");
+        assert_eq!(forecast_weekday_label(Some("2026-12-12"), today), "星期六");
     }
 
     #[test]
