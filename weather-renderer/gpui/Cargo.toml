@@ -7,8 +7,7 @@ license.workspace = true
 [features]
 default = []
 gui-fixtures = ["dep:serde_json"]
-# Diagnostic builds enable global GPUI profiler bookkeeping, even outside fixtures.
-gui-fixture-profiler = ["gui-fixtures", "gpui-kit/profiler"]
+gui-fixture-profiler = ["gui-fixtures"]
 daemon = ["weather-gui-core/daemon"]
 
 [dependencies]

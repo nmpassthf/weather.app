@@ -32,8 +32,6 @@ pub(crate) struct DisplayState {
     pub phase: Phase,
     pub tasks: Tasks,
     pub fixture: bool,
-    // Diagnostic publication sequence only; never an accepted weather-event revision.
-    pub trace_revision: u64,
     pub connection: String,
     pub station: Option<String>,
     pub weather: Option<WeatherSnapshot>,
@@ -65,7 +63,6 @@ impl Default for DisplayState {
             phase: Phase::Loading,
             tasks: Tasks::default(),
             fixture: false,
-            trace_revision: 0,
             connection: "连接中".into(),
             station: None,
             weather: None,
@@ -109,36 +106,6 @@ pub(crate) enum Command {
     Theme(ThemePreference),
     Restart,
     Stop,
-}
-impl Command {
-    // Names/selection equality only: never log queries, configuration or payloads.
-    pub(crate) fn trace_name(&self) -> &'static str {
-        match self {
-            Self::History => "History",
-            Self::Image(_) => "Image",
-            Self::CloseImage => "CloseImage",
-            Self::Retry => "Retry",
-            Self::Reload => "Reload",
-            Self::ClearSelection => "ClearSelection",
-            Self::RestoreSelection(_) => "RestoreSelection",
-            Self::Hidden(_) => "Hidden",
-            Self::Select(_) => "Select",
-            Self::Search(_) => "Search",
-            Self::SaveStations(_) => "SaveStations",
-            Self::Diagnostics => "Diagnostics",
-            Self::Debug(_) => "Debug",
-            Self::Theme(_) => "Theme",
-            Self::Restart => "Restart",
-            Self::Stop => "Stop",
-        }
-    }
-    pub(crate) fn matches_selection(&self, state: &DisplayState) -> Option<bool> {
-        match self {
-            Self::Select(name) => Some(state.station.as_ref() == Some(name)),
-            Self::RestoreSelection(station) => Some(&state.station == station),
-            _ => None,
-        }
-    }
 }
 #[derive(Clone)]
 pub(crate) struct CloseSignal {
@@ -208,19 +175,10 @@ impl Bridge {
         )
     }
     // Bounded queue saturation is surfaced to the caller, never silently discarded.
-    #[track_caller]
     pub fn send(&self, command: Command) -> Result<(), String> {
-        let name = command.trace_name();
-        let result = self
-            .commands
+        self.commands
             .try_send(command)
-            .map_err(|e| format!("操作未提交，请稍后重试：{e}"));
-        crate::trace_event(format_args!(
-            "command-submit name={name} origin={} accepted={}",
-            std::panic::Location::caller(),
-            result.is_ok()
-        ));
-        result
+            .map_err(|e| format!("操作未提交，请稍后重试：{e}"))
     }
 }
 pub(crate) struct Updates(watch::Receiver<DisplayState>);
@@ -231,20 +189,7 @@ impl Updates {
     }
 }
 fn publish(states: &watch::Sender<DisplayState>, update: impl FnOnce(&mut DisplayState)) {
-    states.send_modify(|state| {
-        let revision = state.trace_revision.wrapping_add(1);
-        update(state);
-        // Replays can replace the whole state; publication IDs must not restart.
-        state.trace_revision = revision;
-        crate::trace_event(format_args!(
-            "publish revision={} phase={:?} fixture={} observed={} error={}",
-            state.trace_revision,
-            state.phase,
-            state.fixture,
-            state.weather.as_ref().is_some_and(|w| w.real.is_some()),
-            state.error.is_some()
-        ));
-    });
+    states.send_modify(update);
 }
 fn open_service() -> Result<GuiService, String> {
     let config = resolve_gui_config_path().map_err(|e| e.to_string())?;
@@ -1683,20 +1628,15 @@ impl Bridge {
                 tokio::select! {
                     biased;
                     _ = closing.changed() => break,
+                    _ = termination_signal() => break,
                     command = receiver.recv() => match command {
                         None => break,
                         Some(Command::Search(query)) => {
-                            crate::trace_event(format_args!("fixture-command name=Search revision={}", states.borrow().trace_revision));
                             let deadline = tokio::time::Instant::now() + scenario.search_delay(&query);
                             publish(&states, |s| { s.query = query.clone(); s.searching = true; });
                             search = Some((query, deadline));
                         }
                         Some(command) => {
-                            crate::trace_event(format_args!(
-                                "fixture-command name={} revision={} same_selected={:?}",
-                                command.trace_name(), states.borrow().trace_revision,
-                                command.matches_selection(&states.borrow())
-                            ));
                             if matches!(command, Command::Retry | Command::Reload | Command::Restart | Command::Stop) { search = None; }
                             fixture_command(&scenario, &states, &mut history, command).await;
                         },
@@ -1748,26 +1688,21 @@ mod fixture_entry_tests {
             .unwrap()
     }
     #[tokio::test]
-    async fn fixture_trace_revisions_survive_replay_and_same_station_selection() {
+    async fn fixture_replay_and_same_station_selection_preserve_snapshot() {
         let (bridge, mut updates) = Bridge::start_with_backend(
             Handle::current(),
             RunMode::fixture("normal").unwrap(),
             || panic!("fixture initialized production"),
         );
         let first = next(&mut updates).await;
-        assert_eq!(first.trace_revision, 1);
         let station = first.station.clone().unwrap();
-        for (index, command) in [
+        for command in [
             Command::Select(station.clone()),
             Command::RestoreSelection(Some(station)),
             Command::Retry,
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        ] {
             bridge.send(command).unwrap();
             let state = next(&mut updates).await;
-            assert_eq!(state.trace_revision, index as u64 + 2);
             assert_eq!(state.weather_event_revision, first.weather_event_revision);
             assert_eq!(state.weather, first.weather);
             assert_eq!(state.summaries, first.summaries);
@@ -1776,7 +1711,6 @@ mod fixture_entry_tests {
         bridge.close.request();
         let closed = next(&mut updates).await;
         assert_eq!(closed.phase, Phase::Closed);
-        assert_eq!(closed.trace_revision, 5);
     }
 
     #[tokio::test]

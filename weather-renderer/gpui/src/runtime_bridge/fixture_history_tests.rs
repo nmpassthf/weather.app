@@ -213,10 +213,8 @@ async fn fixture_history_retirement_cancels_job_and_blocks_unselected_or_closed_
     for phase in [Phase::Closing, Phase::Closed] {
         let mut f = Fixture::new("history-pagination");
         publish(&f.states, |s| s.phase = phase);
-        let before = f.states.borrow().trace_revision;
         fixture_command(&f.scenario, &f.states, &mut f.job, Command::History).await;
         assert!(f.job.is_none() && f.states.borrow().history.pending.is_none());
-        assert_eq!(f.states.borrow().trace_revision, before);
     }
 }
 

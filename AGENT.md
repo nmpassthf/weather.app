@@ -38,7 +38,7 @@ Process and service management layer. Daemon provides `run`, `probe`, and `servi
 
 ### `weather-renderer`
 
-Public frontend family, not a synonym for TUI. `weather-renderer/common` owns the engine client, pagination, and daemon supervision shared by renderers. `weather-renderer/tui` is a library used by the optional `tui` application feature. `weather-renderer/gui/src-tauri` owns the `weather-app` package and optional Tauri `gui` feature. Both work through schema/engine interfaces.
+Public frontend family, not a synonym for TUI. `weather-renderer/common` owns the engine client, pagination, and daemon supervision shared by renderers. `weather-renderer/tui` is a library used by the optional `tui` application feature. `weather-renderer/gui-core` owns GUI business state, caching, preferences, and presentation models. `weather-renderer/gpui` owns the native GPUI desktop frontend, while `weather-app` owns the unified CLI/desktop launcher. Both TUI and GPUI work through schema/engine interfaces.
 
 ## Runtime Relationship
 

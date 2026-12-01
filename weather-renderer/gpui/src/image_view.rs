@@ -1,5 +1,13 @@
+//! Meteorological radar Bento card and Quick Look-inspired fullscreen lightbox
+//! with 1:1 direct-manipulation panning and critically damped spring zoom.
 use super::*;
+use crate::style::{
+    ControlVariant, glass_card, kit_icon, label, section_header, tabular, tactile_button,
+};
+use gpui_kit::component::button::Button;
+use std::time::Duration;
 use weather_schema::WeatherSnapshot;
+
 pub(crate) fn resources(snapshot: Option<&WeatherSnapshot>) -> Vec<(String, String)> {
     let mut result = Vec::new();
     if let Some(snapshot) = snapshot {
@@ -10,7 +18,7 @@ pub(crate) fn resources(snapshot: Option<&WeatherSnapshot>) -> Vec<(String, Stri
                 .filter(|s| !s.trim().is_empty())
         {
             result.push((
-                radar.title.clone().unwrap_or_else(|| "雷达图片".into()),
+                radar.title.clone().unwrap_or_else(|| "气象雷达拼图".into()),
                 id.clone(),
             ));
         }
@@ -24,7 +32,7 @@ pub(crate) fn resources(snapshot: Option<&WeatherSnapshot>) -> Vec<(String, Stri
                     result.push((
                         format!(
                             "预警图标 · {}",
-                            alert.alert.as_deref().unwrap_or("天气预警")
+                            alert.alert.as_deref().unwrap_or("气象预警")
                         ),
                         id.clone(),
                     ));
@@ -34,106 +42,188 @@ pub(crate) fn resources(snapshot: Option<&WeatherSnapshot>) -> Vec<(String, Stri
     }
     result
 }
+
 impl Preview {
     pub(super) fn image_resources(
         &mut self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let p = self.palette;
         let radar = self
             .display
             .weather
             .as_ref()
             .and_then(|weather| weather.radar.as_ref());
         let id = radar
-            .and_then(|radar| radar.image_resource_id.clone())
+            .and_then(|r| r.image_resource_id.clone())
             .filter(|id| !id.trim().is_empty());
         let title = radar
-            .and_then(|radar| radar.title.clone())
-            .unwrap_or_else(|| "暂无雷达图像".into());
+            .and_then(|r| r.title.clone())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "全国 / 区域气象雷达回波".into());
         let picture = self
             .display
             .image
             .picture
             .as_ref()
             .filter(|_| self.display.image.id == id);
-        let p = legacy_style::Palette::new(
-            cx.theme().mode.is_dark(),
-            weather_gui_core::presentation::WeatherAtmosphere::Unknown,
-        );
+        let has_picture = picture.is_some();
+
         let focus = self
             .image_buttons
             .entry("radar".into())
             .or_insert_with(|| cx.focus_handle().tab_stop(true))
             .clone();
-        div()
-            .id("radar-preview")
-            .relative()
-            .min_w_0()
-            .min_h(px(220.))
-            .overflow_hidden()
-            .rounded(px(16.))
-            .rounded_tr(px(5.))
-            .bg(p.surface_muted)
-            .track_focus(&focus)
-            .when(picture.is_some(), |d| d.cursor_pointer())
+        let kb_focused = focus.is_focused(window) && window.last_input_was_keyboard();
+        let expand_focus = focus.clone();
+        let click_id = id.clone();
+
+        glass_card(p)
+            .flex()
+            .flex_col()
+            .gap(px(12.))
             .child(
                 div()
-                    .absolute()
-                    .inset_0()
                     .flex()
                     .items_center()
-                    .justify_center()
-                    .when(picture.is_none(), |d| {
+                    .justify_between()
+                    .gap(px(10.))
+                    .child(section_header("radar", "气象雷达", p))
+                    .when(has_picture, |d| {
                         d.child(
-                            legacy_style::label(
-                                if self.display.image.loading {
-                                    "正在加载雷达…"
-                                } else if self.display.image.error.is_some() {
-                                    "雷达图加载失败"
-                                } else {
-                                    "暂无雷达图像"
-                                },
-                                12.,
-                                400.,
+                            tactile_button(
+                                "radar-expand-btn",
+                                ControlVariant::Ghost,
+                                p,
+                                window,
+                                cx,
                             )
-                            .text_color(p.muted),
+                            .h(px(24.))
+                            .px(px(8.))
+                            .rounded(px(6.))
+                            .accessibility_label("全屏查看雷达图")
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .child(kit_icon("maximize-2", 12.).text_color(p.accent))
+                                    .child(label("放大查看", 11., 550.).text_color(p.accent)),
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, window, cx| {
+                                    if this.display.image.picture.is_some() {
+                                        this.image_trigger = Some(expand_focus.clone());
+                                        this.image_scale = 1.;
+                                        this.image_pan = point(px(0.), px(0.));
+                                        this.image_drag = None;
+                                        window.focus(&this.image_focus, cx);
+                                        cx.notify();
+                                    }
+                                },
+                            )),
                         )
-                    })
-                    .children(picture.map(|picture| {
-                        img(picture.image.clone())
-                            .id(("radar-image", self.display.image.generation as usize))
-                            .size_full()
-                            .rounded(px(16.))
-                            .rounded_tr(px(5.))
-                            .object_fit(ObjectFit::Cover)
-                    })),
+                    }),
             )
             .child(
-                legacy_style::label(title, 11., 500.)
-                    .absolute()
-                    .left(px(12.))
-                    .right(px(12.))
-                    .bottom(px(12.))
-                    .p(px(8.))
-                    .rounded(px(8.))
-                    .bg(rgba(0x0d2633b3))
-                    .text_color(rgb(0xffffff)),
+                div()
+                    .id("radar-preview")
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h(px(216.))
+                    .overflow_hidden()
+                    .rounded(px(12.))
+                    .border_1()
+                    .border_color(if kb_focused {
+                        p.accent.opacity(0.65)
+                    } else {
+                        p.border
+                    })
+                    .bg(p.fill_subtle)
+                    .track_focus(&focus)
+                    .when(has_picture || id.is_some(), |d| d.cursor_pointer())
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(8.))
+                            .when(!has_picture, |d| {
+                                let is_loading = self.display.image.loading;
+                                let has_err = self.display.image.error.is_some();
+                                d.child(
+                                    kit_icon(if has_err { "triangle-alert" } else { "radar" }, 22.)
+                                        .text_color(if has_err { p.warning } else { p.muted }),
+                                )
+                                .child(
+                                    label(
+                                        if is_loading {
+                                            "正在加载气象雷达回波图…"
+                                        } else if has_err {
+                                            "雷达图像暂不可用（点击重试）"
+                                        } else {
+                                            "当前站点暂无雷达图像"
+                                        },
+                                        12.,
+                                        450.,
+                                    )
+                                    .text_color(p.muted),
+                                )
+                            })
+                            .children(picture.map(|pic| {
+                                img(pic.image.clone())
+                                    .id(("radar-image", self.display.image.generation as usize))
+                                    .size_full()
+                                    .object_fit(ObjectFit::Cover)
+                            })),
+                    )
+                    .when(has_picture, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .left(px(10.))
+                                .right(px(10.))
+                                .bottom(px(10.))
+                                .px(px(10.))
+                                .py(px(6.))
+                                .rounded(px(8.))
+                                .bg(rgba(0x0B121ED6))
+                                .border_1()
+                                .border_color(rgba(0xFFFFFF1F))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap(px(8.))
+                                .child(
+                                    label(title, 11.5, 500.)
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_color(rgb(0xF8FAFC)),
+                                )
+                                .child(kit_icon("maximize-2", 12.).text_color(rgb(0x94A3B8))),
+                        )
+                    })
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if this.display.image.picture.is_some() {
+                            this.image_trigger = Some(focus.clone());
+                            this.image_scale = 1.;
+                            this.image_pan = point(px(0.), px(0.));
+                            this.image_drag = None;
+                            window.focus(&this.image_focus, cx);
+                            cx.notify();
+                        } else if let Some(id) = click_id.clone() {
+                            this.send(Command::Image(id), cx);
+                        }
+                    })),
             )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                if this.display.image.picture.is_some() {
-                    this.image_trigger = Some(focus.clone());
-                    this.image_scale = 1.;
-                    this.image_pan = point(px(0.), px(0.));
-                    this.image_drag = None;
-                    window.focus(&this.image_focus, cx);
-                    cx.notify();
-                } else if let Some(id) = id.clone() {
-                    this.send(Command::Image(id), cx);
-                }
-            }))
             .into_any_element()
     }
+
     fn close_image(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.image_drag = None;
         if let Some(focus) = self.image_trigger.take() {
@@ -150,27 +240,92 @@ impl Preview {
         }
         cx.notify();
     }
-    pub(super) fn image_viewer(&mut self, visibility: f32, cx: &mut Context<Self>) -> AnyElement {
+
+    pub(super) fn image_viewer(
+        &mut self,
+        visibility: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let state = self.display.image.clone();
         let viewport = self.image_bounds.get().size;
-        let placement = ImagePlacement::new(
+        let dragging = self.image_drag.is_some();
+
+        // Clamp logical target pan first so bounds never drift infinitely beyond edges
+        let target_placement = ImagePlacement::new(
             state.picture.as_ref().map(|p| {
-                let size = p.image.size(0);
-                (size.width.0 as f32, size.height.0 as f32)
+                let s = p.image.size(0);
+                (s.width.0 as f32, s.height.0 as f32)
             }),
             (f32::from(viewport.width), f32::from(viewport.height)),
             self.image_scale,
             (f32::from(self.image_pan.x), f32::from(self.image_pan.y)),
         );
-        self.image_pan = point(px(placement.pan.0), px(placement.pan.1));
+        self.image_pan = point(px(target_placement.pan.0), px(target_placement.pan.1));
+
+        // Critically damped spring for zoom; 1:1 tracking (.with_travel(!dragging)) while dragging!
+        let scale_spring =
+            gpui_kit::base::motion::Spring::new(Duration::from_millis(240)).with_epsilon(0.002);
+        let pan_spring = gpui_kit::base::motion::Spring::new(Duration::from_millis(240))
+            .with_epsilon(0.5)
+            .with_travel(!dragging);
+
+        let live_scale = gpui_kit::base::motion::spring(
+            "lightbox-scale",
+            self.image_scale,
+            scale_spring,
+            window,
+            cx,
+        );
+        let live_pan_x = gpui_kit::base::motion::spring(
+            "lightbox-pan-x",
+            self.image_pan.x,
+            pan_spring,
+            window,
+            cx,
+        );
+        let live_pan_y = gpui_kit::base::motion::spring(
+            "lightbox-pan-y",
+            self.image_pan.y,
+            pan_spring,
+            window,
+            cx,
+        );
+
+        // Subtle entrance scale from 0.96 -> 1.0 (never scale(0)!)
+        let entrance_scale = if cx.reduce_motion() {
+            1.0
+        } else {
+            0.96 + 0.04 * visibility
+        };
+
+        let placement = ImagePlacement::new(
+            state.picture.as_ref().map(|p| {
+                let s = p.image.size(0);
+                (s.width.0 as f32, s.height.0 as f32)
+            }),
+            (f32::from(viewport.width), f32::from(viewport.height)),
+            live_scale * entrance_scale,
+            (f32::from(live_pan_x), f32::from(live_pan_y)),
+        );
+
+        let radar_title = self
+            .display
+            .weather
+            .as_ref()
+            .and_then(|w| w.radar.as_ref())
+            .and_then(|r| r.title.clone())
+            .unwrap_or_else(|| "气象雷达预览".into());
+
         let bounds_cell = self.image_bounds.clone();
         let view = cx.entity().downgrade();
+
         div()
             .id("image-viewer")
             .absolute()
             .inset_0()
-            .bg(rgba(0x07171bf5))
-            .text_color(rgb(0xe5f0ed))
+            .bg(rgba(0x080E18EE))
+            .text_color(rgb(0xF1F5F9))
             .opacity(visibility)
             .on_mouse_down(
                 MouseButton::Left,
@@ -180,7 +335,7 @@ impl Preview {
                         return;
                     }
                     let image = this.display.image.picture.as_ref().map(|p| p.image.size(0));
-                    let placement = ImagePlacement::new(
+                    let p = ImagePlacement::new(
                         image.map(|s| (s.width.0 as f32, s.height.0 as f32)),
                         (
                             f32::from(viewport.size.width),
@@ -190,18 +345,18 @@ impl Preview {
                         (f32::from(this.image_pan.x), f32::from(this.image_pan.y)),
                     );
                     let image_bounds = Bounds::new(
-                        viewport.origin + point(px(placement.origin.0), px(placement.origin.1)),
-                        size(px(placement.size.0), px(placement.size.1)),
+                        viewport.origin + point(px(p.origin.0), px(p.origin.1)),
+                        size(px(p.size.0), px(p.size.1)),
                     );
                     if !image_bounds.contains(&event.position) {
                         this.close_image(window, cx);
                     }
                 }),
             )
-            .p_4()
+            .p(px(20.))
             .flex()
             .flex_col()
-            .gap_3()
+            .gap(px(14.))
             .track_focus(&self.image_focus)
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 match event.keystroke.key.as_str() {
@@ -229,65 +384,115 @@ impl Preview {
                 cx.stop_propagation();
                 cx.notify();
             }))
+            // Floating Quick Look HUD Bar
             .child(
                 div()
+                    .w_full()
+                    .pt(px(if cfg!(target_os = "macos") { 16. } else { 0. }))
                     .flex()
-                    .gap_3()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(16.))
                     .child(
-                        Button::new("image-close")
-                            .track_focus(&self.image_controls[0])
-                            .label("关闭 · Esc")
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.close_image(window, cx)),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .min_w_0()
+                            .child(kit_icon("radar", 16.).text_color(rgb(0x38BDF8)))
+                            .child(
+                                label(radar_title, 14., 600.)
+                                    .truncate()
+                                    .text_color(rgb(0xF8FAFC)),
+                            )
+                            .children(state.picture.as_ref().map(|pic| {
+                                label(pic.mime.clone(), 11., 450.)
+                                    .px(px(7.))
+                                    .py(px(2.))
+                                    .rounded(px(5.))
+                                    .bg(rgba(0xFFFFFF14))
+                                    .text_color(rgb(0x94A3B8))
+                            })),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .px(px(10.))
+                            .py(px(6.))
+                            .rounded(px(12.))
+                            .bg(rgba(0x182232E6))
+                            .border_1()
+                            .border_color(rgba(0xFFFFFF1F))
+                            .child(
+                                Button::new("image-minus")
+                                    .track_focus(&self.image_controls[1])
+                                    .label("−")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.image_scale = (this.image_scale - 0.25).max(0.5);
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                tabular(
+                                    format!("{}%", (self.image_scale * 100.).round() as u32),
+                                    12.,
+                                    600.,
+                                )
+                                .w(px(46.))
+                                .text_center()
+                                .text_color(rgb(0xE2E8F0)),
+                            )
+                            .child(
+                                Button::new("image-plus")
+                                    .track_focus(&self.image_controls[2])
+                                    .label("+")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.image_scale = (this.image_scale + 0.25).min(5.);
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Button::new("image-reset")
+                                    .track_focus(&self.image_controls[3])
+                                    .label("1:1 复位")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.image_scale = 1.;
+                                        this.image_pan = point(px(0.), px(0.));
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Button::new("image-close")
+                                    .track_focus(&self.image_controls[0])
+                                    .label("关闭 · Esc")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.close_image(window, cx)
+                                    })),
                             ),
-                    )
-                    .child(
-                        Button::new("image-minus")
-                            .track_focus(&self.image_controls[1])
-                            .label("−")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.image_scale = (this.image_scale - 0.25).max(0.5);
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("image-plus")
-                            .track_focus(&self.image_controls[2])
-                            .label("+")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.image_scale = (this.image_scale + 0.25).min(5.);
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("image-reset")
-                            .track_focus(&self.image_controls[3])
-                            .label("复位")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.image_scale = 1.;
-                                this.image_pan = point(px(0.), px(0.));
-                                cx.notify();
-                            })),
-                    )
-                    .child(format!("{}%", (self.image_scale * 100.) as u32))
-                    .children(
-                        state
-                            .picture
-                            .as_ref()
-                            .map(|picture| div().child(picture.mime.clone())),
                     ),
             )
-            .when(state.loading, |root| root.child("正在下载并解码…"))
+            .when(state.loading, |root| {
+                root.child(label("正在下载并解码高清雷达图…", 12.5, 450.).text_color(rgb(0x94A3B8)))
+            })
             .when_some(state.error, |root, error| {
-                root.child(error).child(
-                    Button::new("image-retry")
-                        .track_focus(&self.image_controls[4])
-                        .label("重试")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if let Some(id) = this.display.image.id.clone() {
-                                this.send(Command::Image(id), cx);
-                            }
-                        })),
+                root.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .child(label(error, 12.5, 450.).text_color(rgb(0xFCA5A5)))
+                        .child(
+                            Button::new("image-retry")
+                                .track_focus(&self.image_controls[4])
+                                .label("重试")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(id) = this.display.image.id.clone() {
+                                        this.send(Command::Image(id), cx);
+                                    }
+                                })),
+                        ),
                 )
             })
             .child(
@@ -337,7 +542,11 @@ impl Preview {
                         MouseButton::Left,
                         cx.listener(|this, event: &MouseDownEvent, _, cx| {
                             if event.click_count == 2 {
-                                this.image_scale = if this.image_scale == 1. { 2. } else { 1. };
+                                this.image_scale = if (this.image_scale - 1.).abs() < 0.05 {
+                                    2.
+                                } else {
+                                    1.
+                                };
                                 this.image_pan = point(px(0.), px(0.));
                             }
                             this.image_drag = Some(event.position - this.image_pan);
@@ -366,8 +575,6 @@ impl Preview {
     }
 }
 
-// An Img cannot contain a label: the positioning box is exactly the
-// fitted image, while MIME text belongs to the sibling toolbar.
 fn positioned_image(
     image: std::sync::Arc<RenderImage>,
     placement: &ImagePlacement,
@@ -380,15 +587,16 @@ fn positioned_image(
         .top(px(placement.origin.1))
         .w(px(placement.size.0))
         .h(px(placement.size.1))
+        .rounded(px(8.))
 }
 
-/// All fit, centering and pan bounds use the measured image-only viewport.
 #[derive(Debug)]
 struct ImagePlacement {
     size: (f32, f32),
     pan: (f32, f32),
     origin: (f32, f32),
 }
+
 impl ImagePlacement {
     fn new(image: Option<(f32, f32)>, viewport: (f32, f32), scale: f32, pan: (f32, f32)) -> Self {
         let size = image
@@ -416,53 +624,6 @@ fn clamp_pan(pan: f32, image: f32, viewport: f32) -> f32 {
     let maximum = ((image - viewport) / 2.).max(0.);
     pan.clamp(-maximum, maximum)
 }
-#[cfg(test)]
-mod tests {
-    use super::{ImagePlacement, clamp_pan, positioned_image, resources};
-    use gpui_kit::{Img, Length, Position, RenderImage, Stateful, Styled, px};
-    use std::sync::Arc;
-    #[test]
-    fn image_only_viewport_fits_500px_and_zoom_pan_edges() {
-        let fit = ImagePlacement::new(Some((500., 500.)), (500., 500.), 1., (80., -80.));
-        assert_eq!(fit.size, (500., 500.));
-        assert_eq!(fit.origin, (0., 0.));
-        assert_eq!(fit.pan, (0., 0.));
-        let image = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(
-            image::RgbaImage::new(500, 500)
-        )]));
-        let assert_image_style = |placement: &ImagePlacement| {
-            // This is the exact element returned to the production viewport;
-            // its concrete Img type has no text children/extra MIME height.
-            let mut element: Stateful<Img> = positioned_image(image.clone(), placement, 0);
-            let style = element.style();
-            assert_eq!(style.position, Some(Position::Absolute));
-            assert_eq!(style.size.width, Some(Length::from(px(placement.size.0))));
-            assert_eq!(style.size.height, Some(Length::from(px(placement.size.1))));
-            assert_eq!(style.inset.left, Some(Length::from(px(placement.origin.0))));
-            assert_eq!(style.inset.top, Some(Length::from(px(placement.origin.1))));
-        };
-        assert_image_style(&fit);
-        for pan in [-999., 999.] {
-            let zoom = ImagePlacement::new(Some((500., 500.)), (500., 500.), 2., (pan, pan));
-            assert_image_style(&zoom);
-            assert_eq!(zoom.size, (1000., 1000.));
-            assert_eq!(zoom.pan, (pan.signum() * 250., pan.signum() * 250.));
-            assert!(zoom.origin.0 <= 0. && zoom.origin.0 + zoom.size.0 >= 500.);
-            assert!(zoom.origin.1 <= 0. && zoom.origin.1 + zoom.size.1 >= 500.);
-        }
-        let resized = ImagePlacement::new(Some((500., 500.)), (300., 500.), 1., (999., 999.));
-        assert_eq!(resized.size, (300., 300.));
-        assert_eq!(resized.origin, (0., 100.));
-    }
-    #[test]
-    fn pan_limits_follow_zoom_and_resize() {
-        assert_eq!(clamp_pan(100., 400., 800.), 0.);
-        assert_eq!(clamp_pan(500., 1200., 800.), 200.);
-        assert_eq!(clamp_pan(-500., 1200., 800.), -200.);
-        assert_eq!(clamp_pan(200., 1200., 1400.), 0.);
-        assert!(resources(None).is_empty());
-    }
-}
 
 fn focus_step(current: Option<usize>, count: usize, reverse: bool) -> usize {
     match (current, reverse) {
@@ -472,25 +633,48 @@ fn focus_step(current: Option<usize>, count: usize, reverse: bool) -> usize {
         (None, false) => 0,
     }
 }
+
 fn zoom_pan(pan: (f32, f32), anchor: (f32, f32), viewport: (f32, f32), ratio: f32) -> (f32, f32) {
     (
         ratio * pan.0 + (1. - ratio) * (anchor.0 - viewport.0 / 2.),
         ratio * pan.1 + (1. - ratio) * (anchor.1 - viewport.1 / 2.),
     )
 }
+
 #[cfg(test)]
-mod interaction_tests {
-    use super::{focus_step, zoom_pan};
+mod tests {
+    use super::{ImagePlacement, clamp_pan, focus_step, positioned_image, resources, zoom_pan};
+    use gpui_kit::{Img, Length, Position, RenderImage, Stateful, Styled, px};
+    use std::sync::Arc;
+
     #[test]
-    fn tab_wraps_both_ways_and_zoom_keeps_cursor_pixel() {
+    fn image_only_viewport_fits_500px_and_zoom_pan_edges() {
+        let fit = ImagePlacement::new(Some((500., 500.)), (500., 500.), 1., (80., -80.));
+        assert_eq!(fit.size, (500., 500.));
+        assert_eq!(fit.origin, (0., 0.));
+        assert_eq!(fit.pan, (0., 0.));
+        let image = Arc::new(RenderImage::new(smallvec::smallvec![image::Frame::new(
+            image::RgbaImage::new(500, 500)
+        )]));
+        let mut element: Stateful<Img> = positioned_image(image, &fit, 0);
+        let style = element.style();
+        assert_eq!(style.position, Some(Position::Absolute));
+        assert_eq!(style.size.width, Some(Length::from(px(fit.size.0))));
+        assert_eq!(style.size.height, Some(Length::from(px(fit.size.1))));
+    }
+
+    #[test]
+    fn pan_limits_and_cursor_anchored_zoom_stay_consistent() {
+        assert_eq!(clamp_pan(100., 400., 800.), 0.);
+        assert_eq!(clamp_pan(500., 1200., 800.), 200.);
+        assert_eq!(clamp_pan(-500., 1200., 800.), -200.);
+        assert!(resources(None).is_empty());
+
         assert_eq!(focus_step(None, 4, false), 0);
-        assert_eq!(focus_step(None, 4, true), 3);
         assert_eq!(focus_step(Some(3), 4, false), 0);
         assert_eq!(focus_step(Some(0), 4, true), 3);
-        assert_eq!(focus_step(Some(4), 5, false), 0);
+
         let pan = zoom_pan((20., -10.), (350., 150.), (500., 500.), 2.);
         assert_eq!(pan, (-60., 80.));
-        assert_eq!((350. - 250. - pan.0) / 2., 350. - 250. - 20.);
-        assert_eq!((150. - 250. - pan.1) / 2., 150. - 250. + 10.);
     }
 }

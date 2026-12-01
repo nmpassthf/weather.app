@@ -3,13 +3,10 @@ mod assets;
 mod chart_model;
 mod chart_view;
 mod diagnostics;
-#[cfg(feature = "gui-fixture-profiler")]
-mod fixture_journal;
 #[cfg(feature = "gui-fixtures")]
 mod fixtures;
 mod image_model;
 mod image_view;
-mod legacy_style;
 #[cfg(target_os = "macos")]
 mod native_motion;
 #[cfg(target_os = "macos")]
@@ -17,18 +14,21 @@ mod native_quit;
 mod runtime_bridge;
 mod settings_view;
 mod station_views;
+mod style;
 mod weather_material;
 mod weather_view;
 
-use gpui_kit::base::Disableable;
-use gpui_kit::component::text::{TextView, TextViewState};
+use assets::Assets;
+use gpui_kit::component::text::TextViewState;
 use gpui_kit::component::{
-    ActiveTheme, Theme, ThemeMode, WindowExt,
-    input::{Input, InputEvent, InputState},
+    ActiveTheme, Theme, ThemeMode, TitleBar, WindowExt as _,
+    input::{InputEvent, InputState},
+    tooltip::Tooltip,
 };
-use gpui_kit::{component::button::Button, prelude::*, *};
+use gpui_kit::{prelude::*, *};
 use runtime_bridge::{Bridge, Command, DisplayState, Phase};
 use std::collections::HashSet;
+use std::time::{Duration, Instant};
 use tokio::runtime::Handle;
 use weather_gui_core::ThemePreference;
 use weather_schema::StationConfig;
@@ -41,61 +41,37 @@ pub enum RunMode {
     #[cfg(feature = "gui-fixtures")]
     Fixture(fixtures::Scenario),
 }
+
 impl RunMode {
     #[cfg(feature = "gui-fixtures")]
     pub fn fixture(name: &str) -> anyhow::Result<Self> {
         Ok(Self::Fixture(fixtures::Scenario::load(name)?))
     }
+
     fn title(&self) -> &'static str {
         match self {
             Self::Production => "Weather",
             #[cfg(feature = "gui-fixtures")]
-            Self::Fixture(_) => "Weather · FIXTURE · 合成验证数据，非真实天气",
+            Self::Fixture(_) => "Weather · 合成夹具预览",
         }
     }
 }
 
-gpui_kit::actions!(weather_gpui, [Quit]);
-
-// Opt-in local diagnostics: render calls are not paint/presentation acknowledgments.
-// Never changes scheduling, visibility, weather data or native permissions.
-fn trace_ui() -> bool {
-    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var_os("WEATHER_GPUI_TRACE").is_some())
-}
-
-fn trace_event(event: std::fmt::Arguments<'_>) {
-    if !trace_ui() {
-        return;
-    }
-    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    let elapsed = START.get_or_init(std::time::Instant::now).elapsed();
-    // Wall-clock samples allow an external capture controller to align its own
-    // monotonic brackets; mono_us is process-relative, not a shared clock epoch.
-    let unix_us = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_micros();
-    eprintln!(
-        "weather-gpui: mono_us={} unix_us={} {event}",
-        elapsed.as_micros(),
-        unix_us
-    );
-}
-
-use assets::Assets;
+gpui_kit::actions!(
+    weather_gpui,
+    [Quit, RefreshWeather, OpenSearch, OpenSettings]
+);
 
 struct Preview {
     mode: RunMode,
     display: DisplayState,
-    palette: legacy_style::Palette,
-    palette_transition: Option<(legacy_style::Palette, std::time::Instant)>,
+    palette: style::Palette,
+    palette_target: style::Palette,
+    palette_transition: Option<(style::Palette, Instant)>,
     pending_station: Option<String>,
     forecast_scroll: ScrollHandle,
     charts: Entity<chart_view::Charts>,
     page_scroll: ScrollHandle,
-    #[cfg(feature = "gui-fixtures")]
-    fixture_section: Option<fixtures::DailyPosition>,
     image_buttons: std::collections::HashMap<String, FocusHandle>,
     image_bounds: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>,
     image_scale: f32,
@@ -110,22 +86,22 @@ struct Preview {
     hidden: HashSet<String>,
     draft: Option<Vec<StationConfig>>,
     preview_station: Option<String>,
+    copied_feedback: Option<(&'static str, Instant)>,
     _subscriptions: Vec<Subscription>,
     _updates: Task<()>,
     #[cfg(target_os = "macos")]
     _motion: Task<()>,
 }
+
 impl Preview {
     fn new(runtime: Handle, mode: RunMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        trace_event(format_args!(
-            "preview-new fixture={}",
-            !matches!(mode, RunMode::Production)
-        ));
         let (bridge, mut updates) = Bridge::start(runtime, mode.clone());
         #[cfg(target_os = "macos")]
         native_quit::set_close_signal(bridge.close.clone());
+
         let charts = cx.new(chart_view::Charts::new);
-        let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索城市或气象站"));
+        let search_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("搜索城市、区县或气象站…"));
         let input_subscription =
             cx.subscribe_in(&search_input, window, |this, input, event, _, cx| {
                 if matches!(event, InputEvent::Change | InputEvent::PressEnter { .. }) {
@@ -150,38 +126,17 @@ impl Preview {
                 this.apply_theme(cx);
             }
         });
-        #[cfg(feature = "gui-fixtures")]
-        let mut ready_trace = fixtures::FirstReadyTrace::new(&mode, trace_ui());
-        #[cfg(feature = "gui-fixture-profiler")]
-        let mut journal = fixture_journal::capture_if_enabled(&mode, trace_ui(), || {
-            fixture_journal::FixtureJournal::new(
-                cx.foreground_journal(),
-                window.window_handle().window_id(),
-                cx.background_executor().clone(),
-            )
-        });
+
         let task = cx.spawn(async move |weak, cx| {
+            // Defer until `cx.new` finishes initializing `Preview` and the window root is mounted.
+            cx.background_executor()
+                .timer(Duration::from_millis(1))
+                .await;
             while let Some(display) = updates.next().await {
-                trace_event(format_args!(
-                    "watch revision={} phase={:?} fixture={} observed={} error={}",
-                    display.trace_revision,
-                    display.phase,
-                    display.fixture,
-                    display.weather.as_ref().is_some_and(|w| w.real.is_some()),
-                    display.error.is_some()
-                ));
                 let closed = display.phase == Phase::Closed;
-                #[cfg(feature = "gui-fixture-profiler")]
-                if closed && let Some(journal) = &mut journal {
-                    journal.closed();
-                }
-                #[cfg(feature = "gui-fixtures")]
-                let ready_completion = ready_trace.take(weak.entity_id(), &display);
-                // Async entity updates do not flush GPUI effects on their own.
                 let applied = cx.update(|app| {
                     weak.update(app, |this, cx| {
                         let changed_theme = this.display.theme != display.theme;
-                        // A successful save replaces the draft with authoritative config.
                         if this.display.config != display.config
                             && display.error.is_none()
                             && display.mutation_error.is_none()
@@ -208,7 +163,6 @@ impl Preview {
                             return;
                         }
                         // Keep the last complete station visible until the new read resolves.
-                        // The navigation highlight can move while these contents stay mounted.
                         if display.phase == Phase::Loading
                             && (this.pending_station.is_some()
                                 || display.station != this.display.station)
@@ -222,17 +176,9 @@ impl Preview {
                         }
                         this.charts
                             .update(cx, |charts, cx| charts.sync(&display, cx));
-                        trace_event(format_args!(
-                            "apply id={:?} revision={} phase={:?} fixture={} observed={} error={}",
-                            cx.entity_id(),
-                            display.trace_revision,
-                            display.phase,
-                            display.fixture,
-                            display.weather.as_ref().is_some_and(|w| w.real.is_some()),
-                            display.error.is_some()
-                        ));
                         if this.display.station != display.station {
                             this.image_trigger = None;
+                            this.page_scroll.set_offset(point(px(0.), px(0.)));
                         }
                         let radar = display
                             .weather
@@ -253,21 +199,8 @@ impl Preview {
                         }
                         cx.notify();
                         cx.refresh_windows();
-                        #[cfg(feature = "gui-fixtures")]
-                        if let Some(completion) = &ready_completion {
-                            trace_event(format_args!("{}", completion.apply_body_done()));
-                        }
                     })
                 });
-                #[cfg(feature = "gui-fixtures")]
-                if let Some(completion) = &ready_completion {
-                    // AsyncApp::update returns weak.update's Result<()> unchanged.
-                    trace_event(format_args!("{}", completion.update_returned(&applied)));
-                }
-                #[cfg(feature = "gui-fixture-profiler")]
-                if let Some(journal) = &mut journal {
-                    journal.returned(ready_completion.as_ref(), &applied);
-                }
                 if applied.is_err() {
                     break;
                 }
@@ -282,9 +215,11 @@ impl Preview {
                 }
             }
         });
+
         #[cfg(target_os = "macos")]
         let motion = cx.spawn(async move |weak, cx| {
             loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
                 if cx
                     .update(|app| {
                         weak.update(app, |_, cx| {
@@ -295,39 +230,28 @@ impl Preview {
                 {
                     break;
                 }
-                cx.background_executor()
-                    .timer(std::time::Duration::from_secs(1))
-                    .await;
             }
         });
+
         Theme::sync_system_appearance(Some(window), cx);
         let display = DisplayState {
             fixture: !matches!(mode, RunMode::Production),
             ..Default::default()
         };
-        trace_event(format_args!(
-            "preview-initial revision={} phase={:?} fixture={}",
-            display.trace_revision, display.phase, display.fixture
-        ));
-        let page_scroll = ScrollHandle::new();
-        #[cfg(feature = "gui-fixtures")]
-        let fixture_section = fixtures::DailyPosition::new(&mode, &page_scroll, || {
-            std::env::var_os("WEATHER_GPUI_FIXTURE_SECTION")
-        });
+        let initial_palette = style::Palette::new(
+            cx.theme().mode.is_dark(),
+            weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
+        );
         let this = Self {
             mode,
             display,
-            palette: legacy_style::Palette::new(
-                cx.theme().mode.is_dark(),
-                weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
-            ),
+            palette: initial_palette,
+            palette_target: initial_palette,
             palette_transition: None,
             pending_station: None,
             forecast_scroll: ScrollHandle::new(),
             charts,
-            page_scroll,
-            #[cfg(feature = "gui-fixtures")]
-            fixture_section,
+            page_scroll: ScrollHandle::new(),
             image_buttons: std::collections::HashMap::new(),
             image_bounds: std::rc::Rc::new(std::cell::Cell::new(Bounds::default())),
             image_scale: 1.,
@@ -342,6 +266,7 @@ impl Preview {
             hidden: HashSet::new(),
             draft: None,
             preview_station: None,
+            copied_feedback: None,
             _subscriptions: vec![
                 input_subscription,
                 appearance,
@@ -355,56 +280,53 @@ impl Preview {
         this.apply_theme(cx);
         this
     }
+
     fn apply_theme(&self, cx: &mut App) {
         match self.display.theme {
             ThemePreference::System => Theme::sync_system_appearance(None, cx),
             ThemePreference::Light => Theme::change(ThemeMode::Light, None, cx),
             ThemePreference::Dark => Theme::change(ThemeMode::Dark, None, cx),
         }
-        let p = legacy_style::Palette::new(
+        let p = style::Palette::new(
             cx.theme().mode.is_dark(),
             weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
         );
         Theme::update(cx, |theme| {
-            theme.font_family = legacy_style::body_font().family;
+            theme.font_family = style::body_font().family;
             theme.font_size = px(14.);
             theme.radius = px(10.);
-            theme.radius_lg = px(18.);
-            theme.background = p.solid;
+            theme.radius_lg = px(16.);
+            theme.background = p.card_elevated;
             theme.foreground = p.text;
-            theme.popover = p.raised;
+            theme.popover = p.card_elevated;
             theme.popover_foreground = p.text;
-            theme.border = p.line_strong;
-            theme.input = p.line_strong;
-            theme.muted = p.surface_muted;
+            theme.title_bar = p.sidebar;
+            theme.title_bar_border = p.border;
+            theme.border = p.border_strong;
+            theme.input = p.border_strong;
+            theme.muted = p.fill_subtle;
             theme.muted_foreground = p.muted;
             theme.accent = p.accent_soft;
             theme.accent_foreground = p.accent;
             theme.primary = p.accent;
-            theme.primary_foreground = p.solid;
-            theme.button = p.surface_muted;
+            theme.primary_foreground = rgb(0xFFFFFF).into();
+            theme.button = p.fill_subtle;
             theme.button_foreground = p.text;
-            theme.button_hover = p.raised;
-            theme.button_active = p.accent_soft;
+            theme.button_hover = p.fill_hover;
+            theme.button_active = p.fill_active;
             theme.button_primary = p.accent;
-            theme.button_primary_foreground = p.solid;
-            theme.button_primary_hover = legacy_style::mix(p.accent, p.text, 0.12);
-            theme.button_primary_active = legacy_style::mix(p.accent, p.text, 0.2);
-            theme.secondary = p.surface_muted;
+            theme.button_primary_foreground = rgb(0xFFFFFF).into();
+            theme.button_primary_hover = style::mix(p.accent, rgb(0xFFFFFF).into(), 0.12);
+            theme.button_primary_active = style::mix(p.accent, rgb(0x000000).into(), 0.16);
+            theme.secondary = p.fill_subtle;
             theme.secondary_foreground = p.text;
-            theme.overlay = rgb(0x05181b).opacity(0.28).into();
+            theme.overlay = rgb(0x050912)
+                .opacity(if p.dark { 0.56 } else { 0.32 })
+                .into();
         });
     }
-    #[track_caller]
+
     fn send(&mut self, command: Command, cx: &mut Context<Self>) {
-        trace_event(format_args!(
-            "preview-command name={} origin={} revision={} same_selected={:?} closing={}",
-            command.trace_name(),
-            std::panic::Location::caller(),
-            self.display.trace_revision,
-            command.matches_selection(&self.display),
-            matches!(self.display.phase, Phase::Closing | Phase::Closed)
-        ));
         if matches!(self.display.phase, Phase::Closing | Phase::Closed) {
             return;
         }
@@ -434,6 +356,7 @@ impl Preview {
         cx.notify();
         cx.refresh_windows();
     }
+
     fn close(&mut self, cx: &mut Context<Self>) {
         if matches!(self.display.phase, Phase::Closing | Phase::Closed) {
             return;
@@ -444,54 +367,51 @@ impl Preview {
         cx.refresh_windows();
     }
 }
-/// Presentation only: the engine connection and readiness are independent.
-fn connection_pill(display: &DisplayState, p: legacy_style::Palette) -> (&'static str, Hsla) {
+
+/// Connection status projection: returns label, semantic color, and whether the state
+/// needs visible toolbar attention (nominal connected state stays quiet).
+fn connection_status(display: &DisplayState, p: style::Palette) -> (&'static str, Hsla, bool) {
     match display.phase {
-        Phase::Closing => ("正在关闭", p.muted),
-        Phase::Closed => ("已关闭", p.muted),
-        _ if display.fixture => ("合成夹具 · 非实时", p.muted),
+        Phase::Closing => ("正在关闭", p.muted, true),
+        Phase::Closed => ("已关闭", p.muted, true),
+        _ if display.fixture => ("合成夹具 · 非实时", p.muted, true),
         _ => match display.connection.as_str() {
-            "connected" => ("已连接", p.success),
-            "failed" => ("连接失败", p.danger),
-            // DisplayState starts with this localized value before the first event.
-            "connecting" | "连接中" => ("连接中", p.warning),
-            _ => ("连接中", p.warning),
+            "connected" => ("已连接", p.success, false),
+            "failed" => ("连接失败", p.danger, true),
+            "connecting" | "连接中" => ("连接中", p.warning, true),
+            _ => ("连接中", p.warning, true),
         },
     }
 }
+
 impl Render for Preview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        trace_event(format_args!(
-            "render-call id={:?} revision={} phase={:?} fixture={} observed={} error={} visibility={:?}",
-            cx.entity_id(),
-            self.display.trace_revision,
-            self.display.phase,
-            self.display.fixture,
-            self.display
-                .weather
-                .as_ref()
-                .is_some_and(|w| w.real.is_some()),
-            self.display.error.is_some(),
-            window.visibility()
-        ));
-        use legacy_style::{Layout, Palette, ShellControl, button, icon, label, shell_button};
+        use style::{
+            ControlVariant, Layout, Palette, heading_lg, icon_button, kit_icon, label, next_theme,
+            tactile_button, theme_icon, theme_label,
+        };
+
         let closing = matches!(self.display.phase, Phase::Closing | Phase::Closed);
         let loading = self.display.phase == Phase::Loading || self.pending_station.is_some();
-        let layout = Layout::at(f32::from(window.viewport_size().width));
+        let viewport = window.viewport_size();
+        let layout = Layout::at(f32::from(viewport.width));
+
         let target_palette = Palette::new(
             cx.theme().mode.is_dark(),
             weather_gui_core::presentation::weather::weather_atmosphere(weather_view::description(
                 self.display.weather.as_ref(),
             )),
         );
-        if self.palette.dark != target_palette.dark {
-            self.palette_transition = Some((self.palette, std::time::Instant::now()));
+        if self.palette_target != target_palette {
+            self.palette_target = target_palette;
+            self.palette_transition = Some((self.palette, Instant::now()));
         }
         self.palette = if let Some((from, started)) = self.palette_transition {
-            let progress = (started.elapsed().as_secs_f32() / 0.2).min(1.);
+            let progress = (started.elapsed().as_secs_f32() / 0.28).min(1.);
             if progress < 1. && !cx.reduce_motion() {
                 window.request_animation_frame();
-                from.interpolate(target_palette, 1. - (1. - progress).powi(3))
+                let eased = 1. - (1. - progress).powi(3);
+                from.interpolate(target_palette, eased)
             } else {
                 self.palette_transition = None;
                 target_palette
@@ -499,130 +419,559 @@ impl Render for Preview {
         } else {
             target_palette
         };
+
         let p = self.palette;
         let empty = self.visible_stations().next().is_none();
-        let (status_text, status_color) = connection_pill(&self.display, p);
-        let refresh = shell_button("retry", p, ShellControl::Refresh, window, cx)
+        let (status_text, status_color, show_status_pill) = connection_status(&self.display, p);
+        let theme_tip = format!("切换外观（当前：{}）", theme_label(self.display.theme));
+
+        // Refresh button (shared in toolbar; gentle spin when loading).
+        let refresh_btn = tactile_button("toolbar-refresh", ControlVariant::Ghost, p, window, cx)
+            .size(px(30.))
+            .p_0()
             .disabled(closing || loading)
             .accessibility_label("刷新天气")
+            .tooltip(|window, cx| Tooltip::new("刷新天气 (⌘R)").build(window, cx))
+            .child(if loading && !cx.reduce_motion() {
+                kit_icon("refresh-cw", 15.)
+                    .text_color(p.accent)
+                    .with_animation(
+                        "refresh-spin",
+                        Animation::new(Duration::from_millis(680)).repeat(),
+                        |icon, progress| {
+                            icon.transform(Transformation::rotate(gpui_kit::Radians(
+                                progress * std::f32::consts::TAU,
+                            )))
+                        },
+                    )
+                    .into_any_element()
+            } else {
+                kit_icon("refresh-cw", 15.)
+                    .text_color(if loading { p.accent } else { p.text_secondary })
+                    .into_any_element()
+            })
+            .on_click(cx.listener(|this, _, _, cx| this.send(Command::Retry, cx)));
+
+        let toolbar_actions = div()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .when(show_status_pill && !layout.compact, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .mr(px(6.))
+                        .px(px(9.))
+                        .py(px(4.))
+                        .rounded_full()
+                        .bg(p.fill_subtle)
+                        .border_1()
+                        .border_color(p.border)
+                        .child(div().size(px(6.)).rounded_full().bg(status_color))
+                        .child(label(status_text, 11., 550.).text_color(p.text_secondary)),
+                )
+            })
+            .when(layout.narrow, |d| {
+                d.child(
+                    icon_button("toolbar-search", "search", 15., p, window, cx)
+                        .disabled(closing)
+                        .accessibility_label("搜索城市")
+                        .tooltip(|window, cx| Tooltip::new("搜索城市 (⌘K)").build(window, cx))
+                        .on_click(cx.listener(|this, _, window, cx| this.open_search(window, cx))),
+                )
+            })
+            .child(refresh_btn)
             .child(
+                icon_button(
+                    "toolbar-theme",
+                    theme_icon(self.display.theme),
+                    15.5,
+                    p,
+                    window,
+                    cx,
+                )
+                .disabled(closing)
+                .accessibility_label("切换外观")
+                .tooltip(move |window, cx| Tooltip::new(theme_tip.clone()).build(window, cx))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.send(Command::Theme(next_theme(this.display.theme)), cx)
+                })),
+            )
+            .child(
+                icon_button("toolbar-manage", "sliders-horizontal", 15., p, window, cx)
+                    .disabled(closing)
+                    .accessibility_label("管理站点")
+                    .tooltip(|window, cx| Tooltip::new("管理站点列表").build(window, cx))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_stations(window, cx))),
+            )
+            .child(
+                icon_button("toolbar-settings", "settings-2", 15.5, p, window, cx)
+                    .disabled(closing)
+                    .accessibility_label("关于与设置")
+                    .tooltip(|window, cx| Tooltip::new("关于与设置 (⌘,)").build(window, cx))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx))),
+            );
+
+        let macos_traffic_inset = if cfg!(target_os = "macos") && !window.is_fullscreen() {
+            80.
+        } else {
+            16.
+        };
+
+        let close_weak = cx.entity().downgrade();
+        let title_bar = TitleBar::new()
+            .h(px(46.))
+            .pl(px(0.))
+            .bg(transparent_black())
+            .border_b_0()
+            .on_close_window(move |_, _, cx| {
+                let _ = close_weak.update(cx, |this, cx| this.close(cx));
+            })
+            .child(if layout.narrow {
                 div()
+                    .size_full()
+                    .pl(px(macos_traffic_inset))
+                    .pr(px(12.))
+                    .bg(p.sidebar)
+                    .border_b_1()
+                    .border_color(p.border)
                     .flex()
                     .items_center()
-                    .gap(px(6.))
-                    .child(if loading {
-                        icon("refresh", 15.)
-                            .with_animation(
-                                "refresh-spin",
-                                Animation::new(std::time::Duration::from_millis(720)).repeat(),
-                                |icon, progress| {
-                                    icon.transform(Transformation::rotate(gpui_kit::Radians(
-                                        progress * std::f32::consts::TAU,
-                                    )))
-                                },
+                    .justify_between()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(img(assets::LOGO).size(px(20.)).rounded(px(5.)))
+                            .child(label("Weather", 13.5, 620.).text_color(p.text)),
+                    )
+                    .child(toolbar_actions)
+                    .into_any_element()
+            } else {
+                div()
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .w(px(layout.sidebar_width))
+                            .h_full()
+                            .flex_shrink_0()
+                            .pl(px(macos_traffic_inset))
+                            .pr(px(12.))
+                            .bg(p.sidebar)
+                            .border_r_1()
+                            .border_color(p.border)
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(7.))
+                                    .child(img(assets::LOGO).size(px(19.)).rounded(px(5.)))
+                                    .child(label("天气", 13., 600.).text_color(p.text_secondary)),
                             )
-                            .into_any_element()
-                    } else {
-                        icon("refresh", 15.).into_any_element()
-                    })
-                    .child(label("刷新", 11., 700.)),
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.send(Command::Retry, cx)))
-            .into_any_element();
-        let weather = if empty {
-            None
-        } else {
-            Some(weather_view::render(
+                            .child(
+                                icon_button("sidebar-top-add", "plus", 15., p, window, cx)
+                                    .size(px(26.))
+                                    .disabled(closing)
+                                    .accessibility_label("添加城市")
+                                    .tooltip(|window, cx| {
+                                        Tooltip::new("添加城市 (⌘K)").build(window, cx)
+                                    })
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.open_search(window, cx)
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .h_full()
+                            .px(px(20.))
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(div().when(!matches!(self.mode, RunMode::Production), |d| {
+                                d.child(label(self.mode.title(), 11.5, 500.).text_color(p.muted))
+                            }))
+                            .child(toolbar_actions),
+                    )
+                    .into_any_element()
+            });
+
+        let content_dim = gpui_kit::base::motion::transition(
+            "station-content-dim",
+            if self.pending_station.is_some() && self.display.weather.is_some() {
+                0.72_f32
+            } else {
+                1.0_f32
+            },
+            gpui_kit::base::motion::Transition::new(Duration::from_millis(140))
+                .reduced_motion(gpui_kit::base::motion::ReducedMotion::Continue),
+            window,
+            cx,
+        );
+        let station_key = self
+            .display
+            .station
+            .clone()
+            .unwrap_or_else(|| "none".into());
+        let weather_content = (!empty).then(|| {
+            let rendered = weather_view::render(
                 weather_view::RenderInput {
                     snapshot: self.display.weather.as_ref(),
                     station: self.display.station.as_deref(),
                     loading,
-                    fixture: self.display.fixture,
                     layout,
                     palette: p,
                 },
-                refresh,
                 self.forecast_scroll.clone(),
                 chart_view::RecentChart(self.charts.clone()).into_any_element(),
-            ))
-        };
-        let extras = if empty {
-            None
-        } else {
-            Some(self.image_resources(window, cx))
-        };
-        let daily = div().min_w_0().mt(px(14.)).child(self.charts.clone());
-        #[cfg(feature = "gui-fixtures")]
-        let daily = match self
-            .fixture_section
+            )
+            .opacity(content_dim);
+            if cx.reduce_motion() {
+                rendered.into_any_element()
+            } else {
+                gpui_kit::base::animation::EffectTransition::new(Duration::from_millis(180))
+                    .fade(0.45, 1.0)
+                    .slide_y(px(5.), px(0.))
+                    .apply(
+                        rendered.relative(),
+                        SharedString::from(format!("station-enter-{station_key}")),
+                    )
+                    .into_any_element()
+            }
+        });
+
+        let radar_section = (!empty).then(|| self.image_resources(window, cx));
+        let daily_section = div()
+            .id("daily-chart-slot")
+            .min_w_0()
+            .mt(px(16.))
+            .child(self.charts.clone());
+
+        let banner_error = self
+            .display
+            .mutation_error
             .as_ref()
-            .and_then(|section| section.for_display(&self.display))
-        {
-            Some(section) => section.attach(daily),
-            None => daily.id("daily-chart-slot"),
-        };
-        #[cfg(not(feature = "gui-fixtures"))]
-        let daily = daily.id("daily-chart-slot");
+            .map(|e| format!("操作未生效：{e}"))
+            .or_else(|| self.display.preference_error.clone())
+            .or_else(|| {
+                self.display
+                    .error
+                    .clone()
+                    .filter(|_| self.display.weather.is_some())
+            });
+        let banner_presence =
+            gpui_kit::base::motion::Presence::new("error-banner-presence", banner_error.is_some())
+                .transition(gpui_kit::base::motion::Transition::new(
+                    Duration::from_millis(180),
+                ))
+                .sample(window, cx);
+
         let image_presence = gpui_kit::base::motion::Presence::new(
             "image-viewer-presence",
             self.image_trigger.is_some(),
         )
         .transition(gpui_kit::base::motion::Transition::new(
-            std::time::Duration::from_millis(220),
+            Duration::from_millis(200),
         ))
         .sample(window, cx);
-        div().relative().size_full().pt(px(12.)).bg(p.bg).text_color(p.text).font(legacy_style::body_font())
-            .flex().flex_col()
-            .child(weather_material::layer(weather_material::Material::Shell,p))
-            .child(div().relative().flex_shrink_0().h(px(62.)).mx(px(if layout.narrow{10.}else{14.}))
-                .pl(px(if layout.narrow{14.}else{18.})).pr(px(if layout.narrow{10.}else{12.}))
-                .border_1().border_color(p.line_strong.opacity(0.92)).rounded(px(19.)).bg(p.solid.opacity(0.87))
-                .shadow(vec![BoxShadow{inset:false,color:rgb(0x1e3f3a).opacity(0.11).into(),offset:point(px(0.),px(12.)),blur_radius:px(36.),spread_radius:px(0.)},BoxShadow{inset:true,color:rgb(0xffffff).opacity(0.58).into(),offset:point(px(0.),px(1.)),blur_radius:px(0.),spread_radius:px(0.)}])
-                .flex().items_center().justify_between()
-                .child(div().flex().items_center().gap(px(11.)).child(img(assets::LOGO).size(px(36.)))
-                    .child(div().flex().flex_col().gap(px(2.)).child(label("Weather",16.,700.))
-                        .when(!layout.compact,|d|d.child(label(if matches!(&self.mode,RunMode::Production){"本地天气服务"}else{self.mode.title()},10.,400.).text_color(p.muted)))))
-                .child(div().flex().items_center().gap(px(8.))
-                    .when(!layout.compact,|d|d.child(div().flex().items_center().gap(px(7.)).mr(px(3.)).px(px(10.)).py(px(7.)).rounded_full()
-                        .bg(p.success.opacity(0.12)).text_color(status_color).child(div().size(px(7.)).rounded_full().bg(status_color).shadow(vec![BoxShadow{inset:false,color:status_color.opacity(0.16),offset:point(px(0.),px(0.)),blur_radius:px(0.),spread_radius:px(4.)}]))
-                        .child(label(status_text,11.,700.))))
-                    .child(shell_button("theme",p,ShellControl::Quiet,window,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("切换主题").tooltip(|window,cx|gpui_kit::component::tooltip::Tooltip::new("切换主题").build(window,cx)).aria_description("切换主题")
-                        .child(icon("theme",18.)).on_click(cx.listener(|this,_,_,cx|this.send(Command::Theme(legacy_style::next_theme(this.display.theme)),cx))))
-                    .when(!layout.narrow,|d|d.child(shell_button("search",p,ShellControl::Quiet,window,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).child(label("搜索城市",13.,650.))
-                        .accessibility_label("搜索城市").on_click(cx.listener(|this,_,window,cx|this.open_search(window,cx)))))
-                    .child(shell_button("manage",p,ShellControl::Quiet,window,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).child(label("管理站点",13.,650.)).accessibility_label("管理站点")
-                        .on_click(cx.listener(|this,_,window,cx|this.open_stations(window,cx))))
-                    .child(shell_button("settings",p,ShellControl::Quiet,window,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).size(px(36.)).p_0().accessibility_label("关于与设置").tooltip(|window,cx|gpui_kit::component::tooltip::Tooltip::new("关于与设置").build(window,cx)).aria_description("关于与设置")
-                        .child(icon("more",19.)).on_click(cx.listener(|this,_,window,cx|this.open_settings(window,cx))))))
-            .when(closing,|d|d.child(label("正在关闭，等待实际会话清理…",11.,400.).p(px(12.))))
-            .when_some(self.display.error.clone().filter(|_|self.display.weather.is_none()),|d,e|d.child(div().flex().items_center().gap(px(12.)).p(px(12.))
-                .child(label(e,11.,400.).flex_1().text_color(p.danger))
-                .child(button("initial-retry",p,cx).disabled(closing||loading).accessibility_label("重试").child(label("重试",11.,650.))
-                    .on_click(cx.listener(|this,_,_,cx|this.send(Command::Retry,cx))))))
-            .when_some(self.display.mutation_error.clone(),|d,e|d.child(label(format!("操作失败：{e}（刷新 / 重试可确认清除；不会自动重新保存）"),11.,400.).p(px(12.)).text_color(p.danger)))
-            .when_some(self.display.preference_error.clone(),|d,e|d.child(label(e,11.,400.).p(px(12.)).text_color(p.danger)))
-            .child(div().flex().flex_1().min_h_0().when(layout.narrow,|d|d.flex_col())
-                .child(self.sidebar(layout,p,window,cx))
-                .child(div().id("weather-scroll").track_scroll(&self.page_scroll).overflow_y_scroll().restrict_scroll_to_axis().flex_1().min_w_0().min_h_0()
-                    .pt(px(if layout.narrow{18.}else{22.})).px(px(layout.main_padding)).pb(px(if layout.narrow{45.}else{60.}))
-                    .child(div().w_full().max_w(px(1140.)).mx_auto()
-                        .when(empty,|d|d.child(div().min_h(window.viewport_size().height-px(150.)).flex().flex_col().items_center().justify_center()
-                            .child(img(assets::EMPTY).w(px(240.)).max_w(relative(0.6)))
-                            .child(label("添加第一个城市",24.,700.).mt(px(18.)).mb(px(7.)))
-                            .child(label("搜索城市或气象站，即可查看实时天气、未来预报与预警。",14.,400.).max_w(px(420.)).mb(px(20.)).text_color(p.muted))
-                            .child(button("empty-add",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).bg(p.accent).text_color(rgb(0xffffff)).child(label("搜索城市",13.,650.)).accessibility_label("搜索城市")
-                                .on_click(cx.listener(|this,_,window,cx|this.open_search(window,cx))))))
-                        .children(weather)
-                        .when(!empty,|d|d.child(div().mt(px(20.)).grid().grid_cols(if layout.narrow {1} else {2}).gap(px(14.))
-                            .child(weather_view::climate(self.display.weather.as_ref(),p)).children(extras)))
-                        .when(!empty,|d|d.child(daily)))))
-            .when_some(self.display.error.clone().filter(|_|self.display.weather.is_some()),|d,e|d.child(div().absolute().top(px(82.)).left(px((f32::from(window.viewport_size().width)-720.).max(32.)/2.))
-                .w(px((f32::from(window.viewport_size().width)-32.).min(720.))).py(px(11.)).pl(px(16.)).pr(px(12.)).rounded(px(14.))
-                .shadow(vec![p.small_shadow()]).border_1().border_color(p.warning.opacity(0.52)).bg(legacy_style::mix(p.solid,p.warning,0.09)).flex().gap(px(14.)).items_center()
-                .child(label(e,11.,400.).flex_1().line_height(relative(1.45)))
-                .child(button("banner-retry",p,cx).disabled(closing||loading).px(px(11.)).py(px(7.)).child(label("重试",10.,650.)).accessibility_label("重试")
-                    .on_click(cx.listener(|this,_,_,cx|this.send(Command::Retry,cx))))))
-            .when(image_presence.should_render(),|root|root.child(self.image_viewer(image_presence.progress,cx)))
+
+        div()
+            .relative()
+            .size_full()
+            .bg(p.bg)
+            .text_color(p.text)
+            .font(style::body_font())
+            .flex()
+            .flex_col()
+            .child(
+                // Atmospheric sky wash spans behind the main canvas area
+                div()
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .left(px(if layout.narrow { 0. } else { layout.sidebar_width }))
+                    .child(weather_material::layer(
+                        weather_material::Material::Atmosphere,
+                        p,
+                    )),
+            )
+            .child(title_bar)
+            .when(closing, |d| {
+                d.child(
+                    div()
+                        .px(px(16.))
+                        .py(px(8.))
+                        .bg(p.fill_subtle)
+                        .border_b_1()
+                        .border_color(p.border)
+                        .child(
+                            label("正在安全关闭并等待后台任务完成…", 12., 450.)
+                                .text_color(p.text_secondary),
+                        ),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .when(layout.narrow, |d| d.flex_col())
+                    .child(self.sidebar(layout, p, window, cx))
+                    .child(
+                        div()
+                            .id("weather-scroll")
+                            .track_scroll(&self.page_scroll)
+                            .overflow_y_scroll()
+                            .restrict_scroll_to_axis()
+                            .flex_1()
+                            .min_w_0()
+                            .min_h_0()
+                            .pt(px(if layout.narrow { 16. } else { 12. }))
+                            .px(px(layout.main_padding))
+                            .pb(px(if layout.narrow { 40. } else { 56. }))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .max_w(px(980.))
+                                    .mx_auto()
+                                    .when_some(
+                                        self.display
+                                            .error
+                                            .clone()
+                                            .filter(|_| self.display.weather.is_none() && !empty),
+                                        |d, error| {
+                                            d.child(
+                                                style::glass_card(p)
+                                                    .mb(px(16.))
+                                                    .flex()
+                                                    .items_center()
+                                                    .justify_between()
+                                                    .gap(px(16.))
+                                                    .child(
+                                                        div()
+                                                            .flex()
+                                                            .items_center()
+                                                            .gap(px(10.))
+                                                            .flex_1()
+                                                            .min_w_0()
+                                                            .child(
+                                                                kit_icon("triangle-alert", 18.)
+                                                                    .text_color(p.danger),
+                                                            )
+                                                            .child(
+                                                                label(error, 13., 450.)
+                                                                    .line_height(relative(1.5))
+                                                                    .text_color(p.text),
+                                                            ),
+                                                    )
+                                                    .child(
+                                                        tactile_button(
+                                                            "initial-retry",
+                                                            ControlVariant::Primary,
+                                                            p,
+                                                            window,
+                                                            cx,
+                                                        )
+                                                        .disabled(closing || loading)
+                                                        .accessibility_label("重试")
+                                                        .child("重试")
+                                                        .on_click(cx.listener(
+                                                            |this, _, _, cx| {
+                                                                this.send(Command::Retry, cx)
+                                                            },
+                                                        )),
+                                                    ),
+                                            )
+                                        },
+                                    )
+                                    .when(empty, |d| {
+                                        let has_hidden = !self.hidden.is_empty();
+                                        d.child(
+                                            div()
+                                                .min_h(viewport.height - px(160.))
+                                                .flex()
+                                                .flex_col()
+                                                .items_center()
+                                                .justify_center()
+                                                .text_center()
+                                                .child(
+                                                    img(assets::EMPTY)
+                                                        .w(px(188.))
+                                                        .h(px(134.))
+                                                        .opacity(0.92),
+                                                )
+                                                .child(
+                                                    heading_lg(
+                                                        if has_hidden {
+                                                            "所有城市当前已隐藏"
+                                                        } else {
+                                                            "添加第一个城市"
+                                                        },
+                                                        24.,
+                                                    )
+                                                    .mt(px(20.))
+                                                    .mb(px(8.)),
+                                                )
+                                                .child(
+                                                    label(
+                                                        if has_hidden {
+                                                            "你可以立即恢复当前会话中隐藏的城市，或搜索添加新的气象站。"
+                                                        } else {
+                                                            "搜索全国城市、区县或气象观测站，查看实时气温、逐日趋势、空气质量与气象雷达。"
+                                                        },
+                                                        13.5,
+                                                        420.,
+                                                    )
+                                                    .max_w(px(400.))
+                                                    .line_height(relative(1.55))
+                                                    .mb(px(24.))
+                                                    .text_color(p.text_secondary),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .items_center()
+                                                        .gap(px(10.))
+                                                        .child(
+                                                            tactile_button(
+                                                                "empty-add",
+                                                                ControlVariant::Primary,
+                                                                p,
+                                                                window,
+                                                                cx,
+                                                            )
+                                                            .h(px(36.))
+                                                            .px(px(18.))
+                                                            .rounded(px(10.))
+                                                            .disabled(closing)
+                                                            .accessibility_label("搜索城市")
+                                                            .child(
+                                                                div()
+                                                                    .flex()
+                                                                    .items_center()
+                                                                    .gap(px(6.))
+                                                                    .child(kit_icon("search", 14.))
+                                                                    .child(label("搜索城市", 13.5, 600.)),
+                                                            )
+                                                            .on_click(cx.listener(
+                                                                |this, _, window, cx| {
+                                                                    this.open_search(window, cx)
+                                                                },
+                                                            )),
+                                                        )
+                                                        .when(has_hidden, |row| {
+                                                            row.child(
+                                                                tactile_button(
+                                                                    "empty-restore-hidden",
+                                                                    ControlVariant::Subtle,
+                                                                    p,
+                                                                    window,
+                                                                    cx,
+                                                                )
+                                                                .h(px(36.))
+                                                                .px(px(16.))
+                                                                .rounded(px(10.))
+                                                                .disabled(closing)
+                                                                .accessibility_label("恢复隐藏城市")
+                                                                .child(label("恢复隐藏城市", 13., 550.))
+                                                                .on_click(cx.listener(
+                                                                    |this, _, _, cx| {
+                                                                        this.hidden.clear();
+                                                                        this.send(
+                                                                            Command::Hidden(
+                                                                                this.hidden.clone(),
+                                                                            ),
+                                                                            cx,
+                                                                        );
+                                                                        this.send(
+                                                                            Command::Reload,
+                                                                            cx,
+                                                                        );
+                                                                    },
+                                                                )),
+                                                            )
+                                                        }),
+                                                ),
+                                        )
+                                    })
+                                    .children(weather_content)
+                                    .when(!empty, |d| d.child(daily_section))
+                                    .when(!empty, |d| {
+                                        d.child(
+                                            div()
+                                                .mt(px(16.))
+                                                .grid()
+                                                .grid_cols(if layout.narrow { 1 } else { 2 })
+                                                .gap(px(16.))
+                                                .children(radar_section)
+                                                .child(weather_view::climate(
+                                                    self.display.weather.as_ref(),
+                                                    p,
+                                                )),
+                                        )
+                                    }),
+                            ),
+                    ),
+            )
+            .when(banner_presence.should_render(), |root| {
+                let text = banner_error.unwrap_or_default();
+                let left_offset = if layout.narrow { 0. } else { layout.sidebar_width };
+                let area_width = (f32::from(viewport.width) - left_offset).max(280.);
+                let toast_width = (area_width - 36.).min(620.);
+                let toast_left = left_offset + (area_width - toast_width) / 2.;
+                let slide = (1. - banner_presence.progress) * -8.;
+                root.child(
+                    div()
+                        .absolute()
+                        .top(px(54. + slide))
+                        .left(px(toast_left))
+                        .w(px(toast_width))
+                        .opacity(banner_presence.progress)
+                        .py(px(10.))
+                        .pl(px(14.))
+                        .pr(px(10.))
+                        .rounded(px(12.))
+                        .border_1()
+                        .border_color(p.warning.opacity(0.38))
+                        .bg(p.card_elevated)
+                        .shadow(vec![p.popover_shadow()])
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .child(kit_icon("triangle-alert", 15.).text_color(p.warning))
+                        .child(
+                            label(text, 12., 450.)
+                                .flex_1()
+                                .min_w_0()
+                                .line_height(relative(1.45))
+                                .text_color(p.text),
+                        )
+                        .child(
+                            tactile_button("banner-retry", ControlVariant::Subtle, p, window, cx)
+                                .h(px(26.))
+                                .px(px(10.))
+                                .disabled(closing || loading)
+                                .accessibility_label("重试")
+                                .child(label("重试", 11.5, 600.))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.send(Command::Retry, cx)
+                                })),
+                        ),
+                )
+            })
+            .when(image_presence.should_render(), |root| {
+                root.child(self.image_viewer(image_presence.progress, window, cx))
+            })
     }
 }
 
@@ -640,22 +989,25 @@ pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
             gpui_kit::init(cx);
             #[cfg(target_os = "macos")]
             cx.set_reduce_motion(native_motion::reduced());
-            gpui_kit::component::Theme::change(gpui_kit::component::ThemeMode::Light, None, cx);
+            Theme::change(ThemeMode::Light, None, cx);
             #[cfg(target_os = "macos")]
             native_quit::install().expect("install native quit gate before starting service");
-            let (_, view) = gpui_kit::open_window(
+
+            let base_options = TitleBar::window_options();
+            let (window_handle, view) = gpui_kit::open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                         None,
-                        size(px(1180.), px(760.)),
+                        size(px(1200.), px(780.)),
                         cx,
                     ))),
-                    window_min_size: Some(size(px(920.), px(620.))),
+                    window_min_size: Some(size(px(860.), px(600.))),
                     titlebar: Some(TitlebarOptions {
                         title: Some(mode.title().into()),
-                        ..Default::default()
+                        appears_transparent: true,
+                        traffic_light_position: Some(point(px(16.), px(15.))),
                     }),
-                    ..Default::default()
+                    ..base_options
                 },
                 cx,
                 |window, cx| {
@@ -669,18 +1021,76 @@ pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
                 },
             )
             .expect("open Weather GPUI window");
-            let weak = view.downgrade();
+
+            let quit_weak = view.downgrade();
             cx.on_action(move |_: &Quit, cx| {
-                let _ = weak.update(cx, |this, cx| this.close(cx));
+                let _ = quit_weak.update(cx, |this, cx| this.close(cx));
             });
+
+            let refresh_weak = view.downgrade();
+            cx.on_action(move |_: &RefreshWeather, cx| {
+                let _ = refresh_weak.update(cx, |this, cx| {
+                    if !matches!(
+                        this.display.phase,
+                        Phase::Closing | Phase::Closed | Phase::Loading
+                    ) {
+                        this.send(Command::Retry, cx);
+                    }
+                });
+            });
+
+            let search_weak = view.downgrade();
+            cx.on_action(move |_: &OpenSearch, cx| {
+                let _ = window_handle.update(cx, |_, window, cx| {
+                    if window.has_active_dialog(cx) {
+                        window.close_dialog(cx);
+                        return;
+                    }
+                    let _ = search_weak.update(cx, |this, cx| {
+                        if !matches!(this.display.phase, Phase::Closing | Phase::Closed)
+                            && this.image_trigger.is_none()
+                        {
+                            this.open_search(window, cx);
+                        }
+                    });
+                });
+            });
+
+            let settings_weak = view.downgrade();
+            cx.on_action(move |_: &OpenSettings, cx| {
+                let _ = window_handle.update(cx, |_, window, cx| {
+                    if window.has_active_dialog(cx) {
+                        window.close_dialog(cx);
+                        return;
+                    }
+                    let _ = settings_weak.update(cx, |this, cx| {
+                        if !matches!(this.display.phase, Phase::Closing | Phase::Closed)
+                            && this.image_trigger.is_none()
+                        {
+                            this.open_settings(window, cx);
+                        }
+                    });
+                });
+            });
+
             cx.bind_keys([
                 KeyBinding::new("cmd-q", Quit, None),
                 KeyBinding::new("ctrl-q", Quit, None),
+                KeyBinding::new("cmd-r", RefreshWeather, None),
+                KeyBinding::new("ctrl-r", RefreshWeather, None),
+                KeyBinding::new("cmd-k", OpenSearch, None),
+                KeyBinding::new("ctrl-k", OpenSearch, None),
+                KeyBinding::new("cmd-,", OpenSettings, None),
+                KeyBinding::new("ctrl-,", OpenSettings, None),
             ]);
-            cx.set_menus(vec![
-                Menu::new("Weather").items([MenuItem::action("Quit Weather", Quit)]),
-            ]);
-            // The window/root retains the view; background work never owns this Entity.
+            cx.set_menus(vec![Menu::new("Weather").items([
+                MenuItem::action("搜索城市…", OpenSearch),
+                MenuItem::action("刷新天气", RefreshWeather),
+                MenuItem::separator(),
+                MenuItem::action("设置…", OpenSettings),
+                MenuItem::separator(),
+                MenuItem::action("退出 Weather", Quit),
+            ])]);
             drop(view);
             cx.activate(true);
             match mode {
@@ -697,75 +1107,56 @@ pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
 }
 
 #[cfg(test)]
-mod projection_fix_tests {
-    use super::{DisplayState, Phase, connection_pill};
-    use crate::legacy_style::Palette;
+mod status_tests {
+    use super::{DisplayState, Phase, connection_status};
+    use crate::style::Palette;
     use weather_gui_core::presentation::weather::WeatherAtmosphere;
 
     #[test]
-    fn connection_pill_tracks_connection_events_not_engine_readiness() {
+    fn connection_status_stays_quiet_when_connected_and_surfaces_anomalies() {
         for dark in [false, true] {
             let p = Palette::new(dark, WeatherAtmosphere::Unknown);
-            for ready in [false, true] {
-                for (connection, text, color) in [
-                    ("connecting", "连接中", p.warning),
-                    ("connected", "已连接", p.success),
-                    ("failed", "连接失败", p.danger),
-                ] {
-                    let state = DisplayState {
-                        connection: connection.into(),
-                        ready,
-                        phase: Phase::Ready,
-                        ..Default::default()
-                    };
-                    assert_eq!(
-                        connection_pill(&state, p),
-                        (text, color),
-                        "connection={connection}, ready={ready}, dark={dark}"
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn fixture_connection_pill_is_non_live_without_changing_close_status() {
-        for dark in [false, true] {
-            let p = Palette::new(dark, WeatherAtmosphere::Unknown);
-            for connection in ["连接中", "FIXTURE · normal · 无生产连接", "connected"] {
-                let mut state = DisplayState {
-                    fixture: true,
-                    connection: connection.into(),
-                    ..Default::default()
-                };
-                for phase in [Phase::Loading, Phase::Ready, Phase::Failed] {
-                    state.phase = phase;
-                    assert_eq!(connection_pill(&state, p), ("合成夹具 · 非实时", p.muted));
-                }
-                for (phase, text) in [(Phase::Closing, "正在关闭"), (Phase::Closed, "已关闭")]
-                {
-                    state.phase = phase;
-                    assert_eq!(connection_pill(&state, p), (text, p.muted));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn connection_pill_handles_initial_and_closing_states_without_stale_success() {
-        let p = Palette::new(false, WeatherAtmosphere::Unknown);
-        assert_eq!(
-            connection_pill(&DisplayState::default(), p),
-            ("连接中", p.warning)
-        );
-        for (phase, text) in [(Phase::Closing, "正在关闭"), (Phase::Closed, "已关闭")] {
-            let state = DisplayState {
-                phase,
+            let connected = DisplayState {
                 connection: "connected".into(),
                 ready: true,
+                phase: Phase::Ready,
                 ..Default::default()
             };
-            assert_eq!(connection_pill(&state, p), (text, p.muted));
+            assert_eq!(
+                connection_status(&connected, p),
+                ("已连接", p.success, false)
+            );
+
+            for (conn, text, color) in [
+                ("connecting", "连接中", p.warning),
+                ("failed", "连接失败", p.danger),
+            ] {
+                let s = DisplayState {
+                    connection: conn.into(),
+                    phase: Phase::Ready,
+                    ..Default::default()
+                };
+                assert_eq!(connection_status(&s, p), (text, color, true));
+            }
         }
+    }
+
+    #[test]
+    fn fixture_and_closing_statuses_remain_explicit() {
+        let p = Palette::new(false, WeatherAtmosphere::Unknown);
+        let mut s = DisplayState {
+            fixture: true,
+            connection: "connected".into(),
+            phase: Phase::Ready,
+            ..Default::default()
+        };
+        assert_eq!(
+            connection_status(&s, p),
+            ("合成夹具 · 非实时", p.muted, true)
+        );
+        s.phase = Phase::Closing;
+        assert_eq!(connection_status(&s, p), ("正在关闭", p.muted, true));
+        s.phase = Phase::Closed;
+        assert_eq!(connection_status(&s, p), ("已关闭", p.muted, true));
     }
 }

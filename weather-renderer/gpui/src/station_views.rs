@@ -1,5 +1,16 @@
-//! Station drafts are separate from committed engine configuration.
+//! Apple Weather-inspired station sidebar, Spotlight-style city search with live preview,
+//! and inset-grouped station list management with spring reorder physics.
 use super::*;
+use gpui_kit::base::Disableable;
+use gpui_kit::component::{
+    WindowExt,
+    button::{Button, ButtonVariants as _},
+    dialog::DialogEntrance,
+    input::Input,
+    switch::Switch,
+    tooltip::Tooltip,
+};
+
 fn visible_stations<'a>(
     config: Option<&'a weather_schema::AppConfig>,
     hidden: &'a HashSet<String>,
@@ -9,281 +20,372 @@ fn visible_stations<'a>(
         .flat_map(|c| c.stations.iter())
         .filter(|s| s.enabled && !hidden.contains(&s.name))
 }
+
 impl Preview {
     pub(super) fn visible_stations(&self) -> impl Iterator<Item = &StationConfig> {
         visible_stations(self.display.config.as_ref(), &self.hidden)
     }
+
     pub(super) fn sidebar(
         &self,
-        layout: legacy_style::Layout,
-        p: legacy_style::Palette,
+        layout: style::Layout,
+        p: style::Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        use legacy_style::{ShellControl, icon, kicker, label, mix, shell_button};
+        use style::{ControlVariant, kit_icon, label, mix, tabular, tactile_button};
+
         let disabled =
             self.display.busy || matches!(self.display.phase, Phase::Closing | Phase::Closed);
         let selected_station = self
             .pending_station
             .as_ref()
             .or(self.display.station.as_ref());
-        let selected_index = self
-            .visible_stations()
+        let stations_vec: Vec<_> = self.visible_stations().collect();
+        let selected_index = stations_vec
+            .iter()
             .position(|station| selected_station == Some(&station.name));
+
         let selection = std::rc::Rc::new(std::cell::Cell::new(None::<Bounds<Pixels>>));
         let measured_selection = selection.clone();
+
         div()
             .id("station-sidebar")
-            .w(px(224.))
+            .w(px(layout.sidebar_width))
             .flex_shrink_0()
             .min_h_0()
-            .mt(px(8.))
-            .overflow_y_scroll()
-            .pt(px(23.))
-            .pr(px(16.))
-            .pb(px(20.))
-            .pl(px(22.))
+            .bg(p.sidebar)
             .border_r_1()
-            .border_color(p.line)
-            .bg(p.bg_deep.opacity(0.56))
+            .border_color(p.border)
             .flex()
             .flex_col()
             .when(layout.narrow, |d| {
                 d.w_full()
                     .h_auto()
-                    .mt(px(7.))
                     .border_r_0()
                     .border_b_1()
-                    .flex_row()
-                    .items_center()
-                    .px(px(16.))
-                    .py(px(12.))
-                    .gap(px(10.))
-                    .overflow_x_scroll()
+                    .px(px(14.))
+                    .py(px(10.))
             })
-            .when(!layout.narrow, |d| d.child(kicker("我的城市", p)))
-            .child(
-                div()
-                    .relative()
-                    .on_children_prepainted(move |children, window, cx| {
-                        if let Some(target) =
-                            selected_index.and_then(|index| children.get(index + 1))
-                        {
-                            let local = target.origin - children[0].origin;
-                            let motion = gpui_kit::base::motion::Spring::new(
-                                std::time::Duration::from_millis(320),
+            .when(!layout.narrow, |d| {
+                // Recessed Spotlight-like search bar trigger
+                d.child(
+                    div()
+                        .px(px(12.))
+                        .pt(px(6.))
+                        .pb(px(10.))
+                        .child(
+                            tactile_button(
+                                "sidebar-search-field",
+                                ControlVariant::Subtle,
+                                p,
+                                window,
+                                cx,
                             )
-                            .with_epsilon(0.1);
-                            let x = gpui_kit::base::motion::spring(
-                                "selection-x",
-                                local.x,
-                                motion,
-                                window,
-                                cx,
-                            );
-                            let y = gpui_kit::base::motion::spring(
-                                "selection-y",
-                                local.y,
-                                motion,
-                                window,
-                                cx,
-                            );
-                            let width = gpui_kit::base::motion::spring(
-                                "selection-width",
-                                target.size.width,
-                                motion,
-                                window,
-                                cx,
-                            );
-                            let height = gpui_kit::base::motion::spring(
-                                "selection-height",
-                                target.size.height,
-                                motion,
-                                window,
-                                cx,
-                            );
-                            measured_selection
-                                .set(Some(Bounds::new(point(x, y), size(width, height))));
-                        }
-                    })
-                    .id("station-list")
-                    .flex()
-                    .flex_col()
-                    .gap(px(5.))
-                    .my(px(15.))
-                    .border_l_1()
-                    .border_color(p.line_strong)
-                    .when(layout.narrow, |d| d.flex_row().gap(px(7.)).m_0().border_0())
-                    .child(
-                        canvas(
-                            |_, _, _| (),
-                            move |bounds, _, window, _| {
-                                if let Some(selected) = selection.get() {
-                                    let selected =
-                                        Bounds::new(bounds.origin + selected.origin, selected.size);
-                                    let radii = if layout.narrow {
-                                        Corners::all(px(13.))
-                                    } else {
-                                        Corners {
-                                            top_left: px(0.),
-                                            bottom_left: px(0.),
-                                            top_right: px(14.),
-                                            bottom_right: px(14.),
-                                        }
-                                    };
-                                    window.paint_quad(
-                                        fill(selected, p.accent_soft.opacity(0.86))
-                                            .corner_radii(radii)
-                                            .border_widths(px(1.))
-                                            .border_color(p.accent.opacity(0.15)),
-                                    );
-                                    let marker = if layout.narrow {
-                                        Bounds::new(
-                                            point(
-                                                selected.left() + px(14.),
-                                                selected.bottom() - px(3.),
-                                            ),
-                                            size(
-                                                (selected.size.width - px(28.)).max(px(0.)),
-                                                px(3.),
-                                            ),
-                                        )
-                                    } else {
-                                        Bounds::new(
-                                            point(selected.left(), selected.top() + px(13.)),
-                                            size(
-                                                px(3.),
-                                                (selected.size.height - px(26.)).max(px(0.)),
-                                            ),
-                                        )
-                                    };
-                                    window.paint_quad(fill(marker, p.accent).corner_radii(px(3.)));
-                                }
-                            },
-                        )
-                        .absolute()
-                        .inset_0(),
-                    )
-                    .children(self.visible_stations().enumerate().map(|(index, station)| {
-                        let name = station.name.clone();
-                        let selected = selected_station.map(String::as_str) == Some(&name);
-                        let snapshot = self.display.summaries.get(&name);
-                        let description = weather_view::description(snapshot)
-                            .unwrap_or("—")
-                            .to_owned();
-                        let temperature = weather_view::value(
-                            snapshot
-                                .and_then(|s| s.real.as_ref())
-                                .and_then(|r| r.temperature),
-                            "°",
-                            1,
-                        );
-                        let range = weather_view::high_low(snapshot);
-                        let muted = if selected {
-                            mix(p.accent, p.muted, 0.48)
-                        } else {
-                            p.muted
-                        };
-                        let control = ShellControl::Station {
-                            selected,
-                            narrow: layout.narrow,
-                        };
-                        shell_button(("station", index), p, control, window, cx)
-                            .disabled(disabled)
-                            .when(disabled, |b| b.opacity(0.42))
-                            .relative()
                             .w_full()
-                            .min_h(px(82.))
-                            .ml(px(-1.))
-                            .py(px(12.))
-                            .pl(px(15.))
-                            .pr(px(13.))
-                            .rounded(px(14.))
-                            .rounded_tl(px(0.))
-                            .rounded_bl(px(0.))
-                            .border_0()
-                            .bg(transparent_black())
-                            .when(selected, |b| b.hover(|style| style.bg(transparent_black())))
-                            .when(layout.narrow, |b| b.w(px(176.)).ml_0().rounded(px(13.)))
-                            .accessibility_label(format!(
-                                "{name}，天气 {description}，实时气温 {temperature}，{range}"
-                            ))
+                            .h(px(32.))
+                            .px(px(10.))
+                            .rounded(px(8.))
+                            .disabled(disabled)
+                            .accessibility_label("搜索城市或气象站")
                             .child(
                                 div()
-                                    .relative()
                                     .w_full()
                                     .flex()
-                                    .flex_col()
-                                    .gap(px(7.))
-                                    .child(
-                                        label(name.clone(), 13., 750.)
-                                            .text_color(if selected { p.accent } else { p.text })
-                                            .text_ellipsis(),
-                                    )
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(8.))
                                     .child(
                                         div()
                                             .flex()
+                                            .items_center()
+                                            .gap(px(7.))
+                                            .min_w_0()
+                                            .child(kit_icon("search", 13.5).text_color(p.muted))
+                                            .child(
+                                                label("搜索城市或站点", 12.5, 450.)
+                                                    .text_color(p.muted)
+                                                    .truncate(),
+                                            ),
+                                    )
+                                    .child(
+                                        label(
+                                            if cfg!(target_os = "macos") {
+                                                "⌘K"
+                                            } else {
+                                                "Ctrl+K"
+                                            },
+                                            10.5,
+                                            500.,
+                                        )
+                                        .px(px(5.))
+                                        .py(px(2.))
+                                        .rounded(px(4.))
+                                        .bg(p.fill_subtle)
+                                        .text_color(p.muted),
+                                    ),
+                            )
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_search(window, cx)),
+                            ),
+                        ),
+                )
+            })
+            .child(
+                div()
+                    .id("station-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .px(px(12.))
+                    .pb(px(12.))
+                    .when(layout.narrow, |d| {
+                        d.flex_none().p_0().overflow_x_scroll().overflow_y_hidden()
+                    })
+                    .child(
+                        div()
+                            .relative()
+                            .on_children_prepainted(move |children, window, cx| {
+                                if let Some(target) =
+                                    selected_index.and_then(|index| children.get(index + 1))
+                                {
+                                    let local = target.origin - children[0].origin;
+                                    // Critically damped Apple spring (damping = 1.0, response = 280ms)
+                                    let motion = gpui_kit::base::motion::Spring::new(
+                                        Duration::from_millis(280),
+                                    )
+                                    .with_epsilon(0.5);
+                                    let x = gpui_kit::base::motion::spring(
+                                        "station-pill-x",
+                                        local.x,
+                                        motion,
+                                        window,
+                                        cx,
+                                    );
+                                    let y = gpui_kit::base::motion::spring(
+                                        "station-pill-y",
+                                        local.y,
+                                        motion,
+                                        window,
+                                        cx,
+                                    );
+                                    let width = gpui_kit::base::motion::spring(
+                                        "station-pill-w",
+                                        target.size.width,
+                                        motion,
+                                        window,
+                                        cx,
+                                    );
+                                    let height = gpui_kit::base::motion::spring(
+                                        "station-pill-h",
+                                        target.size.height,
+                                        motion,
+                                        window,
+                                        cx,
+                                    );
+                                    measured_selection
+                                        .set(Some(Bounds::new(point(x, y), size(width, height))));
+                                }
+                            })
+                            .id("station-list")
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.))
+                            .when(layout.narrow, |d| d.flex_row().gap(px(8.)))
+                            .child(
+                                canvas(
+                                    |_, _, _| (),
+                                    move |bounds, _, window, _| {
+                                        if let Some(selected) = selection.get() {
+                                            let rect = Bounds::new(
+                                                bounds.origin + selected.origin,
+                                                selected.size,
+                                            );
+                                            let pill_bg = if p.dark {
+                                                mix(p.card_elevated, p.accent, 0.16)
+                                            } else {
+                                                p.card_elevated
+                                            };
+                                            let pill_border = if p.dark {
+                                                p.accent.opacity(0.32)
+                                            } else {
+                                                p.border_strong
+                                            };
+                                            window.paint_quad(
+                                                fill(rect, pill_bg)
+                                                    .corner_radii(Corners::all(px(12.)))
+                                                    .border_widths(px(1.))
+                                                    .border_color(pill_border),
+                                            );
+                                        }
+                                    },
+                                )
+                                .absolute()
+                                .inset_0(),
+                            )
+                            .children(stations_vec.iter().enumerate().map(|(index, station)| {
+                                let name = station.name.clone();
+                                let selected = selected_station.map(String::as_str) == Some(&name);
+                                let snapshot = self.display.summaries.get(&name);
+                                let desc_raw = weather_view::description(snapshot);
+                                let description = desc_raw.unwrap_or("—").to_owned();
+                                let temperature = weather_view::value(
+                                    snapshot
+                                        .and_then(|s| s.real.as_ref())
+                                        .and_then(|r| r.temperature),
+                                    "°",
+                                    0,
+                                );
+                                let range = weather_view::compact_high_low(snapshot);
+                                let asset = weather_gui_core::presentation::weather::weather_asset(
+                                    desc_raw,
+                                );
+
+                                let focus = window
+                                    .use_keyed_state(("station-focus", index), cx, |_, cx| {
+                                        cx.focus_handle()
+                                    })
+                                    .read(cx)
+                                    .clone();
+                                let kb_focus =
+                                    focus.is_focused(window) && window.last_input_was_keyboard();
+
+                                gpui_kit::base::Button::new(("station", index))
+                                    .track_focus(&focus)
+                                    .disabled(disabled)
+                                    .styles(|s| s.disabled(|d| d.opacity(0.42).cursor_default()))
+                                    .relative()
+                                    .w_full()
+                                    .px(px(13.))
+                                    .py(px(10.))
+                                    .rounded(px(12.))
+                                    .bg(transparent_black())
+                                    .cursor_pointer()
+                                    .when(kb_focus, |b| {
+                                        b.border_2().border_color(p.accent.opacity(0.65))
+                                    })
+                                    .when(!selected, |b| {
+                                        b.hover(move |s| s.bg(p.fill_subtle))
+                                            .active(move |s| s.bg(p.fill_active))
+                                    })
+                                    .when(selected, |b| b.active(|s| s.opacity(0.86)))
+                                    .when(layout.narrow, |b| b.w(px(172.)).flex_shrink_0())
+                                    .accessibility_label(format!(
+                                        "{name}，天气 {description}，实时气温 {temperature}，{range}"
+                                    ))
+                                    .child(
+                                        div()
+                                            .w_full()
+                                            .flex()
                                             .flex_col()
-                                            .gap(px(4.))
+                                            .gap(px(6.))
                                             .child(
                                                 div()
+                                                    .w_full()
                                                     .flex()
                                                     .items_baseline()
                                                     .justify_between()
                                                     .gap(px(8.))
                                                     .child(
-                                                        label(description, 11., 650.)
+                                                        label(name.clone(), 14., 630.)
                                                             .min_w_0()
                                                             .text_ellipsis()
-                                                            .text_color(muted),
+                                                            .text_color(p.text),
                                                     )
                                                     .child(
-                                                        label(temperature, 14., 780.)
+                                                        tabular(temperature, 22., 320.)
+                                                            .line_height(relative(1.0))
                                                             .flex_shrink_0()
-                                                            .text_color(if selected {
-                                                                p.accent
-                                                            } else {
-                                                                p.text
-                                                            }),
+                                                            .text_color(p.text),
                                                     ),
                                             )
                                             .child(
-                                                label(range, 10., 400.)
-                                                    .text_ellipsis()
-                                                    .text_color(muted),
+                                                div()
+                                                    .w_full()
+                                                    .flex()
+                                                    .items_center()
+                                                    .justify_between()
+                                                    .gap(px(6.))
+                                                    .child(
+                                                        div()
+                                                            .flex()
+                                                            .items_center()
+                                                            .gap(px(5.))
+                                                            .min_w_0()
+                                                            .child(
+                                                                img(asset)
+                                                                    .size(px(15.))
+                                                                    .flex_shrink_0()
+                                                                    .object_fit(ObjectFit::Contain),
+                                                            )
+                                                            .child(
+                                                                label(description, 11.5, 450.)
+                                                                    .min_w_0()
+                                                                    .text_ellipsis()
+                                                                    .text_color(p.text_secondary),
+                                                            ),
+                                                    )
+                                                    .child(
+                                                        tabular(range, 11., 450.)
+                                                            .flex_shrink_0()
+                                                            .text_color(p.muted),
+                                                    ),
                                             ),
-                                    ),
+                                    )
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.send(Command::Select(name.clone()), cx)
+                                    }))
+                            })),
+                    ),
+            )
+            .when(!layout.narrow, |d| {
+                let count = stations_vec.len();
+                let hidden_count = self.hidden.len();
+                d.child(
+                    div()
+                        .px(px(14.))
+                        .py(px(9.))
+                        .border_t_1()
+                        .border_color(p.border)
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            label(
+                                if hidden_count > 0 {
+                                    format!("{count} 个城市 · {hidden_count} 已隐藏")
+                                } else {
+                                    format!("{count} 个城市")
+                                },
+                                11.,
+                                450.,
                             )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.send(Command::Select(name.clone()), cx)
-                            }))
-                    })),
-            )
-            .child(
-                shell_button("sidebar-add", p, ShellControl::AddStation, window, cx)
-                    .disabled(disabled)
-                    .when(disabled, |b| b.opacity(0.42))
-                    .w_full()
-                    .p(px(11.))
-                    .rounded(px(13.))
-                    .rounded_tl(px(4.))
-                    .border_dashed()
-                    .border_color(p.line_strong)
-                    .bg(transparent_black())
-                    .text_color(p.muted)
-                    .when(layout.narrow, |b| b.w(px(120.)))
-                    .accessibility_label("添加城市")
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(7.))
-                            .child(icon("plus", 16.))
-                            .child(label("添加城市", 13., 650.)),
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.open_search(window, cx))),
-            )
+                            .text_color(p.muted),
+                        )
+                        .child(
+                            tactile_button(
+                                "sidebar-footer-manage",
+                                ControlVariant::Ghost,
+                                p,
+                                window,
+                                cx,
+                            )
+                            .h(px(24.))
+                            .px(px(8.))
+                            .rounded(px(6.))
+                            .disabled(disabled)
+                            .accessibility_label("编辑城市列表")
+                            .child(
+                                label("编辑列表", 11.5, 550.).text_color(p.accent),
+                            )
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_stations(window, cx)),
+                            ),
+                        ),
+                )
+            })
     }
+
     pub(super) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.send(
             Command::Search(self.search_input.read(cx).value().to_string()),
@@ -291,121 +393,289 @@ impl Preview {
         );
         let weak = cx.entity().downgrade();
         let previous = self.display.station.clone();
-        window.open_dialog(cx, move |dialog, _, cx| {
-            let content = weak.update(cx, |this, cx| this.search_content(cx)).ok();
+        let search_input = self.search_input.clone();
+        let initial_focus = std::cell::Cell::new(true);
+        window.open_dialog(cx, move |dialog, window, cx| {
+            if initial_focus.replace(false) {
+                search_input.update(cx, |input, cx| input.focus(window, cx));
+            }
+            let content = weak
+                .update(cx, |this, cx| this.search_content(window, cx))
+                .ok();
             dialog
                 .title("搜索城市")
-                .font(legacy_style::body_font())
-                .entrance(gpui_kit::component::dialog::DialogEntrance::SlideDown)
+                .font(style::body_font())
+                .entrance(DialogEntrance::FadeSlide)
                 .overlay_closable(true)
                 .keyboard(true)
-                .w(px(620.))
+                .w(px(560.))
                 .children(content)
                 .on_close({
                     let weak = weak.clone();
                     let previous = previous.clone();
                     move |_, _, cx| {
                         let _ = weak.update(cx, |this, cx| {
+                            let added_preview = this.preview_station.as_ref().is_some_and(|name| {
+                                this.display
+                                    .config
+                                    .as_ref()
+                                    .is_some_and(|c| c.stations.iter().any(|s| &s.name == name))
+                            });
                             this.preview_station = None;
                             this.send(Command::Search(String::new()), cx);
-                            this.send(Command::RestoreSelection(previous.clone()), cx);
+                            if !added_preview {
+                                this.send(Command::RestoreSelection(previous.clone()), cx);
+                            }
                         });
                     }
                 })
         });
-        self.search_input
-            .update(cx, |input, cx| input.focus(window, cx));
     }
-    fn search_content(&mut self, cx: &mut Context<Self>) -> AnyElement {
+
+    fn search_content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        use style::{ControlVariant, kit_icon, label, tactile_button};
+
+        let p = style::Palette::new(
+            cx.theme().mode.is_dark(),
+            weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
+        );
         let current_query = self.search_input.read(cx).value().as_ref() == self.display.query;
+        let query_empty = self.search_input.read(cx).value().trim().is_empty();
         let configured = self
             .display
             .config
             .as_ref()
             .map(|c| c.stations.clone())
             .unwrap_or_default();
+
+        let status_hint = if self.display.searching {
+            "正在搜索气象站点…".to_owned()
+        } else if query_empty {
+            "输入城市、区县或气象站名称（如：北京、杭州、徐家汇）".to_owned()
+        } else if self.display.search.is_empty() {
+            "未找到匹配的站点，请尝试更简短的城市名称".to_owned()
+        } else {
+            format!(
+                "找到 {} 个站点 · 点击行可实时预览天气",
+                self.display.search.len()
+            )
+        };
+
         div()
-            .h(px(420.))
             .max_h(px(480.))
-            .id("search-results")
-            .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap(px(12.))
             .child(Input::new(&self.search_input))
-            .child(if self.display.searching {
-                "正在搜索…"
-            } else if self.display.search.is_empty() {
-                "暂无结果，请输入城市名称"
-            } else {
-                "选择站点预览，再添加城市"
-            })
-            .when_some(self.display.error.clone(), |div, error| div.child(error))
-            .when_some(self.display.mutation_error.clone(), |div, error| {
-                div.child(format!("操作失败：{error}"))
-            })
-            .children(
+            .child(label(status_hint, 12., 450.).text_color(p.muted))
+            .when_some(
                 self.display
-                    .search
-                    .iter()
-                    .filter(|_| current_query)
-                    .enumerate()
-                    .map(|(index, station)| {
-                        let name = station.name.clone();
-                        let preview_name = name.clone();
-                        let exists = configured.iter().any(|s| s.name == name);
-                        let mut stations = configured.clone();
-                        stations.push(StationConfig {
-                            name: name.clone(),
-                            enabled: true,
-                        });
+                    .mutation_error
+                    .as_ref()
+                    .or(self.display.error.as_ref())
+                    .cloned(),
+                |d, error| {
+                    d.child(
                         div()
-                            .flex()
-                            .gap_2()
-                            .items_center()
-                            .child(
-                                div().flex_1().child(format!(
-                                    "{} · {} {}",
-                                    name, station.province, station.city
-                                )),
-                            )
-                            .child(
-                                Button::new(("preview", index))
-                                    .label("预览")
-                                    .disabled(self.display.busy)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.preview_station = Some(preview_name.clone());
-                                        this.send(Command::Select(preview_name.clone()), cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new(("add", index))
-                                    .label(if exists { "已添加" } else { "添加" })
-                                    .disabled(
-                                        exists
-                                            || self.display.busy
-                                            || self.preview_station.as_deref() != Some(&name)
-                                            || self.display.phase != Phase::Ready
-                                            || self
-                                                .display
-                                                .weather
-                                                .as_ref()
-                                                .and_then(|w| w.station.as_ref())
-                                                .is_none_or(|s| s.name != name),
+                            .px(px(12.))
+                            .py(px(8.))
+                            .rounded(px(8.))
+                            .bg(p.danger.opacity(0.10))
+                            .text_color(p.danger)
+                            .child(label(error, 12., 450.)),
+                    )
+                },
+            )
+            .child(
+                div()
+                    .id("search-results")
+                    .max_h(px(230.))
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .children(
+                        self.display
+                            .search
+                            .iter()
+                            .filter(|_| current_query)
+                            .enumerate()
+                            .map(|(index, station)| {
+                                let name = station.name.clone();
+                                let preview_name = name.clone();
+                                let add_name = name.clone();
+                                let is_previewing =
+                                    self.preview_station.as_deref() == Some(name.as_str());
+                                let exists = configured.iter().any(|s| s.name == name);
+                                let mut next_stations = configured.clone();
+                                if !exists {
+                                    next_stations.push(StationConfig {
+                                        name: name.clone(),
+                                        enabled: true,
+                                    });
+                                }
+                                let region = [station.province.as_str(), station.city.as_str()]
+                                    .into_iter()
+                                    .map(str::trim)
+                                    .filter(|s| !s.is_empty())
+                                    .fold(Vec::<&str>::new(), |mut acc, item| {
+                                        if !acc.contains(&item) {
+                                            acc.push(item);
+                                        }
+                                        acc
+                                    })
+                                    .join(" · ");
+
+                                div()
+                                    .px(px(12.))
+                                    .py(px(8.))
+                                    .rounded(px(10.))
+                                    .border_1()
+                                    .border_color(if is_previewing {
+                                        p.accent.opacity(0.45)
+                                    } else {
+                                        p.border
+                                    })
+                                    .bg(if is_previewing {
+                                        p.accent_soft
+                                    } else {
+                                        p.fill_subtle
+                                    })
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(10.))
+                                    .child(
+                                        gpui_kit::base::Button::new(("preview-row", index))
+                                            .disabled(self.display.busy)
+                                            .flex_1()
+                                            .min_w_0()
+                                            .justify_start()
+                                            .cursor_pointer()
+                                            .accessibility_label(format!("预览 {name}"))
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .items_baseline()
+                                                    .gap(px(8.))
+                                                    .min_w_0()
+                                                    .child(
+                                                        label(name.clone(), 13.5, 600.)
+                                                            .text_color(p.text)
+                                                            .truncate(),
+                                                    )
+                                                    .when(!region.is_empty(), |d| {
+                                                        d.child(
+                                                            label(region, 11.5, 430.)
+                                                                .text_color(p.muted)
+                                                                .truncate(),
+                                                        )
+                                                    }),
+                                            )
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.preview_station = Some(preview_name.clone());
+                                                this.send(
+                                                    Command::Select(preview_name.clone()),
+                                                    cx,
+                                                );
+                                            })),
                                     )
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.send(Command::SaveStations(stations.clone()), cx)
-                                    })),
-                            )
-                    }),
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(6.))
+                                            .flex_shrink_0()
+                                            .when(!is_previewing, |d| {
+                                                let preview_btn_name = name.clone();
+                                                d.child(
+                                                    tactile_button(
+                                                        ("preview", index),
+                                                        ControlVariant::Ghost,
+                                                        p,
+                                                        window,
+                                                        cx,
+                                                    )
+                                                    .h(px(26.))
+                                                    .px(px(9.))
+                                                    .disabled(self.display.busy)
+                                                    .child(
+                                                        label("预览", 11.5, 550.)
+                                                            .text_color(p.text_secondary),
+                                                    )
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        this.preview_station =
+                                                            Some(preview_btn_name.clone());
+                                                        this.send(
+                                                            Command::Select(
+                                                                preview_btn_name.clone(),
+                                                            ),
+                                                            cx,
+                                                        );
+                                                    })),
+                                                )
+                                            })
+                                            .child(if exists {
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(4.))
+                                                    .px(px(9.))
+                                                    .py(px(4.))
+                                                    .rounded(px(7.))
+                                                    .bg(p.success.opacity(0.12))
+                                                    .text_color(p.success)
+                                                    .child(kit_icon("check", 12.))
+                                                    .child(label("已添加", 11.5, 600.))
+                                                    .into_any_element()
+                                            } else {
+                                                tactile_button(
+                                                    ("add", index),
+                                                    ControlVariant::Primary,
+                                                    p,
+                                                    window,
+                                                    cx,
+                                                )
+                                                .h(px(26.))
+                                                .px(px(10.))
+                                                .disabled(self.display.busy)
+                                                .accessibility_label(format!("添加 {add_name}"))
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .items_center()
+                                                        .gap(px(4.))
+                                                        .child(kit_icon("plus", 12.))
+                                                        .child(label("添加", 11.5, 600.)),
+                                                )
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    this.preview_station = Some(add_name.clone());
+                                                    this.send(
+                                                        Command::SaveStations(
+                                                            next_stations.clone(),
+                                                        ),
+                                                        cx,
+                                                    );
+                                                }))
+                                                .into_any_element()
+                                            }),
+                                    )
+                            }),
+                    ),
             )
-            .when(
-                self.preview_station.as_deref() == self.display.station.as_deref()
-                    && self.preview_station.is_some(),
-                |div| div.child(weather_view::render_preview(self.display.weather.as_ref())),
-            )
+            .when(self.preview_station.is_some(), |d| {
+                let matching = self.preview_station.as_deref() == self.display.station.as_deref()
+                    && self.display.phase == Phase::Ready;
+                d.child(weather_view::render_preview(
+                    matching.then_some(self.display.weather.as_ref()).flatten(),
+                    self.preview_station.as_deref(),
+                    !matching || self.display.phase == Phase::Loading,
+                    p,
+                ))
+            })
             .into_any_element()
     }
+
     pub(super) fn open_stations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.draft = Some(
             self.display
@@ -416,163 +686,374 @@ impl Preview {
         );
         let weak = cx.entity().downgrade();
         let save = weak.clone();
-        window.open_dialog(cx, move |dialog, _, cx| {
-            let content = weak.update(cx, |this, cx| this.stations_content(cx)).ok();
+        window.open_dialog(cx, move |dialog, window, cx| {
+            let content = weak
+                .update(cx, |this, cx| this.stations_content(window, cx))
+                .ok();
             let busy = weak
                 .upgrade()
                 .is_some_and(|view| view.read(cx).display.busy);
             dialog
-                .title("管理站点")
-                .font(legacy_style::body_font())
-                .entrance(gpui_kit::component::dialog::DialogEntrance::SlideDown)
+                .title("管理城市列表")
+                .font(style::body_font())
+                .entrance(DialogEntrance::FadeSlide)
                 .overlay_closable(true)
                 .keyboard(true)
-                .w(px(640.))
+                .w(px(580.))
                 .children(content)
                 .footer(
                     div()
+                        .w_full()
                         .flex()
-                        .justify_end()
-                        .gap_2()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(12.))
                         .child(
-                            Button::new("stations-close")
-                                .label("关闭")
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
+                            style::label(
+                                if busy {
+                                    "正在写入站点配置…"
+                                } else {
+                                    "排序与启停修改在点击「保存更改」后生效"
+                                },
+                                11.5,
+                                430.,
+                            )
+                            .text_color(cx.theme().muted_foreground),
                         )
                         .child(
-                            Button::new("stations-save")
-                                .label("保存站点")
-                                .disabled(busy)
-                                .on_click({
-                                    let save = save.clone();
-                                    move |_, _, cx| {
-                                        let _ = save.update(cx, |this, cx| {
-                                            if !this.display.busy
-                                                && let Some(stations) = this.draft.clone()
-                                            {
-                                                this.send(Command::SaveStations(stations), cx);
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .child(
+                                    Button::new("stations-close")
+                                        .label("取消")
+                                        .on_click(|_, window, cx| window.close_dialog(cx)),
+                                )
+                                .child(
+                                    Button::new("stations-save")
+                                        .primary()
+                                        .label("保存更改")
+                                        .disabled(busy)
+                                        .on_click({
+                                            let save = save.clone();
+                                            move |_, window, cx| {
+                                                let _ = save.update(cx, |this, cx| {
+                                                    if !this.display.busy
+                                                        && let Some(stations) = this.draft.clone()
+                                                    {
+                                                        this.send(
+                                                            Command::SaveStations(stations),
+                                                            cx,
+                                                        );
+                                                    }
+                                                });
+                                                window.close_dialog(cx);
                                             }
-                                        });
-                                    }
-                                }),
+                                        }),
+                                ),
                         ),
                 )
-                .child(if busy {
-                    "正在保存，请等待…"
-                } else {
-                    "关闭放弃未保存修改。"
-                })
         });
     }
-    fn stations_content(&self, cx: &mut Context<Self>) -> AnyElement {
+
+    fn stations_content(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        use style::{ControlVariant, icon_button, label, tactile_button};
+
+        let p = style::Palette::new(
+            cx.theme().mode.is_dark(),
+            weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
+        );
         let stations = self.draft.clone().unwrap_or_default();
         let count = stations.len();
+        let hidden_count = self.hidden.len();
+
         div()
             .id("station-draft")
-            .max_h(px(400.))
+            .max_h(px(420.))
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap(px(10.))
-            .when_some(self.display.error.clone(), |div, error| div.child(error))
-            .when_some(self.display.mutation_error.clone(), |div, error| {
-                div.child(format!("操作失败：{error}"))
-            })
-            .child(
-                Button::new("restore-hidden")
-                    .label("显示隐藏城市")
-                    .disabled(self.display.busy)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.hidden.clear();
-                        this.send(Command::Hidden(this.hidden.clone()), cx);
-                        this.send(Command::Reload, cx);
-                    })),
+            .gap(px(12.))
+            .when_some(
+                self.display
+                    .mutation_error
+                    .as_ref()
+                    .or(self.display.error.as_ref())
+                    .cloned(),
+                |d, error| {
+                    d.child(
+                        div()
+                            .px(px(12.))
+                            .py(px(8.))
+                            .rounded(px(8.))
+                            .bg(p.danger.opacity(0.10))
+                            .text_color(p.danger)
+                            .child(label(format!("操作失败：{error}"), 12., 450.)),
+                    )
+                },
             )
-            .children(stations.into_iter().enumerate().map(|(index, station)| {
-                let hide = station.name.clone();
-                let motion_id = SharedString::from(format!("draft-order-{}", station.name));
-                let hidden = self.hidden.contains(&hide);
+            .child(
                 div()
-                    .h(px(34.))
-                    .flex_shrink_0()
                     .flex()
-                    .gap_2()
                     .items_center()
-                    .child(div().flex_1().child(station.name))
+                    .justify_between()
                     .child(
-                        Button::new(("hide", index))
-                            .label(if hidden {
-                                "本次显示"
-                            } else {
-                                "本次隐藏"
-                            })
-                            .disabled(self.display.busy)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if !this.hidden.remove(&hide) {
-                                    this.hidden.insert(hide.clone());
-                                }
-                                this.send(Command::Hidden(this.hidden.clone()), cx);
-                            })),
+                        label(format!("共 {count} 个已配置站点"), 12., 500.)
+                            .text_color(p.text_secondary),
                     )
-                    .child(
-                        Button::new(("enabled", index))
-                            .label(if station.enabled {
-                                "已启用"
-                            } else {
-                                "已停用"
-                            })
-                            .disabled(self.display.busy)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(draft) = this.draft.as_mut() {
-                                    draft[index].enabled = !draft[index].enabled;
-                                }
-                                cx.notify();
-                                cx.refresh_windows();
-                            })),
-                    )
-                    .child(
-                        Button::new(("up", index))
-                            .label("上移")
-                            .disabled(self.display.busy || index == 0)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(draft) = this.draft.as_mut() {
-                                    draft.swap(index, index - 1);
-                                }
-                                cx.notify();
-                                cx.refresh_windows();
-                            })),
-                    )
-                    .child(
-                        Button::new(("down", index))
-                            .label("下移")
-                            .disabled(self.display.busy || index + 1 == count)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(draft) = this.draft.as_mut() {
-                                    draft.swap(index, index + 1);
-                                }
-                                cx.notify();
-                                cx.refresh_windows();
-                            })),
-                    )
-                    .child(
-                        Button::new(("delete", index))
-                            .label("删除")
-                            .disabled(self.display.busy)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(draft) = this.draft.as_mut() {
-                                    draft.remove(index);
-                                }
-                                cx.notify();
-                                cx.refresh_windows();
-                            })),
-                    )
-                    .with_spring(
-                        motion_id,
-                        SpringAnimation::new(SpringConfig::new(460., 43., 1.))
-                            .to(px(index as f32 * 44.)),
-                        move |row, y| row.relative().top(y - px(index as f32 * 44.)),
-                    )
-            }))
+                    .when(hidden_count > 0, |d| {
+                        d.child(
+                            tactile_button("restore-hidden", ControlVariant::Subtle, p, window, cx)
+                                .h(px(26.))
+                                .px(px(10.))
+                                .disabled(self.display.busy)
+                                .child(label(
+                                    format!("恢复 {hidden_count} 个本次隐藏城市"),
+                                    11.5,
+                                    550.,
+                                ))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.hidden.clear();
+                                    this.send(Command::Hidden(this.hidden.clone()), cx);
+                                    this.send(Command::Reload, cx);
+                                })),
+                        )
+                    }),
+            )
+            .when(stations.is_empty(), |d| {
+                d.child(
+                    div()
+                        .py(px(28.))
+                        .rounded(px(12.))
+                        .border_1()
+                        .border_color(p.border)
+                        .bg(p.fill_subtle)
+                        .text_center()
+                        .child(
+                            label("当前列表为空，保存后将清空已配置城市", 12.5, 450.)
+                                .text_color(p.muted),
+                        ),
+                )
+            })
+            .when(!stations.is_empty(), |d| {
+                d.child(
+                    div()
+                        .rounded(px(12.))
+                        .border_1()
+                        .border_color(p.border)
+                        .bg(p.fill_subtle)
+                        .overflow_hidden()
+                        .flex()
+                        .flex_col()
+                        .children(stations.into_iter().enumerate().map(|(index, station)| {
+                            let name = station.name.clone();
+                            let hide_name = name.clone();
+                            let motion_id = SharedString::from(format!("draft-order-{name}"));
+                            let is_hidden = self.hidden.contains(&name);
+                            let enabled = station.enabled;
+
+                            div()
+                                .h(px(46.))
+                                .px(px(14.))
+                                .flex_shrink_0()
+                                .when(index > 0, |r| r.border_t_1().border_color(p.border))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap(px(10.))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(8.))
+                                        .flex_1()
+                                        .min_w_0()
+                                        .child(
+                                            label(name.clone(), 13.5, 580.)
+                                                .text_color(if enabled && !is_hidden {
+                                                    p.text
+                                                } else {
+                                                    p.muted
+                                                })
+                                                .truncate(),
+                                        )
+                                        .when(is_hidden, |row| {
+                                            row.child(
+                                                label("本次已隐藏", 10.5, 550.)
+                                                    .px(px(6.))
+                                                    .py(px(2.))
+                                                    .rounded(px(5.))
+                                                    .bg(p.fill_hover)
+                                                    .text_color(p.muted),
+                                            )
+                                        })
+                                        .when(!enabled, |row| {
+                                            row.child(
+                                                label("已停用", 10.5, 550.)
+                                                    .px(px(6.))
+                                                    .py(px(2.))
+                                                    .rounded(px(5.))
+                                                    .bg(p.warning.opacity(0.14))
+                                                    .text_color(p.warning),
+                                            )
+                                        }),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(6.))
+                                        .flex_shrink_0()
+                                        .child(
+                                            Switch::new(("enabled", index))
+                                                .checked(enabled)
+                                                .disabled(self.display.busy)
+                                                .accessibility_label(format!("启用 {name}"))
+                                                .tooltip(if enabled {
+                                                    "已启用（点击停用）"
+                                                } else {
+                                                    "已停用（点击启用）"
+                                                })
+                                                .on_click(cx.listener(
+                                                    move |this, checked, _, cx| {
+                                                        if let Some(draft) = this.draft.as_mut()
+                                                            && let Some(row) = draft.get_mut(index)
+                                                        {
+                                                            row.enabled = *checked;
+                                                        }
+                                                        cx.notify();
+                                                        cx.refresh_windows();
+                                                    },
+                                                )),
+                                        )
+                                        .child(
+                                            icon_button(
+                                                ("hide", index),
+                                                if is_hidden { "eye-off" } else { "eye" },
+                                                14.5,
+                                                p,
+                                                window,
+                                                cx,
+                                            )
+                                            .size(px(28.))
+                                            .disabled(self.display.busy)
+                                            .accessibility_label(if is_hidden {
+                                                "恢复本次显示"
+                                            } else {
+                                                "本次会话隐藏"
+                                            })
+                                            .tooltip(move |window, cx| {
+                                                Tooltip::new(if is_hidden {
+                                                    "恢复在侧边栏显示"
+                                                } else {
+                                                    "仅在本次会话隐藏"
+                                                })
+                                                .build(window, cx)
+                                            })
+                                            .on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    if !this.hidden.remove(&hide_name) {
+                                                        this.hidden.insert(hide_name.clone());
+                                                    }
+                                                    this.send(
+                                                        Command::Hidden(this.hidden.clone()),
+                                                        cx,
+                                                    );
+                                                }),
+                                            ),
+                                        )
+                                        .child(
+                                            icon_button(
+                                                ("up", index),
+                                                "arrow-up",
+                                                14.5,
+                                                p,
+                                                window,
+                                                cx,
+                                            )
+                                            .size(px(28.))
+                                            .disabled(self.display.busy || index == 0)
+                                            .accessibility_label("上移")
+                                            .tooltip(|window, cx| {
+                                                Tooltip::new("上移").build(window, cx)
+                                            })
+                                            .on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    if let Some(draft) = this.draft.as_mut() {
+                                                        draft.swap(index, index - 1);
+                                                    }
+                                                    cx.notify();
+                                                    cx.refresh_windows();
+                                                }),
+                                            ),
+                                        )
+                                        .child(
+                                            icon_button(
+                                                ("down", index),
+                                                "arrow-down",
+                                                14.5,
+                                                p,
+                                                window,
+                                                cx,
+                                            )
+                                            .size(px(28.))
+                                            .disabled(self.display.busy || index + 1 == count)
+                                            .accessibility_label("下移")
+                                            .tooltip(|window, cx| {
+                                                Tooltip::new("下移").build(window, cx)
+                                            })
+                                            .on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    if let Some(draft) = this.draft.as_mut() {
+                                                        draft.swap(index, index + 1);
+                                                    }
+                                                    cx.notify();
+                                                    cx.refresh_windows();
+                                                }),
+                                            ),
+                                        )
+                                        .child(
+                                            icon_button(
+                                                ("delete", index),
+                                                "trash",
+                                                14.5,
+                                                p,
+                                                window,
+                                                cx,
+                                            )
+                                            .size(px(28.))
+                                            .disabled(self.display.busy)
+                                            .hover(move |s| {
+                                                s.bg(p.danger.opacity(0.14)).text_color(p.danger)
+                                            })
+                                            .active(move |s| {
+                                                s.bg(p.danger.opacity(0.22)).text_color(p.danger)
+                                            })
+                                            .accessibility_label("删除站点")
+                                            .tooltip(|window, cx| {
+                                                Tooltip::new("删除").build(window, cx)
+                                            })
+                                            .on_click(
+                                                cx.listener(move |this, _, _, cx| {
+                                                    if let Some(draft) = this.draft.as_mut() {
+                                                        draft.remove(index);
+                                                    }
+                                                    cx.notify();
+                                                    cx.refresh_windows();
+                                                }),
+                                            ),
+                                        ),
+                                )
+                                .with_spring(
+                                    motion_id,
+                                    SpringAnimation::new(SpringConfig::new(460., 43., 1.))
+                                        .to(px(index as f32 * 46.)),
+                                    move |row, y| row.relative().top(y - px(index as f32 * 46.)),
+                                )
+                        })),
+                )
+            })
             .into_any_element()
     }
 }
@@ -582,6 +1063,7 @@ mod parity_tests {
     use super::visible_stations;
     use std::collections::HashSet;
     use weather_schema::StationConfig;
+
     #[test]
     fn production_visibility_drives_empty_state_and_navigation_in_config_order() {
         let config = weather_schema::AppConfig {

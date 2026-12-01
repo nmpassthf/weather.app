@@ -38,11 +38,39 @@ const PROJECT: &[(&str, &[u8])] = &[
     ),
 ];
 
+gpui_kit::assets::icon_assets!(
+    ExtraIcons,
+    [
+        Activity,
+        CalendarDays,
+        CloudRain,
+        Compass,
+        CopyCheck,
+        Droplets,
+        Gauge,
+        Maximize2,
+        Radar,
+        SlidersHorizontal,
+        Sparkles,
+        SunMoon,
+        Sunrise,
+        Sunset,
+        Thermometer,
+        ThermometerSun,
+        Trash,
+        Wind,
+        ZoomIn,
+        ZoomOut,
+    ]
+);
+
 pub(crate) struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         if let Some((_, bytes)) = PROJECT.iter().find(|(name, _)| *name == path) {
             Ok(Some(Cow::Borrowed(bytes)))
+        } else if let Some(bytes) = ExtraIcons.load(path)? {
+            Ok(Some(bytes))
         } else {
             gpui_kit::assets::Assets.load(path)
         }
@@ -54,7 +82,13 @@ impl AssetSource for Assets {
         let mut paths = if path.starts_with("weather/") || path.starts_with("assets/weather/") {
             Vec::new()
         } else {
-            gpui_kit::assets::Assets.list(path)?
+            let mut base = gpui_kit::assets::Assets.list(path)?;
+            for extra in ExtraIcons.list(path)? {
+                if !base.contains(&extra) {
+                    base.push(extra);
+                }
+            }
+            base
         };
         paths.extend(
             PROJECT
@@ -94,6 +128,54 @@ mod tests {
         }
         assert!(Assets.load("weather/missing.svg").is_err());
         assert!(Assets.load("weather/illustrations/radar-demo.svg").is_err());
+    }
+
+    #[test]
+    fn all_application_ui_icons_are_embedded_and_valid_svg() {
+        for name in [
+            "activity",
+            "arrow-down",
+            "arrow-up",
+            "calendar-days",
+            "check",
+            "cloud-rain",
+            "compass",
+            "copy",
+            "copy-check",
+            "droplets",
+            "eye",
+            "eye-off",
+            "gauge",
+            "maximize-2",
+            "moon",
+            "plus",
+            "radar",
+            "refresh-cw",
+            "search",
+            "settings-2",
+            "sliders-horizontal",
+            "sparkles",
+            "sun",
+            "sun-moon",
+            "sunrise",
+            "sunset",
+            "thermometer",
+            "thermometer-sun",
+            "trash",
+            "triangle-alert",
+            "wind",
+            "zoom-in",
+            "zoom-out",
+        ] {
+            let path = format!("icons/{name}.svg");
+            let bytes = Assets
+                .load(&path)
+                .unwrap_or_else(|e| panic!("missing icon `{path}`: {e}"))
+                .unwrap_or_else(|| panic!("empty icon `{path}`"));
+            let xml = std::str::from_utf8(&bytes).expect("utf-8 svg");
+            let doc = roxmltree::Document::parse(xml).expect("valid svg xml");
+            assert_eq!(doc.root_element().tag_name().name(), "svg", "{path}");
+        }
     }
 }
 
