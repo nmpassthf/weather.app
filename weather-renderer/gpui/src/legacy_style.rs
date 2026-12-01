@@ -122,6 +122,28 @@ impl Palette {
             dark,
         }
     }
+    pub fn interpolate(self, target: Self, progress: f32) -> Self {
+        Self {
+            bg: mix(self.bg, target.bg, progress),
+            bg_deep: mix(self.bg_deep, target.bg_deep, progress),
+            solid: mix(self.solid, target.solid, progress),
+            raised: mix(self.raised, target.raised, progress),
+            surface_muted: mix(self.surface_muted, target.surface_muted, progress),
+            line: mix(self.line, target.line, progress),
+            line_strong: mix(self.line_strong, target.line_strong, progress),
+            text: mix(self.text, target.text, progress),
+            muted: mix(self.muted, target.muted, progress),
+            accent: mix(self.accent, target.accent, progress),
+            accent_soft: mix(self.accent_soft, target.accent_soft, progress),
+            success: mix(self.success, target.success, progress),
+            warning: mix(self.warning, target.warning, progress),
+            danger: mix(self.danger, target.danger, progress),
+            weather_accent: target.weather_accent,
+            weather_wash: target.weather_wash,
+            weather_line: target.weather_line,
+            dark: target.dark,
+        }
+    }
     pub fn small_shadow(self) -> BoxShadow {
         BoxShadow {
             inset: false,
@@ -141,15 +163,6 @@ impl Palette {
             color: rgb(0x2a433e).opacity(0.07).into(),
             offset: point(px(0.), px(10.)),
             blur_radius: px(34.),
-            spread_radius: px(0.),
-        }
-    }
-    pub fn selection_glow(self) -> BoxShadow {
-        BoxShadow {
-            inset: false,
-            color: self.accent.opacity(0.62),
-            offset: point(px(0.), px(0.)),
-            blur_radius: px(16.),
             spread_radius: px(0.),
         }
     }
@@ -234,16 +247,21 @@ pub(crate) fn icon(name: &'static str, size: f32) -> Icon {
         icon
     }
 }
-/// Native system UI face plus the explicit legacy fallback order.
+/// Use the same sans-serif face for application content and window-level overlays.
 pub(crate) fn body_font() -> Font {
     Font {
         fallbacks: Some(FontFallbacks::from_fonts(vec![
-            "SF Pro Text".into(),
             "PingFang SC".into(),
             "Microsoft YaHei".into(),
-            "sans-serif".into(),
+            "Noto Sans CJK SC".into(),
         ])),
-        ..font(".SystemUIFont")
+        ..font(if cfg!(target_os = "macos") {
+            "PingFang SC"
+        } else if cfg!(target_os = "windows") {
+            "Microsoft YaHei"
+        } else {
+            ".SystemUIFont"
+        })
     }
 }
 pub(crate) fn weather_shift(description: Option<&str>, side: f32) -> Point<Pixels> {

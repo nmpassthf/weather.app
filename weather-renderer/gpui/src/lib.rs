@@ -1,4 +1,4 @@
-//! Minimal production preview. No provider, RPC, database or process ownership here.
+//! Weather desktop interface and UI integration with the asynchronous service bridge.
 mod assets;
 mod chart_model;
 mod chart_view;
@@ -48,7 +48,7 @@ impl RunMode {
     }
     fn title(&self) -> &'static str {
         match self {
-            Self::Production => "Weather · GPUI",
+            Self::Production => "Weather",
             #[cfg(feature = "gui-fixtures")]
             Self::Fixture(_) => "Weather · FIXTURE · 合成验证数据，非真实天气",
         }
@@ -88,6 +88,10 @@ use assets::Assets;
 struct Preview {
     mode: RunMode,
     display: DisplayState,
+    palette: legacy_style::Palette,
+    palette_transition: Option<(legacy_style::Palette, std::time::Instant)>,
+    pending_station: Option<String>,
+    forecast_scroll: ScrollHandle,
     charts: Entity<chart_view::Charts>,
     page_scroll: ScrollHandle,
     #[cfg(feature = "gui-fixtures")]
@@ -141,9 +145,9 @@ impl Preview {
                     .set_offset(point(offset.x, offset.y + px(event.0)));
                 cx.notify();
             });
-        let appearance = cx.observe_window_appearance(window, |this, window, cx| {
+        let appearance = cx.observe_window_appearance(window, |this, _window, cx| {
             if this.display.theme == ThemePreference::System {
-                Theme::sync_system_appearance(Some(window), cx);
+                this.apply_theme(cx);
             }
         });
         #[cfg(feature = "gui-fixtures")]
@@ -194,6 +198,28 @@ impl Preview {
                             this.config_document
                                 .update(cx, |document, cx| document.set_text(&fenced, cx));
                         }
+                        let closing = matches!(display.phase, Phase::Closing | Phase::Closed);
+                        if !closing
+                            && this
+                                .pending_station
+                                .as_ref()
+                                .is_some_and(|station| display.station.as_ref() != Some(station))
+                        {
+                            return;
+                        }
+                        // Keep the last complete station visible until the new read resolves.
+                        // The navigation highlight can move while these contents stay mounted.
+                        if display.phase == Phase::Loading
+                            && (this.pending_station.is_some()
+                                || display.station != this.display.station)
+                            && this.display.weather.is_some()
+                        {
+                            cx.notify();
+                            return;
+                        }
+                        if display.phase != Phase::Loading {
+                            this.pending_station = None;
+                        }
                         this.charts
                             .update(cx, |charts, cx| charts.sync(&display, cx));
                         trace_event(format_args!(
@@ -205,7 +231,23 @@ impl Preview {
                             display.weather.as_ref().is_some_and(|w| w.real.is_some()),
                             display.error.is_some()
                         ));
+                        if this.display.station != display.station {
+                            this.image_trigger = None;
+                        }
+                        let radar = display
+                            .weather
+                            .as_ref()
+                            .and_then(|weather| weather.radar.as_ref())
+                            .and_then(|radar| radar.image_resource_id.clone())
+                            .filter(|id| !id.trim().is_empty());
+                        let load_radar = display.phase == Phase::Ready
+                            && radar.is_some()
+                            && display.image.id != radar
+                            && this.image_trigger.is_none();
                         this.display = display;
+                        if load_radar {
+                            this.send(Command::Image(radar.expect("radar resource")), cx);
+                        }
                         if changed_theme {
                             this.apply_theme(cx);
                         }
@@ -272,9 +314,16 @@ impl Preview {
         let fixture_section = fixtures::DailyPosition::new(&mode, &page_scroll, || {
             std::env::var_os("WEATHER_GPUI_FIXTURE_SECTION")
         });
-        Self {
+        let this = Self {
             mode,
             display,
+            palette: legacy_style::Palette::new(
+                cx.theme().mode.is_dark(),
+                weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
+            ),
+            palette_transition: None,
+            pending_station: None,
+            forecast_scroll: ScrollHandle::new(),
             charts,
             page_scroll,
             #[cfg(feature = "gui-fixtures")]
@@ -302,7 +351,9 @@ impl Preview {
             _updates: task,
             #[cfg(target_os = "macos")]
             _motion: motion,
-        }
+        };
+        this.apply_theme(cx);
+        this
     }
     fn apply_theme(&self, cx: &mut App) {
         match self.display.theme {
@@ -310,6 +361,39 @@ impl Preview {
             ThemePreference::Light => Theme::change(ThemeMode::Light, None, cx),
             ThemePreference::Dark => Theme::change(ThemeMode::Dark, None, cx),
         }
+        let p = legacy_style::Palette::new(
+            cx.theme().mode.is_dark(),
+            weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
+        );
+        Theme::update(cx, |theme| {
+            theme.font_family = legacy_style::body_font().family;
+            theme.font_size = px(14.);
+            theme.radius = px(10.);
+            theme.radius_lg = px(18.);
+            theme.background = p.solid;
+            theme.foreground = p.text;
+            theme.popover = p.raised;
+            theme.popover_foreground = p.text;
+            theme.border = p.line_strong;
+            theme.input = p.line_strong;
+            theme.muted = p.surface_muted;
+            theme.muted_foreground = p.muted;
+            theme.accent = p.accent_soft;
+            theme.accent_foreground = p.accent;
+            theme.primary = p.accent;
+            theme.primary_foreground = p.solid;
+            theme.button = p.surface_muted;
+            theme.button_foreground = p.text;
+            theme.button_hover = p.raised;
+            theme.button_active = p.accent_soft;
+            theme.button_primary = p.accent;
+            theme.button_primary_foreground = p.solid;
+            theme.button_primary_hover = legacy_style::mix(p.accent, p.text, 0.12);
+            theme.button_primary_active = legacy_style::mix(p.accent, p.text, 0.2);
+            theme.secondary = p.surface_muted;
+            theme.secondary_foreground = p.text;
+            theme.overlay = rgb(0x05181b).opacity(0.28).into();
+        });
     }
     #[track_caller]
     fn send(&mut self, command: Command, cx: &mut Context<Self>) {
@@ -324,7 +408,27 @@ impl Preview {
         if matches!(self.display.phase, Phase::Closing | Phase::Closed) {
             return;
         }
+        match &command {
+            Command::Select(station) => {
+                if self
+                    .pending_station
+                    .as_ref()
+                    .or(self.display.station.as_ref())
+                    == Some(station)
+                {
+                    return;
+                }
+                self.pending_station = Some(station.clone());
+            }
+            Command::RestoreSelection(station) => self.pending_station = station.clone(),
+            Command::ClearSelection
+            | Command::Hidden(_)
+            | Command::SaveStations(_)
+            | Command::Reload => self.pending_station = None,
+            _ => {}
+        }
         if let Err(error) = self.bridge.send(command) {
+            self.pending_station = None;
             self.display.error = Some(error);
         }
         cx.notify();
@@ -372,14 +476,30 @@ impl Render for Preview {
         ));
         use legacy_style::{Layout, Palette, ShellControl, button, icon, label, shell_button};
         let closing = matches!(self.display.phase, Phase::Closing | Phase::Closed);
-        let loading = self.display.phase == Phase::Loading;
+        let loading = self.display.phase == Phase::Loading || self.pending_station.is_some();
         let layout = Layout::at(f32::from(window.viewport_size().width));
-        let p = Palette::new(
+        let target_palette = Palette::new(
             cx.theme().mode.is_dark(),
             weather_gui_core::presentation::weather::weather_atmosphere(weather_view::description(
                 self.display.weather.as_ref(),
             )),
         );
+        if self.palette.dark != target_palette.dark {
+            self.palette_transition = Some((self.palette, std::time::Instant::now()));
+        }
+        self.palette = if let Some((from, started)) = self.palette_transition {
+            let progress = (started.elapsed().as_secs_f32() / 0.2).min(1.);
+            if progress < 1. && !cx.reduce_motion() {
+                window.request_animation_frame();
+                from.interpolate(target_palette, 1. - (1. - progress).powi(3))
+            } else {
+                self.palette_transition = None;
+                target_palette
+            }
+        } else {
+            target_palette
+        };
+        let p = self.palette;
         let empty = self.visible_stations().next().is_none();
         let (status_text, status_color) = connection_pill(&self.display, p);
         let refresh = shell_button("retry", p, ShellControl::Refresh, window, cx)
@@ -422,12 +542,8 @@ impl Render for Preview {
                     palette: p,
                 },
                 refresh,
+                self.forecast_scroll.clone(),
                 chart_view::RecentChart(self.charts.clone()).into_any_element(),
-                self.charts.clone().into_any_element(),
-                #[cfg(feature = "gui-fixtures")]
-                self.fixture_section
-                    .as_ref()
-                    .and_then(|section| section.for_display(&self.display)),
             ))
         };
         let extras = if empty {
@@ -435,6 +551,26 @@ impl Render for Preview {
         } else {
             Some(self.image_resources(window, cx))
         };
+        let daily = div().min_w_0().mt(px(14.)).child(self.charts.clone());
+        #[cfg(feature = "gui-fixtures")]
+        let daily = match self
+            .fixture_section
+            .as_ref()
+            .and_then(|section| section.for_display(&self.display))
+        {
+            Some(section) => section.attach(daily),
+            None => daily.id("daily-chart-slot"),
+        };
+        #[cfg(not(feature = "gui-fixtures"))]
+        let daily = daily.id("daily-chart-slot");
+        let image_presence = gpui_kit::base::motion::Presence::new(
+            "image-viewer-presence",
+            self.image_trigger.is_some(),
+        )
+        .transition(gpui_kit::base::motion::Transition::new(
+            std::time::Duration::from_millis(220),
+        ))
+        .sample(window, cx);
         div().relative().size_full().pt(px(12.)).bg(p.bg).text_color(p.text).font(legacy_style::body_font())
             .flex().flex_col()
             .child(weather_material::layer(weather_material::Material::Shell,p))
@@ -467,7 +603,7 @@ impl Render for Preview {
             .when_some(self.display.preference_error.clone(),|d,e|d.child(label(e,11.,400.).p(px(12.)).text_color(p.danger)))
             .child(div().flex().flex_1().min_h_0().when(layout.narrow,|d|d.flex_col())
                 .child(self.sidebar(layout,p,window,cx))
-                .child(div().id("weather-scroll").track_scroll(&self.page_scroll).overflow_y_scroll().flex_1().min_w_0().min_h_0()
+                .child(div().id("weather-scroll").track_scroll(&self.page_scroll).overflow_y_scroll().restrict_scroll_to_axis().flex_1().min_w_0().min_h_0()
                     .pt(px(if layout.narrow{18.}else{22.})).px(px(layout.main_padding)).pb(px(if layout.narrow{45.}else{60.}))
                     .child(div().w_full().max_w(px(1140.)).mx_auto()
                         .when(empty,|d|d.child(div().min_h(window.viewport_size().height-px(150.)).flex().flex_col().items_center().justify_center()
@@ -477,15 +613,16 @@ impl Render for Preview {
                             .child(button("empty-add",p,cx).disabled(closing).when(closing,|b|b.opacity(0.42)).bg(p.accent).text_color(rgb(0xffffff)).child(label("搜索城市",13.,650.)).accessibility_label("搜索城市")
                                 .on_click(cx.listener(|this,_,window,cx|this.open_search(window,cx))))))
                         .children(weather)
-                        .when(!empty,|d|d.child(weather_view::climate(self.display.weather.as_ref(),p)))
-                        .children(extras))))
+                        .when(!empty,|d|d.child(div().mt(px(20.)).grid().grid_cols(if layout.narrow {1} else {2}).gap(px(14.))
+                            .child(weather_view::climate(self.display.weather.as_ref(),p)).children(extras)))
+                        .when(!empty,|d|d.child(daily)))))
             .when_some(self.display.error.clone().filter(|_|self.display.weather.is_some()),|d,e|d.child(div().absolute().top(px(82.)).left(px((f32::from(window.viewport_size().width)-720.).max(32.)/2.))
                 .w(px((f32::from(window.viewport_size().width)-32.).min(720.))).py(px(11.)).pl(px(16.)).pr(px(12.)).rounded(px(14.))
                 .shadow(vec![p.small_shadow()]).border_1().border_color(p.warning.opacity(0.52)).bg(legacy_style::mix(p.solid,p.warning,0.09)).flex().gap(px(14.)).items_center()
                 .child(label(e,11.,400.).flex_1().line_height(relative(1.45)))
                 .child(button("banner-retry",p,cx).disabled(closing||loading).px(px(11.)).py(px(7.)).child(label("重试",10.,650.)).accessibility_label("重试")
                     .on_click(cx.listener(|this,_,_,cx|this.send(Command::Retry,cx))))))
-            .when(self.display.image.id.is_some(),|root|root.child(self.image_viewer(cx)))
+            .when(image_presence.should_render(),|root|root.child(self.image_viewer(image_presence.progress,cx)))
     }
 }
 

@@ -24,7 +24,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
     $metadata = $metadataText | ConvertFrom-Json
     $version = ($metadata.packages | Where-Object name -eq 'weather-app').version
-    if (-not $Output) { $Output = Join-Path $metadata.target_directory 'gpui-candidate-windows' }
+    $profileDir = if ($Profile -eq 'dev') { 'debug' } else { $Profile }
+    if (-not $Output) { $Output = Join-Path $metadata.target_directory "$Target/$profileDir/bundle" }
     if ($DryRun) {
         Write-Output "renderer=gpui features=desktop target=$Target profile=$Profile version=$version crt-static portable-only; no SCM changes"
         return
@@ -45,7 +46,6 @@ try {
         [Environment]::SetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS', ($flags -join [char]31))
         Invoke-Checked { cargo build --locked --offline -p weather-app --no-default-features --features desktop --target $Target --profile $Profile }
     } finally { [Environment]::SetEnvironmentVariable('CARGO_ENCODED_RUSTFLAGS', $oldEncoded) }
-    $profileDir = if ($Profile -eq 'dev') { 'debug' } else { $Profile }
     $binary = Join-Path $metadata.target_directory "$Target/$profileDir/weather-app.exe"
     if (Test-Path $Output) { throw "choose a fresh output directory: $Output" }
     New-Item -ItemType Directory $Output | Out-Null
@@ -56,13 +56,12 @@ try {
     New-Item -ItemType Directory $payload | Out-Null
     Copy-Item $binary "$payload/weather.app.exe"
     Copy-Item LICENSE "$payload/LICENSE"
-    'GPUI local candidate. Native GUI/Windows runtime compatibility OPEN. Static CRT requested, actual DLL inspection below. No SCM changes.' | Set-Content "$payload/CANDIDATE.txt"
     # Require actual DLL evidence, do not equate crt-static with a portable binary.
     $dependencies = & dumpbin /DEPENDENTS "$payload/weather.app.exe"
     if ($LASTEXITCODE -ne 0) { throw 'dumpbin dependency inspection failed' }
     $dependencies | Set-Content "$Output/dependencies.txt"
     if ($dependencies -match '(?i)(VCRUNTIME|MSVCP|ucrtbased)\S*\.dll') { throw 'external VC runtime dependency found' }
-    Invoke-Checked { tar -C $payload -czf $archive weather.app.exe LICENSE CANDIDATE.txt }
+    Invoke-Checked { tar -C $payload -czf $archive weather.app.exe LICENSE }
     $entries = & tar -tzf $archive
     if ($LASTEXITCODE -ne 0 -or 'weather.app.exe' -notin $entries) { throw 'portable archive layout invalid' }
     Remove-Item -Recurse $payload

@@ -32,7 +32,7 @@ Icon=weather
 Categories=Utility;
 Terminal=false
 DESKTOP
-write_package_info "$root/usr/share/doc/weather"
+cp "$repository_root/LICENSE" "$root/usr/share/doc/weather/LICENSE"
 cp "$root/usr/share/applications/dev.weather.desktop.desktop" "$root/weather.desktop"
 cp "$root/usr/share/icons/hicolor/256x256/apps/weather.png" "$root/weather.png"
 cat > "$root/AppRun" <<'APPRUN'
@@ -47,7 +47,7 @@ printf 'Source: weather\nSection: utils\nPriority: optional\nMaintainer: Weather
 depends="$(cd "$stage"; dpkg-shlibdeps -O -e "$root/usr/bin/weather.app" | sed -n 's/^shlibs:Depends=//p')"
 [[ -n "$depends" ]] || { echo 'missing DEB runtime dependencies' >&2; exit 1; }
 mkdir "$root/DEBIAN"
-printf 'Package: weather\nVersion: %s\nArchitecture: %s\nMaintainer: Weather\nDepends: %s\nDescription: Weather GPUI local candidate\n' "$version" "$deb_arch" "$depends" > "$root/DEBIAN/control"
+printf 'Package: weather\nVersion: %s\nArchitecture: %s\nMaintainer: Weather\nDepends: %s\nDescription: Weather desktop application\n' "$version" "$deb_arch" "$depends" > "$root/DEBIAN/control"
 dpkg-deb --root-owner-group --build "$root" "$output/Weather_${version}_${deb_arch}.deb"
 rm -rf "$root/DEBIAN"
 # Bundle resolved non-system libraries; glibc/loader and hardware driver stack stay

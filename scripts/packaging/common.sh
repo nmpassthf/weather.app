@@ -5,7 +5,7 @@ repository_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repository_root"
 target="${PACKAGE_TARGET:-$(rustc -vV | awk '/^host:/ {print $2}')}"
 profile="${PACKAGE_PROFILE:-release}"
-output="${PACKAGE_OUTPUT:-$repository_root/target/gpui-candidate}"
+output="${PACKAGE_OUTPUT:-}"
 dry_run=0
 while (($#)); do
   case "$1" in
@@ -24,6 +24,7 @@ profile_dir="$profile"
 metadata="$(cargo metadata --locked --offline --no-deps --format-version 1)"
 version="$(printf '%s' "$metadata" | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "weather-app"))')"
 target_directory="$(printf '%s' "$metadata" | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+output="${output:-$target_directory/$profile_dir/bundle}"
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
 binary_path() {
@@ -64,14 +65,4 @@ print('\x1f'.join(flags))
 PYFLAGS
 )"
   CARGO_ENCODED_RUSTFLAGS="$encoded_flags" cargo build "${build_args[@]}"
-}
-write_package_info() {
-  cp "$repository_root/LICENSE" "$1/LICENSE"
-  cat > "$1/CANDIDATE.txt" <<NOTICE
-LOCAL CANDIDATE ONLY — DO NOT DISTRIBUTE OR PUBLISH
-Weather $version — GPUI local candidate; profile=$profile; target=$target
-Not a signed/notarized release. Native GUI, installer compatibility and old-system acceptance remain OPEN.
-Kit assets/icons and Metal shaders are embedded by the locked Rust dependencies.
-Text uses OS font fallback; no downloaded fonts or application-relative cwd resources.
-NOTICE
 }

@@ -95,7 +95,7 @@ class PackageMacosTests(unittest.TestCase):
         self.assertEqual((app / 'Resources' / 'icon.icns').read_bytes(),
                          (ROOT / 'weather-renderer/gui-assets/bundle-icons/icon.icns').read_bytes())
         self.assertEqual((app / 'Resources' / 'LICENSE').read_bytes(), (ROOT / 'LICENSE').read_bytes())
-        self.assertIn('notarized', (app / 'Resources' / 'CANDIDATE.txt').read_text())
+        self.assertFalse((app / 'Resources' / 'CANDIDATE.txt').exists())
         self.assertTrue((self.out / 'Weather.app.zip').is_file())
         self.assertTrue((self.out / 'Weather_0.1.4_aarch64-apple-darwin.dmg').is_file())
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
@@ -193,14 +193,15 @@ class PackageMacosTests(unittest.TestCase):
         self.assertIn('MACOSX_DEPLOYMENT_TARGET:-14.0', harness)
         self.assertNotIn('Weather_0.1.4_', harness)
 
-    def test_existing_app_not_overwritten(self):
+    def test_existing_app_is_rebuilt(self):
         app = self.out / 'Weather.app'
         app.mkdir(parents=True)
         sentinel = app / 'sentinel'
         sentinel.write_text('keep')
         result = self.run_package('--target', 'aarch64-apple-darwin')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(sentinel.read_text(), 'keep')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(sentinel.exists())
+        self.assertTrue((app / 'Contents/MacOS/weather.app').is_file())
 
 
 if __name__ == '__main__':

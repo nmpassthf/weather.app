@@ -12,9 +12,9 @@ cd "$repository_root"
 
 [[ "${WEATHER_RENDERER:-gpui}" == gpui ]] || { echo 'Only GPUI is supported; legacy renderer removed' >&2; exit 2; }
 # Uses existing pinned local APPIMAGETOOL + SHA256; no acquisition fallback.
-./scripts/package-linux.sh --target x86_64-unknown-linux-gnu --output "$repository_root/target/gpui-ci/linux"
+./scripts/package-linux.sh --target x86_64-unknown-linux-gnu --output "$repository_root/target/x86_64-unknown-linux-gnu/release/bundle"
 mkdir -p dist/linux
-cp target/gpui-ci/linux/*.AppImage target/gpui-ci/linux/*.deb dist/linux/
+cp target/x86_64-unknown-linux-gnu/release/bundle/*.AppImage target/x86_64-unknown-linux-gnu/release/bundle/*.deb dist/linux/
 
 jq -n \
   --arg target "linux-x86_64" \

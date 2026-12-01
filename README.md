@@ -51,7 +51,7 @@ provider/protocol/database and TUI implementations retain their existing roles.
 Fixtures/profiler remain explicit non-production features.
 
 `make` / `make bundle` invokes the platform GPUI packaging script; `make
-bundle-gpui` is a compatibility alias. Outputs default to `target/gpui-candidate`.
+bundle-gpui` is a compatibility alias. Outputs default to `target/release/bundle`.
 Builds do not run dependency license audits. See [packaging](docs/migration/gpui-packaging.md)
 for platform requirements and reproduction commands.
 `make gui`, `make tui`, `make musl-tui` retain single-binary variants and checksums

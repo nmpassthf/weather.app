@@ -80,6 +80,17 @@ fn release_image(window: &mut Window, image: Arc<RenderImage>) {
 /// One cached raster per mounted material. Replacement and unmount release the
 /// atlas entry; theme/weather/resize/scale changes invalidate this decoration.
 pub(crate) fn layer(material: Material, palette: Palette) -> impl IntoElement {
+    // Theme colors tween in GPU styles; raster artwork uses the final palette
+    // so changing text/background colors does not rerasterize it every frame.
+    let palette = Palette {
+        weather_accent: palette.weather_accent,
+        weather_wash: palette.weather_wash,
+        weather_line: palette.weather_line,
+        ..Palette::new(
+            palette.dark,
+            weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
+        )
+    };
     canvas(
         move |bounds, window, cx| {
             let width = f32::from(bounds.size.width);

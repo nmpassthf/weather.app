@@ -35,6 +35,7 @@ pub(crate) struct Charts {
     recent: Arc<Vec<Observation>>,
     samples: Arc<Vec<TemperaturePlotSample>>,
     viewport: Viewport,
+    viewport_motion: Option<(Viewport, std::time::Instant)>,
     recent_selected: Option<String>,
     daily_inspector: daily::Inspector,
     daily_entrance: Rc<RefCell<daily::Entrance>>,
@@ -163,6 +164,7 @@ impl Charts {
             recent: Arc::default(),
             samples: Arc::default(),
             viewport: Viewport::default(),
+            viewport_motion: None,
             recent_selected: None,
             daily_inspector: daily::Inspector::default(),
             daily_entrance: Rc::default(),
@@ -186,12 +188,14 @@ impl Charts {
         let history_changed = self.history.station != display.history.station
             || self.history.generation != display.history.generation;
         if history_changed {
+            self.viewport_motion = None;
             self.recent_selected = None;
             self.daily_inspector = daily::Inspector::default();
             self.hold = None;
             self.touch.clear();
         }
         if !Arc::ptr_eq(&self.history.points, &display.history.points) {
+            self.viewport_motion = None;
             self.daily_rows = Arc::new(chart_model::daily_chart_rows(&display.history.points));
             self.daily_extent = chart_model::Extent::from_values(
                 self.daily_rows
@@ -319,9 +323,30 @@ impl Charts {
         let width = f32::from(self.bounds[1].get().size.width);
         if width > 0. { width } else { 320. }
     }
+    fn presented_viewport(&self) -> Viewport {
+        let Some((from, started)) = &self.viewport_motion else {
+            return self.viewport.clone();
+        };
+        let progress = (started.elapsed().as_secs_f32() / 0.22).min(1.);
+        let progress = 1. - (1. - progress).powi(3);
+        let mut view = self.viewport.clone();
+        view.intervals = from.intervals + (self.viewport.intervals - from.intervals) * progress;
+        let start = from.start(&self.daily_rows)
+            + (self.viewport.start(&self.daily_rows) - from.start(&self.daily_rows)) * progress;
+        view.set(&self.daily_rows, start, self.daily_width());
+        view
+    }
     fn zoom_daily(&mut self, input: DailyZoom) {
+        let from = self.presented_viewport();
         self.viewport
             .zoom(&self.daily_rows, self.daily_width(), input);
+        self.viewport_motion = Some((from, std::time::Instant::now()));
+    }
+    fn pan_daily(&mut self, delta: f32, smooth: bool) {
+        let from = self.presented_viewport();
+        self.viewport
+            .pan(&self.daily_rows, delta, self.daily_width());
+        self.viewport_motion = smooth.then(|| (from, std::time::Instant::now()));
     }
     fn reach_past(&self, horizontal_input: Option<f32>, cx: &mut Context<Self>) {
         if history_boundary_request(
@@ -340,7 +365,7 @@ impl Charts {
             position,
             self.bounds[usize::from(daily)].get(),
             daily,
-            &self.viewport,
+            &self.presented_viewport(),
             &self.daily_rows,
             self.recent.len(),
         ) {
@@ -385,8 +410,7 @@ impl Charts {
                         if dy.abs() > dx.abs() {
                             cx.emit(ScrollPage(dy));
                         } else if daily && dx.is_finite() && dx != 0. {
-                            let width = f32::from(self.bounds[1].get().size.width);
-                            self.viewport.pan(&self.daily_rows, dx, width);
+                            self.pan_daily(dx, false);
                             self.reach_past(Some(dx), cx);
                             cx.notify();
                         }
@@ -435,13 +459,19 @@ impl Charts {
         let points = self.daily_rows.clone();
         let recent = self.recent.clone();
         let samples = self.samples.clone();
-        let start = if daily {
-            self.viewport.start(&points)
+        let viewport = if cx.reduce_motion() {
+            self.viewport.clone()
         } else {
-            0.
+            self.presented_viewport()
         };
+        let moving = self
+            .viewport_motion
+            .as_ref()
+            .is_some_and(|(_, started)| started.elapsed().as_millis() < 220)
+            && !cx.reduce_motion();
+        let start = if daily { viewport.start(&points) } else { 0. };
         let intervals = if daily {
-            self.viewport.intervals.max(1.)
+            viewport.intervals.max(1.)
         } else {
             recent.len().saturating_sub(1).max(1) as f32
         };
@@ -484,6 +514,9 @@ impl Charts {
         let drawing = canvas(
             move |bounds, window, cx| {
                 bounds_cell.set(bounds);
+                if daily && moving {
+                    window.request_animation_frame();
+                }
                 let geometry = PlotGeometry {
                     bounds,
                     start: if daily {
@@ -705,42 +738,40 @@ impl Charts {
             } else {
                 "最近十八次真实温度观测，方向键选择观测".into()
             })
-            .track_focus(&self.focus[slot])
             .when(daily, |d| {
-                d.hover_listener_mode(daily::Inspector::HOVER_MODE)
+                d.track_focus(&self.focus[slot])
+                    .hover_listener_mode(daily::Inspector::HOVER_MODE)
                     .border_1()
-                    .border_color(rgb(if self.focus[slot].is_focused(window) {
-                        0xef7459
-                    } else {
-                        0x72989b
-                    }))
-                    .rounded_md()
+                    .border_color(
+                        if self.focus[slot].is_focused(window) && window.last_input_was_keyboard() {
+                            palette.accent.opacity(0.5)
+                        } else {
+                            transparent_black()
+                        },
+                    )
+                    .bg(palette.solid.opacity(0.55))
+                    .rounded(px(10.))
                     .overflow_hidden()
             })
             .when(!daily, |d| {
-                d.rounded(px(9.)).cursor_crosshair().when(
-                    self.focus[slot].is_focused(window),
-                    |d| {
-                        d.shadow(vec![BoxShadow {
-                            inset: false,
-                            color: palette.accent.opacity(0.38),
-                            offset: point(px(0.), px(0.)),
-                            blur_radius: px(0.),
-                            spread_radius: px(3.),
-                        }])
-                    },
+                d.cursor_crosshair()
+                    .on_mouse_down(MouseButton::Left, |_, window, cx| {
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    })
+            })
+            .when(daily, |d| {
+                d.on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                        this.focus[slot].focus(window, cx);
+                        if daily {
+                            this.daily_focus_changed(true, false, cx);
+                        }
+                        this.pointer(daily, e.position, cx);
+                    }),
                 )
             })
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                    this.focus[slot].focus(window, cx);
-                    if daily {
-                        this.daily_focus_changed(true, false, cx);
-                    }
-                    this.pointer(daily, e.position, cx);
-                }),
-            )
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
                 this.pointer(daily, e.position, cx)
             }))
@@ -757,13 +788,15 @@ impl Charts {
                     cx.notify();
                 }
             }))
-            .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
-                this.focus[slot].focus(window, cx);
-                if daily {
-                    this.daily_focus_changed(true, false, cx);
-                }
-                this.pointer(daily, e.position(), cx);
-            }))
+            .when(daily, |d| {
+                d.on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+                    this.focus[slot].focus(window, cx);
+                    if daily {
+                        this.daily_focus_changed(true, false, cx);
+                    }
+                    this.pointer(daily, e.position(), cx);
+                }))
+            })
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
                 let active = if daily {
                     this.daily_inspector.active_index(&this.daily_rows)
@@ -781,19 +814,22 @@ impl Charts {
                 }
             }))
             .on_pinch(cx.listener(move |this, e: &PinchEvent, _, cx| {
-                if daily && e.delta.is_finite() {
+                if daily && this.bounds[slot].get().contains(&e.position) && e.delta.is_finite() {
                     this.zoom_daily(DailyZoom::Pinch(e.delta));
                     cx.notify();
                     cx.stop_propagation();
                 }
             }))
             .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
-                if daily {
+                if daily && this.bounds[slot].get().contains(&e.position) {
                     let delta = e.delta.pixel_delta(px(30.));
-                    let width = f32::from(this.bounds[slot].get().size.width);
-                    let dx = f32::from(delta.x);
+                    let dx = f32::from(if e.modifiers.shift && delta.x == px(0.) {
+                        delta.y
+                    } else {
+                        delta.x
+                    });
                     if dx.is_finite() && dx != 0. {
-                        this.viewport.pan(&this.daily_rows, dx, width);
+                        this.pan_daily(dx, !e.delta.precise());
                         this.reach_past(Some(dx), cx);
                         cx.notify();
                         cx.stop_propagation();
@@ -1172,54 +1208,47 @@ impl Render for Charts {
         let p = Palette::new(cx.theme().mode.is_dark(), self.atmosphere);
         let (loading, empty_text) = daily_empty_state(&self.history);
         daily_card_surface(p)
-            .child(daily_header(daily_source(&self.history, self.closed), p))
-            // Migration controls have no legacy daily DOM counterparts. Retain
-            // their callbacks/guards, with the existing legacy quiet-button skin
-            // and reviewed keyboard-visible focus policy, not Kit defaults.
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_2()
-                    .mb(px(10.))
-                    .child(
-                        shell_button("history-load", p, ShellControl::Quiet, window, cx)
-                            .child(if self.history.error.is_some() {
-                                HISTORY_RETRY_LABEL
-                            } else if self.history.pending.is_some() {
-                                "正在加载历史…"
-                            } else if self.history.more {
-                                "加载更早历史"
-                            } else if self.history.initialized {
-                                "已到历史末页"
-                            } else {
-                                "读取历史"
-                            })
-                            .disabled(
-                                self.closed
-                                    || self.history.pending.is_some()
-                                    || (self.history.initialized && !self.history.more),
+                daily_header(daily_source(&self.history, self.closed), p).child(
+                    div()
+                        .flex()
+                        .gap(px(4.))
+                        .when(self.history.error.is_some(), |d| {
+                            d.child(
+                                shell_button("history-retry", p, ShellControl::Quiet, window, cx)
+                                    .child("重试")
+                                    .accessibility_label(HISTORY_RETRY_LABEL)
+                                    .disabled(self.closed || self.history.pending.is_some())
+                                    .on_click(cx.listener(|_, _, _, cx| cx.emit(LoadHistory))),
                             )
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(LoadHistory))),
-                    )
-                    .child(
-                        shell_button("chart-zoom-in", p, ShellControl::Quiet, window, cx)
-                            .child("放大")
-                            .disabled(daily_empty)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.zoom_daily(DailyZoom::In);
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        shell_button("chart-zoom-out", p, ShellControl::Quiet, window, cx)
-                            .child("缩小")
-                            .disabled(daily_empty)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.zoom_daily(DailyZoom::Out);
-                                cx.notify();
-                            })),
-                    ),
+                        })
+                        .child(
+                            shell_button("chart-zoom-out", p, ShellControl::Quiet, window, cx)
+                                .size(px(26.))
+                                .p_0()
+                                .rounded(px(7.))
+                                .child("−")
+                                .accessibility_label("缩小气温图表")
+                                .disabled(daily_empty)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.zoom_daily(DailyZoom::Out);
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            shell_button("chart-zoom-in", p, ShellControl::Quiet, window, cx)
+                                .size(px(26.))
+                                .p_0()
+                                .rounded(px(7.))
+                                .child("+")
+                                .accessibility_label("放大气温图表")
+                                .disabled(daily_empty)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.zoom_daily(DailyZoom::In);
+                                    cx.notify();
+                                })),
+                        ),
+                ),
             )
             .child(
                 div()

@@ -37,36 +37,100 @@ pub(crate) fn resources(snapshot: Option<&WeatherSnapshot>) -> Vec<(String, Stri
 impl Preview {
     pub(super) fn image_resources(
         &mut self,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let entries = resources(self.display.weather.as_ref());
-        let _ = window;
+        let radar = self
+            .display
+            .weather
+            .as_ref()
+            .and_then(|weather| weather.radar.as_ref());
+        let id = radar
+            .and_then(|radar| radar.image_resource_id.clone())
+            .filter(|id| !id.trim().is_empty());
+        let title = radar
+            .and_then(|radar| radar.title.clone())
+            .unwrap_or_else(|| "暂无雷达图像".into());
+        let picture = self
+            .display
+            .image
+            .picture
+            .as_ref()
+            .filter(|_| self.display.image.id == id);
+        let p = legacy_style::Palette::new(
+            cx.theme().mode.is_dark(),
+            weather_gui_core::presentation::WeatherAtmosphere::Unknown,
+        );
+        let focus = self
+            .image_buttons
+            .entry("radar".into())
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone();
         div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child("图片与雷达")
-            .when(entries.is_empty(), |root| {
-                root.child("当前站点暂无图片资源")
-            })
-            .children(entries.into_iter().enumerate().map(|(i, (title, id))| {
-                let focus = self
-                    .image_buttons
-                    .entry(id.clone())
-                    .or_insert_with(|| cx.focus_handle())
-                    .clone();
-                Button::new(("resource", i))
-                    .track_focus(&focus)
-                    .label(title)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.image_trigger = Some(focus.clone());
-                        this.image_scale = 1.;
-                        this.image_pan = point(px(0.), px(0.));
-                        this.image_drag = None;
-                        window.focus(&this.image_focus, cx);
-                        this.send(Command::Image(id.clone()), cx);
-                    }))
+            .id("radar-preview")
+            .relative()
+            .min_w_0()
+            .min_h(px(220.))
+            .overflow_hidden()
+            .rounded(px(16.))
+            .rounded_tr(px(5.))
+            .bg(p.surface_muted)
+            .track_focus(&focus)
+            .when(picture.is_some(), |d| d.cursor_pointer())
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(picture.is_none(), |d| {
+                        d.child(
+                            legacy_style::label(
+                                if self.display.image.loading {
+                                    "正在加载雷达…"
+                                } else if self.display.image.error.is_some() {
+                                    "雷达图加载失败"
+                                } else {
+                                    "暂无雷达图像"
+                                },
+                                12.,
+                                400.,
+                            )
+                            .text_color(p.muted),
+                        )
+                    })
+                    .children(picture.map(|picture| {
+                        img(picture.image.clone())
+                            .id(("radar-image", self.display.image.generation as usize))
+                            .size_full()
+                            .rounded(px(16.))
+                            .rounded_tr(px(5.))
+                            .object_fit(ObjectFit::Cover)
+                    })),
+            )
+            .child(
+                legacy_style::label(title, 11., 500.)
+                    .absolute()
+                    .left(px(12.))
+                    .right(px(12.))
+                    .bottom(px(12.))
+                    .p(px(8.))
+                    .rounded(px(8.))
+                    .bg(rgba(0x0d2633b3))
+                    .text_color(rgb(0xffffff)),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if this.display.image.picture.is_some() {
+                    this.image_trigger = Some(focus.clone());
+                    this.image_scale = 1.;
+                    this.image_pan = point(px(0.), px(0.));
+                    this.image_drag = None;
+                    window.focus(&this.image_focus, cx);
+                    cx.notify();
+                } else if let Some(id) = id.clone() {
+                    this.send(Command::Image(id), cx);
+                }
             }))
             .into_any_element()
     }
@@ -75,9 +139,18 @@ impl Preview {
         if let Some(focus) = self.image_trigger.take() {
             window.focus(&focus, cx);
         }
-        self.send(Command::CloseImage, cx);
+        let radar = self
+            .display
+            .weather
+            .as_ref()
+            .and_then(|weather| weather.radar.as_ref())
+            .and_then(|radar| radar.image_resource_id.as_ref());
+        if self.display.image.id.as_ref() != radar {
+            self.send(Command::CloseImage, cx);
+        }
+        cx.notify();
     }
-    pub(super) fn image_viewer(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn image_viewer(&mut self, visibility: f32, cx: &mut Context<Self>) -> AnyElement {
         let state = self.display.image.clone();
         let viewport = self.image_bounds.get().size;
         let placement = ImagePlacement::new(
@@ -97,6 +170,34 @@ impl Preview {
             .absolute()
             .inset_0()
             .bg(rgba(0x07171bf5))
+            .text_color(rgb(0xe5f0ed))
+            .opacity(visibility)
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    let viewport = this.image_bounds.get();
+                    if !viewport.contains(&event.position) {
+                        return;
+                    }
+                    let image = this.display.image.picture.as_ref().map(|p| p.image.size(0));
+                    let placement = ImagePlacement::new(
+                        image.map(|s| (s.width.0 as f32, s.height.0 as f32)),
+                        (
+                            f32::from(viewport.size.width),
+                            f32::from(viewport.size.height),
+                        ),
+                        this.image_scale,
+                        (f32::from(this.image_pan.x), f32::from(this.image_pan.y)),
+                    );
+                    let image_bounds = Bounds::new(
+                        viewport.origin + point(px(placement.origin.0), px(placement.origin.1)),
+                        size(px(placement.size.0), px(placement.size.1)),
+                    );
+                    if !image_bounds.contains(&event.position) {
+                        this.close_image(window, cx);
+                    }
+                }),
+            )
             .p_4()
             .flex()
             .flex_col()

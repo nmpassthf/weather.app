@@ -26,7 +26,6 @@ def generate(output, target, profile, version, minimum):
                     version=version, profile=profile, renderer='gpui',
                     features=['desktop'], source_dirty=dirty,
                     minimum_system_declaration=minimum, minimum_system_runtime='NOT RUN',
-                    delivery='LOCAL CANDIDATE ONLY — DO NOT DISTRIBUTE OR PUBLISH',
                     signing='ad-hoc integrity only; not Developer ID/notarized',
                     runtime_install_upgrade_rollback_uninstall='NOT RUN',
                     cargo_lock_sha256=digest(ROOT / 'Cargo.lock'),

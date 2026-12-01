@@ -26,15 +26,16 @@ make bundle GPUI_PACKAGE_ARGS='--target aarch64-apple-darwin --output /absolute/
 bash scripts/package-macos.sh --target aarch64-apple-darwin --output /absolute/new/output
 # Optional development profile:
 bash scripts/package-macos.sh --target aarch64-apple-darwin --profile dev \
-  --output /absolute/new/local-candidate
+  --output /absolute/new/bundle
 ```
 
 All packaging builds use `--locked --offline --no-default-features --features
 desktop`. Version comes from workspace Cargo metadata (0.1.4); no version bump or
 publication was authorized. Original Weather / dev.weather.desktop / weather.app
 identities, ZIP/DMG naming, CI artifact names, manifest fields and SHA256SUMS
-semantics are preserved. The package manifest now records renderer `gpui` and
-feature `desktop`. macOS bundles embedded assets, records Mach-O/dylib inventories,
+semantics are preserved. The package manifest records renderer `gpui`, feature `desktop`, source commit
+and artifact hashes. Default outputs are `target/release/bundle` (or the selected
+Cargo target directory and profile). macOS bundles embedded assets, records Mach-O/dylib inventories,
 rejects private build paths, strips only copied dev debug maps, ad-hoc signs,
 and creates app/ZIP/DMG. Kit assets and RustEmbed receive matching embedding cfgs
 in dev packages; application assertions remain enabled. No Developer ID/notarization.

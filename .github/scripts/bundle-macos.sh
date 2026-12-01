@@ -15,11 +15,10 @@ cd "$repository_root"
 : "${EXPECTED_ARCH_COUNT:?EXPECTED_ARCH_COUNT is required}"
 
 [[ "${WEATHER_RENDERER:-gpui}" == gpui ]] || { echo 'Only GPUI is supported; legacy renderer removed' >&2; exit 2; }
-candidate_root="$repository_root/target/gpui-ci/$RUST_TARGET"
+bundle_root="$repository_root/target/$RUST_TARGET/release/bundle"
 MACOSX_DEPLOYMENT_TARGET="${GPUI_MACOSX_DEPLOYMENT_TARGET:-${MACOSX_DEPLOYMENT_TARGET:-14.0}}" \
-  ./scripts/package-macos.sh --target "$RUST_TARGET" --output "$candidate_root"
-app_path="$candidate_root/Weather.app"
-bundle_root="$candidate_root"
+  ./scripts/package-macos.sh --target "$RUST_TARGET" --output "$bundle_root"
+app_path="$bundle_root/Weather.app"
 test -n "$app_path"
 test -f "$app_path/Contents/MacOS/weather.app"
 test ! -e "$app_path/Contents/Resources/resources/bin/weather-daemon"

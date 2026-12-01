@@ -646,9 +646,8 @@ pub(crate) struct RenderInput<'a> {
 pub(crate) fn render(
     input: RenderInput<'_>,
     refresh: AnyElement,
+    forecast_scroll: ScrollHandle,
     recent_chart: AnyElement,
-    charts: AnyElement,
-    #[cfg(feature = "gui-fixtures")] fixture_section: Option<crate::fixtures::DailyPosition>,
 ) -> Div {
     let RenderInput {
         snapshot,
@@ -658,14 +657,6 @@ pub(crate) fn render(
         layout,
         palette: p,
     } = input;
-    let daily_slot = div().min_w_0().mt(px(14.)).child(charts);
-    #[cfg(feature = "gui-fixtures")]
-    let daily_slot = match fixture_section {
-        Some(section) => section.attach(daily_slot),
-        None => daily_slot.id("daily-chart-slot"),
-    };
-    #[cfg(not(feature = "gui-fixtures"))]
-    let daily_slot = daily_slot.id("daily-chart-slot");
     let description = description(snapshot);
     let real = snapshot.and_then(|s| s.real.as_ref());
     let comfort = [
@@ -712,7 +703,6 @@ pub(crate) fn render(
             .border_1()
             .border_color(mix(p.weather_line, p.line, 0.44))
             .shadow(vec![p.shadow()])
-            .when(loading, |d| d.opacity(0.78))
             .child(crate::weather_material::layer(
                 crate::weather_material::Material::Hero {
                     compact: layout.compact,
@@ -1032,8 +1022,23 @@ pub(crate) fn render(
                 .child(
                     div()
                         .id("forecast-list")
-                        .shadow(vec![p.detail_shadow()])
+                        .track_scroll(&forecast_scroll)
                         .overflow_x_scroll()
+                        .restrict_scroll_to_axis()
+                        .overflow_y_hidden()
+                        .on_scroll(move |event, window, cx| {
+                            if forecast_scroll.bounds().contains(&event.position) {
+                                let delta = event.delta.pixel_delta(px(30.));
+                                if event.modifiers.shift && delta.x == px(0.) {
+                                    let offset = forecast_scroll.offset();
+                                    forecast_scroll.set_offset(point(offset.x + delta.y, px(0.)));
+                                    window.refresh();
+                                }
+                                if event.modifiers.shift || delta.x != px(0.) {
+                                    cx.stop_propagation();
+                                }
+                            }
+                        })
                         .flex()
                         .border_1()
                         .border_color(p.line)
@@ -1067,7 +1072,11 @@ pub(crate) fn render(
                                 .flex_col()
                                 .items_center()
                                 .gap(px(8.))
-                                .when(i == 0, |d| d.bg(p.accent_soft.opacity(0.79)))
+                                .when(i == 0, |d| {
+                                    d.bg(p.accent_soft.opacity(0.79))
+                                        .rounded_tl(px(22.))
+                                        .rounded_bl(px(22.))
+                                })
                                 .when(i > 0, |d| d.border_l_1().border_color(p.line))
                                 .child(
                                     div()
@@ -1115,29 +1124,97 @@ pub(crate) fn render(
                 .child(air_card(snapshot, p))
                 .child(div().id("recent-chart-slot").min_w_0().child(recent_chart)),
         )
-        // Daily history keeps its existing full-width viewport and paging entity.
-        .child(daily_slot)
 }
 pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
-    let climate = cards(snapshot)
-        .pop()
-        .expect("climate projection always exists");
+    let climate = snapshot.and_then(|weather| weather.climate.as_ref());
+    let months = climate
+        .map(|climate| climate.month.as_slice())
+        .unwrap_or_default();
     div()
-        .mt(px(14.))
-        .p(px(22.))
+        .min_w_0()
+        .p(px(16.))
         .border_1()
         .border_color(p.line)
-        .bg(p.solid)
-        .rounded(px(22.))
-        .rounded_tl(px(8.))
-        .shadow(vec![p.detail_shadow()])
-        .child(heading("更多信息", "气候与雷达", p))
-        .children(
-            climate
-                .lines
-                .into_iter()
-                .map(|s| label(s, 12., 400.).mt(px(8.))),
+        .bg(p.surface_muted.opacity(0.8))
+        .rounded(px(16.))
+        .rounded_tl(px(5.))
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .justify_between()
+                .gap(px(12.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(kicker("气候资料", p))
+                        .child(label("气候常年值", 13., 700.)),
+                )
+                .child(
+                    label(
+                        climate
+                            .and_then(|climate| climate.period.as_deref())
+                            .unwrap_or("—")
+                            .replace('-', "—"),
+                        9.,
+                        400.,
+                    )
+                    .text_color(p.muted),
+                ),
         )
+        .when(months.is_empty(), |d| {
+            d.child(
+                label("暂无气候数据", 11., 400.)
+                    .my(px(20.))
+                    .text_color(p.muted),
+            )
+        })
+        .child(div().grid().grid_cols(3).gap(px(7.)).mt(px(12.)).children(
+            months.iter().take(12).map(|month| {
+                div()
+                    .min_w_0()
+                    .p(px(9.))
+                    .rounded(px(10.))
+                    .rounded_tl(px(3.))
+                    .border_1()
+                    .border_color(p.line.opacity(0.76))
+                    .bg(p.solid.opacity(0.7))
+                    .child(label(
+                        month
+                            .month
+                            .map(|m| format!("{m}月"))
+                            .unwrap_or_else(|| "—".into()),
+                        11.,
+                        700.,
+                    ))
+                    .child(
+                        div().flex().flex_col().gap(px(5.)).mt(px(8.)).children(
+                            [
+                                ("平均高温", month.average_max_temperature, "°", p.danger),
+                                ("平均低温", month.average_min_temperature, "°", p.accent),
+                                (
+                                    "降水",
+                                    month.precipitation,
+                                    " mm",
+                                    mix(p.accent, p.text, 0.25),
+                                ),
+                            ]
+                            .into_iter()
+                            .map(|(name, v, unit, color)| {
+                                div()
+                                    .flex()
+                                    .justify_between()
+                                    .items_baseline()
+                                    .gap(px(5.))
+                                    .child(label(name, 8., 400.).text_color(p.muted))
+                                    .child(label(value(v, unit, 1), 9., 750.).text_color(color))
+                            }),
+                        ),
+                    )
+            }),
+        ))
 }
 #[cfg(test)]
 mod tests {

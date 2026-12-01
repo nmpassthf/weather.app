@@ -1,38 +1,77 @@
 //! Diagnostics never expose credentials or raw provider payloads.
 use super::*;
-use gpui_kit::component::dialog::DialogButtonProps;
 impl Preview {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.send(Command::Diagnostics, cx);
         let weak = cx.entity().downgrade();
         window.open_dialog(cx, move |dialog, _, cx| {
             dialog
-                .title("关于与设置 · 原生诊断")
+                .title("关于与设置")
+                .font(legacy_style::body_font())
+                .entrance(gpui_kit::component::dialog::DialogEntrance::SlideDown)
+                .overlay_closable(true)
+                .keyboard(true)
                 .w(px(720.))
                 .children(weak.update(cx, |this, cx| this.settings_content(cx)).ok())
         });
     }
     fn confirm_engine(&mut self, stop: bool, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |dialog, _, _| {
-            dialog.confirm().title(if stop { "停止引擎？" } else { "重启引擎？" })
-                .child(if stop { "这会显式停止引擎，也会影响共享此引擎的其他客户端。普通关闭窗口不会停止外部引擎。" } else { "天气服务将暂时不可用，稍后可重试重新读取。" })
-                .button_props(DialogButtonProps::default().show_cancel(true).ok_text("确认").cancel_text("取消"))
-                .on_ok({ let weak = weak.clone(); move |_, _, cx| weak.update(cx, |this, cx| { this.send(if stop { Command::Stop } else { Command::Restart }, cx); true }).unwrap_or(true) })
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .font(legacy_style::body_font())
+                .entrance(gpui_kit::component::dialog::DialogEntrance::SlideDown)
+                .overlay_closable(true)
+                .keyboard(true)
+                .w(px(420.))
+                .title(if stop {
+                    "停止引擎？"
+                } else {
+                    "重启引擎？"
+                })
+                .child(if stop {
+                    "这会停止引擎，也会影响共享此引擎的其他客户端。"
+                } else {
+                    "天气服务将暂时不可用，稍后可重试重新读取。"
+                })
+                .footer(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("engine-cancel")
+                                .label("取消")
+                                .on_click(|_, window, cx| window.close_dialog(cx)),
+                        )
+                        .child(Button::new("engine-confirm").label("确认").on_click({
+                            let weak = weak.clone();
+                            move |_, window, cx| {
+                                let _ = weak.update(cx, |this, cx| {
+                                    this.send(
+                                        if stop {
+                                            Command::Stop
+                                        } else {
+                                            Command::Restart
+                                        },
+                                        cx,
+                                    )
+                                });
+                                window.close_dialog(cx);
+                            }
+                        })),
+                )
         });
     }
     fn settings_content(&self, cx: &mut Context<Self>) -> AnyElement {
         let busy = self.display.busy;
         div().id("diagnostics-scroll").max_h(px(500.)).overflow_y_scroll().flex().flex_col().gap_3()
             .child(format!("应用版本：{}", crate::diagnostics::APP_VERSION))
-            .child(if self.display.fixture { "FIXTURE · 合成数据，无生产连接/任务" } else { "生产会话 · 状态来自任务桥" })
-            .child(format!("会话生命周期：{:?}", self.display.phase))
-            .child("任务：本地桥接任务的最近结果；取消不代表远端工作停止")
-            .children(self.display.tasks.lines().into_iter().map(|line| div().child(line)))
+            .when(self.display.fixture, |div| div.child("合成验证数据，非真实天气"))
+            .when(self.display.debug, |content| content.children(self.display.tasks.lines().into_iter().map(|line| div().child(line))))
             .child(Button::new("copy-diagnostics").label("复制脱敏诊断").on_click(cx.listener(|this, _, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(crate::diagnostics::copy_payload(&this.display))))))
             .child("主题")
             .child(div().flex().gap_2().children([(ThemePreference::System, "跟随系统"), (ThemePreference::Light, "浅色"), (ThemePreference::Dark, "深色")].into_iter().enumerate().map(|(index, (theme, label))| Button::new(("theme", index)).label(format!("{}{label}", if self.display.theme == theme { "● " } else { "" })).disabled(busy).on_click(cx.listener(move |this, _, _, cx| this.send(Command::Theme(theme), cx))))))
-            .child("旧 WebView localStorage 不会自动导入；从旧版本直接升级请手动选择主题。")
             .when_some(self.display.preference_error.clone(), |div, error| div.child(error))
             .when_some(self.display.error.clone(), |div, error| div.child(error))
             .when_some(self.display.mutation_error.clone(), |div, error| div.child(format!("操作失败：{error}")))
@@ -47,8 +86,8 @@ impl Preview {
             .child("配置查看（只读，敏感字段已脱敏）")
             .child(Button::new("copy-config").label("复制配置").disabled(self.display.config_text.is_empty()).on_click(cx.listener(|this, _, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(this.display.config_text.clone())))))
             .child(TextView::new(&self.config_document).selectable(true))
-            .child("活动日志（最近 40 条）")
-            .children(self.display.logs.iter().cloned().map(|line| div().child(line)))
+            .when(self.display.debug, |content| content.child("活动日志（最近 40 条）")
+                .children(self.display.logs.iter().cloned().map(|line| div().child(line))))
             .child(Button::new("quit").label("退出 Weather").on_click(cx.listener(|this, _, _, cx| this.close(cx))))
             .into_any_element()
     }

@@ -58,15 +58,15 @@ try {
     # NSIS remains fail-closed on unresolved old installer identity. A portable
     # candidate alone must never satisfy the existing two-artifact CI contract.
     Invoke-NativeCommand -Description "GPUI NSIS bundle" -Command {
-        ./scripts/package-windows.ps1 -Format nsis -Output target/gpui-ci/windows-nsis
+        ./scripts/package-windows.ps1 -Format nsis -Output target/release/bundle/windows-nsis
     }
     Invoke-NativeCommand -Description "GPUI portable bundle" -Command {
-        ./scripts/package-windows.ps1 -Format portable -Output target/gpui-ci/windows-portable
+        ./scripts/package-windows.ps1 -Format portable -Output target/release/bundle/windows-portable
     }
     New-Item -ItemType Directory -Force dist/windows-nsis | Out-Null
     New-Item -ItemType Directory -Force dist/windows-tar | Out-Null
-    Copy-Item target/gpui-ci/windows-nsis/*.exe dist/windows-nsis/
-    Copy-Item target/gpui-ci/windows-portable/*.tar.gz dist/windows-tar/
+    Copy-Item target/release/bundle/windows-nsis/*.exe dist/windows-nsis/
+    Copy-Item target/release/bundle/windows-portable/*.tar.gz dist/windows-tar/
 
     Write-ArtifactMetadata dist/windows-nsis windows-x86_64-nsis
     Write-ArtifactMetadata dist/windows-tar windows-x86_64-tar

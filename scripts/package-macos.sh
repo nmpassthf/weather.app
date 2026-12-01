@@ -9,18 +9,17 @@ if [[ "$dry_run" == 1 ]]; then
     echo 'build x86_64-apple-darwin + aarch64-apple-darwin; lipo -create (never a Cargo universal target)'
   fi
   echo "renderer=gpui features=desktop target=$target profile=$profile version=$version minimum=$MACOSX_DEPLOYMENT_TARGET"
-  echo "output=$output/Weather.app + Weather.app.zip + Weather_${version}_${target}.dmg; local candidate, not notarized"
+  echo "output=$output/Weather.app + Weather.app.zip + Weather_${version}_${target}.dmg"
   exit 0
 fi
 [[ "$(uname -s)" == Darwin ]] || { echo 'macOS host required' >&2; exit 1; }
 for tool in lipo otool plutil codesign ditto hdiutil strip python3; do command -v "$tool" >/dev/null; done
 app="$output/Weather.app"
-[[ ! -e "$app" ]] || { echo "output already exists: $app (choose a fresh --output)" >&2; exit 1; }
 stage="$(mktemp -d "$output/.stage.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/Weather.app/Contents/"{MacOS,Resources}
 binary="$stage/Weather.app/Contents/MacOS/weather.app"
-write_package_info "$stage/Weather.app/Contents/Resources"
+cp "$repository_root/LICENSE" "$stage/Weather.app/Contents/Resources/LICENSE"
 if [[ "$target" == universal-apple-darwin ]]; then
   build_gpui x86_64-apple-darwin
   build_gpui aarch64-apple-darwin
@@ -67,6 +66,7 @@ plutil -lint "$stage/Weather.app/Contents/Info.plist"
 # Ad-hoc signing is local integrity only, never Developer ID or notarization.
 codesign --force --sign - "$stage/Weather.app"
 codesign --verify --deep --strict "$stage/Weather.app"
+rm -rf "$app"
 mv "$stage/Weather.app" "$app"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$output/Weather.app.zip"
 mkdir "$stage/dmg"
@@ -77,4 +77,4 @@ python3 "$repository_root/scripts/packaging/package_manifest.py" \
   --output "$output" --target "$target" --profile "$profile" --version "$version" \
   --minimum "$MACOSX_DEPLOYMENT_TARGET"
 (cd "$output"; shasum -a 256 Weather.app.zip "Weather_${version}_${target}.dmg" manifest.json > SHA256SUMS; shasum -a 256 -c SHA256SUMS)
-printf 'LOCAL CANDIDATE ONLY; not notarized: %s\n' "$output"
+printf 'Built Weather: %s\n' "$output"
