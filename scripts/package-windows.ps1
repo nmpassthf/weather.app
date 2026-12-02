@@ -91,7 +91,7 @@ try {
         Copy-Item "scripts/packaging/windows/installer.nsi" "$payload/installer.nsi"
         $installer = Join-Path $Output "Weather_${version}_${archiveArch}-setup.exe"
         Invoke-Checked {
-            & $makensis "/NOCD" "/DVERSION=$version" "/DOUTFILE=$installer" "$payload/installer.nsi"
+            & $makensis "/DVERSION=$version" "/DOUTFILE=$installer" (Join-Path $payload 'installer.nsi')
         }
         if (-not (Test-Path $installer)) { throw 'NSIS installer output missing' }
     } else {
