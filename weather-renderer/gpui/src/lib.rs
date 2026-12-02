@@ -5,13 +5,13 @@ mod chart_view;
 mod diagnostics;
 #[cfg(feature = "gui-fixtures")]
 mod fixtures;
+mod fonts;
 mod hero_scene;
 mod image_model;
 mod image_view;
-#[cfg(target_os = "macos")]
-mod native_motion;
-#[cfg(target_os = "macos")]
-mod native_quit;
+mod metric_tiles;
+mod page_motion;
+mod platform;
 mod runtime_bridge;
 mod settings_view;
 mod station_views;
@@ -71,8 +71,7 @@ struct Preview {
     palette_transition: Option<(style::Palette, Instant)>,
     pending_station: Option<String>,
     pending_since: Option<Instant>,
-    switch_direction: f32,
-    station_enter_at: Option<(String, Instant)>,
+    page_turn: Option<page_motion::PageTurn>,
     forecast_scroll: ScrollHandle,
     charts: Entity<chart_view::Charts>,
     page_scroll: ScrollHandle,
@@ -93,15 +92,13 @@ struct Preview {
     copied_feedback: Option<(&'static str, Instant)>,
     _subscriptions: Vec<Subscription>,
     _updates: Task<()>,
-    #[cfg(target_os = "macos")]
     _motion: Task<()>,
 }
 
 impl Preview {
     fn new(runtime: Handle, mode: RunMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (bridge, mut updates) = Bridge::start(runtime, mode.clone());
-        #[cfg(target_os = "macos")]
-        native_quit::set_close_signal(bridge.close.clone());
+        platform::set_close_signal(bridge.close.clone());
 
         let charts = cx.new(chart_view::Charts::new);
         let search_input =
@@ -163,16 +160,8 @@ impl Preview {
                                 .pending_station
                                 .as_ref()
                                 .is_some_and(|station| display.station.as_ref() != Some(station))
+                            && !this.display.fixture
                         {
-                            return;
-                        }
-                        // Keep the last complete station visible until the new read resolves.
-                        if display.phase == Phase::Loading
-                            && (this.pending_station.is_some()
-                                || display.station != this.display.station)
-                            && this.display.weather.is_some()
-                        {
-                            cx.notify();
                             return;
                         }
                         if display.phase != Phase::Loading {
@@ -183,13 +172,27 @@ impl Preview {
                         this.charts
                             .update(cx, |charts, cx| charts.sync(&display, cx));
                         if this.display.station != display.station {
-                            if this.display.station.is_some()
-                                && let Some(next_name) = display.station.clone()
-                            {
-                                this.station_enter_at = Some((next_name, Instant::now()));
+                            let already_turning = this.page_turn.as_ref().is_some_and(|pt| {
+                                display.station.as_ref() == Some(&pt.target_station)
+                            });
+                            if !already_turning {
+                                if this.display.station.is_some()
+                                    && let Some(next_name) = display.station.clone()
+                                {
+                                    let outgoing = page_motion::OutgoingStationGhost::capture(
+                                        this.display.station.as_deref(),
+                                        this.display.weather.as_ref(),
+                                    );
+                                    this.page_turn = Some(page_motion::PageTurn {
+                                        target_station: next_name,
+                                        direction: 1.0,
+                                        started: Instant::now(),
+                                        outgoing,
+                                    });
+                                }
+                                this.image_trigger = None;
+                                this.page_scroll.set_offset(point(px(0.), px(0.)));
                             }
-                            this.image_trigger = None;
-                            this.page_scroll.set_offset(point(px(0.), px(0.)));
                         }
                         let radar = display
                             .weather
@@ -201,7 +204,15 @@ impl Preview {
                             && radar.is_some()
                             && display.image.id != radar
                             && this.image_trigger.is_none();
-                        this.display = display;
+                        // Preserve optimistic cached snapshot during `Phase::Loading` when incoming `display.weather` is empty
+                        let mut merged_display = display;
+                        if merged_display.phase == Phase::Loading
+                            && merged_display.weather.is_none()
+                            && merged_display.station == this.display.station
+                        {
+                            merged_display.weather = this.display.weather.clone();
+                        }
+                        this.display = merged_display;
                         if load_radar {
                             this.send(Command::Image(radar.expect("radar resource")), cx);
                         }
@@ -216,25 +227,19 @@ impl Preview {
                     break;
                 }
                 if closed {
-                    cx.update(|cx| {
-                        #[cfg(target_os = "macos")]
-                        native_quit::cleanup_finished(cx);
-                        #[cfg(not(target_os = "macos"))]
-                        cx.quit();
-                    });
+                    cx.update(platform::finish_quit);
                     break;
                 }
             }
         });
 
-        #[cfg(target_os = "macos")]
         let motion = cx.spawn(async move |weak, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 if cx
                     .update(|app| {
                         weak.update(app, |_, cx| {
-                            cx.set_reduce_motion(native_motion::reduced());
+                            cx.set_reduce_motion(platform::reduced_motion());
                         })
                     })
                     .is_err()
@@ -261,8 +266,7 @@ impl Preview {
             palette_transition: None,
             pending_station: None,
             pending_since: None,
-            switch_direction: 1.0,
-            station_enter_at: None,
+            page_turn: None,
             forecast_scroll: ScrollHandle::new(),
             charts,
             page_scroll: ScrollHandle::new(),
@@ -288,7 +292,6 @@ impl Preview {
                 page_subscription,
             ],
             _updates: task,
-            #[cfg(target_os = "macos")]
             _motion: motion,
         };
         this.apply_theme(cx);
@@ -357,13 +360,37 @@ impl Preview {
                     self.visible_stations().map(|s| s.name.clone()).collect();
                 let from_idx = current.and_then(|c| stations_list.iter().position(|s| s == c));
                 let to_idx = stations_list.iter().position(|s| s == station);
-                if let (Some(fi), Some(ti)) = (from_idx, to_idx) {
-                    self.switch_direction = if ti < fi { -1.0 } else { 1.0 };
-                } else {
-                    self.switch_direction = 1.0;
+                let direction = match (from_idx, to_idx) {
+                    (Some(fi), Some(ti)) if ti < fi => -1.0,
+                    _ => 1.0,
+                };
+                if self.preview_station.is_none() {
+                    let outgoing = page_motion::OutgoingStationGhost::capture(
+                        self.display.station.as_deref(),
+                        self.display.weather.as_ref(),
+                    );
+                    self.page_turn = Some(page_motion::PageTurn {
+                        target_station: station.clone(),
+                        direction,
+                        started: Instant::now(),
+                        outgoing,
+                    });
+                    self.image_trigger = None;
+                    self.charts
+                        .update(cx, |charts, cx| charts.set_occluded(false, cx));
+                    self.page_scroll.set_offset(point(px(0.), px(0.)));
+                    // Optimistic zero-latency switch when not restricted by synthetic single-station fixture
+                    if !self.display.fixture || self.display.summaries.contains_key(station) {
+                        self.display.station = Some(station.clone());
+                        if let Some(cached) = self.display.summaries.get(station).cloned() {
+                            self.display.weather = Some(cached);
+                        }
+                    }
                 }
-                self.pending_station = Some(station.clone());
-                self.pending_since = Some(Instant::now());
+                if !self.display.fixture {
+                    self.pending_station = Some(station.clone());
+                    self.pending_since = Some(Instant::now());
+                }
             }
             Command::RestoreSelection(station) => {
                 self.pending_station = station.clone();
@@ -425,6 +452,13 @@ impl Render for Preview {
         let loading = self.display.phase == Phase::Loading || self.pending_station.is_some();
         let viewport = window.viewport_size();
         let layout = Layout::at(f32::from(viewport.width));
+        let anim_speed = self.display.animation_speed;
+        let motion_disabled = cx.reduce_motion() || anim_speed.is_disabled();
+
+        // Keep background plots occluded whenever the radar lightbox or any modal dialog is active.
+        let charts_occluded = self.image_trigger.is_some() || window.has_active_dialog(cx);
+        self.charts
+            .update(cx, |charts, cx| charts.set_occluded(charts_occluded, cx));
 
         let target_palette = Palette::new(
             cx.theme().mode.is_dark(),
@@ -434,11 +468,16 @@ impl Render for Preview {
         );
         if self.palette_target != target_palette {
             self.palette_target = target_palette;
-            self.palette_transition = Some((self.palette, Instant::now()));
+            self.palette_transition = (!motion_disabled).then_some((self.palette, Instant::now()));
         }
         self.palette = if let Some((from, started)) = self.palette_transition {
-            let progress = (started.elapsed().as_secs_f32() / 0.28).min(1.);
-            if progress < 1. && !cx.reduce_motion() {
+            let pal_dur = anim_speed.scale_secs(0.28);
+            let progress = if pal_dur > 0. {
+                (started.elapsed().as_secs_f32() / pal_dur).min(1.)
+            } else {
+                1.
+            };
+            if progress < 1. && !motion_disabled {
                 window.request_animation_frame();
                 let eased = 1. - (1. - progress).powi(3);
                 from.interpolate(target_palette, eased)
@@ -454,20 +493,26 @@ impl Render for Preview {
         let empty = self.visible_stations().next().is_none();
         let (status_text, status_color, show_status_pill) = connection_status(&self.display, p);
         let theme_tip = format!("切换外观（当前：{}）", theme_label(self.display.theme));
+        let refresh_tip = format!("刷新天气 ({})", platform::shortcut_hint("R"));
+        let search_tip = format!("搜索城市 ({})", platform::shortcut_hint("K"));
+        let settings_tip = format!("关于与设置 ({})", platform::shortcut_hint(","));
 
         // Refresh button (shared in toolbar; gentle spin when loading).
+        let spin_dur = anim_speed
+            .scale_duration(Duration::from_millis(680))
+            .max(Duration::from_millis(240));
         let refresh_btn = tactile_button("toolbar-refresh", ControlVariant::Ghost, p, window, cx)
             .size(px(30.))
             .p_0()
             .disabled(closing || loading)
             .accessibility_label("刷新天气")
-            .tooltip(|window, cx| Tooltip::new("刷新天气 (⌘R)").build(window, cx))
-            .child(if loading && !cx.reduce_motion() {
+            .tooltip(move |window, cx| Tooltip::new(refresh_tip.clone()).build(window, cx))
+            .child(if loading && !motion_disabled {
                 kit_icon("refresh-cw", 15.)
                     .text_color(p.accent)
                     .with_animation(
                         "refresh-spin",
-                        Animation::new(Duration::from_millis(680)).repeat(),
+                        Animation::new(spin_dur).repeat(),
                         |icon, progress| {
                             icon.transform(Transformation::rotate(gpui_kit::Radians(
                                 progress * std::f32::consts::TAU,
@@ -508,7 +553,9 @@ impl Render for Preview {
                     icon_button("toolbar-search", "search", 15., p, window, cx)
                         .disabled(closing)
                         .accessibility_label("搜索城市")
-                        .tooltip(|window, cx| Tooltip::new("搜索城市 (⌘K)").build(window, cx))
+                        .tooltip(move |window, cx| {
+                            Tooltip::new(search_tip.clone()).build(window, cx)
+                        })
                         .on_click(cx.listener(|this, _, window, cx| this.open_search(window, cx))),
                 )
             })
@@ -533,15 +580,11 @@ impl Render for Preview {
                 icon_button("toolbar-settings", "settings-2", 15.5, p, window, cx)
                     .disabled(closing)
                     .accessibility_label("关于与设置")
-                    .tooltip(|window, cx| Tooltip::new("关于与设置 (⌘,)").build(window, cx))
+                    .tooltip(move |window, cx| Tooltip::new(settings_tip.clone()).build(window, cx))
                     .on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx))),
             );
 
-        let macos_traffic_inset = if cfg!(target_os = "macos") && !window.is_fullscreen() {
-            80.
-        } else {
-            16.
-        };
+        let macos_traffic_inset = platform::titlebar_left_inset(window.is_fullscreen());
 
         let close_weak = cx.entity().downgrade();
         let title_bar = TitleBar::new()
@@ -590,7 +633,6 @@ impl Render for Preview {
                             .border_color(p.border)
                             .flex()
                             .items_center()
-                            .justify_between()
                             .child(
                                 div()
                                     .flex()
@@ -598,18 +640,6 @@ impl Render for Preview {
                                     .gap(px(7.))
                                     .child(img(assets::LOGO).size(px(19.)).rounded(px(5.)))
                                     .child(label("天气", 13., 600.).text_color(p.text_secondary)),
-                            )
-                            .child(
-                                icon_button("sidebar-top-add", "plus", 15., p, window, cx)
-                                    .size(px(26.))
-                                    .disabled(closing)
-                                    .accessibility_label("添加城市")
-                                    .tooltip(|window, cx| {
-                                        Tooltip::new("添加城市 (⌘K)").build(window, cx)
-                                    })
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_search(window, cx)
-                                    })),
                             ),
                     )
                     .child(
@@ -628,40 +658,41 @@ impl Render for Preview {
                     .into_any_element()
             });
 
-        // Only dim subtly if a slow network switch takes > 110ms, avoiding fast-switch flicker.
+        // Only dim subtly if a slow network switch takes > 140ms, avoiding fast-switch flicker.
         let slow_pending = self
             .pending_since
-            .is_some_and(|t| t.elapsed() >= Duration::from_millis(110))
+            .is_some_and(|t| t.elapsed() >= Duration::from_millis(140))
             && self.display.weather.is_some();
         if self.pending_since.is_some() && !slow_pending {
             window.request_animation_frame();
         }
         let content_dim = gpui_kit::base::motion::transition(
             "station-content-dim",
-            if slow_pending { 0.86_f32 } else { 1.0_f32 },
-            gpui_kit::base::motion::Transition::new(Duration::from_millis(150))
-                .reduced_motion(gpui_kit::base::motion::ReducedMotion::Continue),
+            if slow_pending { 0.88_f32 } else { 1.0_f32 },
+            gpui_kit::base::motion::Transition::new(
+                anim_speed.scale_duration(Duration::from_millis(150)),
+            )
+            .reduced_motion(gpui_kit::base::motion::ReducedMotion::Continue),
             window,
             cx,
         );
 
-        let enter_progress = if cx.reduce_motion() {
-            1.0_f32
-        } else if let Some((entered_name, started)) = &self.station_enter_at
-            && self.display.station.as_ref() == Some(entered_name)
-        {
-            let raw = (started.elapsed().as_secs_f32() / 0.24).min(1.0);
-            if raw < 1.0 {
+        let now = Instant::now();
+        let (turn_frame, turn_direction, outgoing_ghost) = if let Some(turn) = &self.page_turn {
+            let f = turn.sample(now, anim_speed, cx.reduce_motion());
+            if f.running {
                 window.request_animation_frame();
-                gpui_kit::base::animation::cubic_bezier(0.22, 1.0, 0.36, 1.0)(raw)
+                (f, turn.direction, turn.outgoing.clone())
             } else {
-                1.0
+                (page_motion::PageTurnFrame::settled(), turn.direction, None)
             }
         } else {
-            1.0
+            (page_motion::PageTurnFrame::settled(), 1.0, None)
         };
-        let slide_offset_y = (1.0 - enter_progress) * self.switch_direction * 22.0;
-        let enter_opacity = (0.78 + 0.22 * enter_progress) * content_dim;
+        if !turn_frame.running {
+            self.page_turn = None;
+        }
+        let enter_opacity = turn_frame.incoming_opacity * content_dim;
 
         let weather_content = (!empty).then(|| {
             weather_view::render(
@@ -671,6 +702,7 @@ impl Render for Preview {
                     loading,
                     layout,
                     palette: p,
+                    animation_speed: anim_speed,
                 },
                 self.forecast_scroll.clone(),
                 chart_view::RecentChart(self.charts.clone()).into_any_element(),
@@ -701,7 +733,7 @@ impl Render for Preview {
         let banner_presence =
             gpui_kit::base::motion::Presence::new("error-banner-presence", banner_error.is_some())
                 .transition(gpui_kit::base::motion::Transition::new(
-                    Duration::from_millis(180),
+                    anim_speed.scale_duration(Duration::from_millis(180)),
                 ))
                 .sample(window, cx);
 
@@ -710,7 +742,7 @@ impl Render for Preview {
             self.image_trigger.is_some(),
         )
         .transition(gpui_kit::base::motion::Transition::new(
-            Duration::from_millis(200),
+            anim_speed.scale_duration(Duration::from_millis(200)),
         ))
         .sample(window, cx);
 
@@ -932,25 +964,60 @@ impl Render for Preview {
                                         d.child(
                                             div()
                                                 .relative()
-                                                .top(px(slide_offset_y))
-                                                .opacity(enter_opacity)
-                                                .children(weather_content)
-                                                .child(daily_section)
+                                                .when_some(
+                                                    outgoing_ghost.filter(|_| {
+                                                        turn_frame.running
+                                                            && turn_frame.outgoing_opacity > 0.01
+                                                    }),
+                                                    |stage, ghost| {
+                                                        stage.child(
+                                                            page_motion::render_outgoing_ghost(
+                                                                &ghost,
+                                                                turn_frame.outgoing_offset_y,
+                                                                turn_frame.outgoing_opacity,
+                                                                turn_frame.velocity,
+                                                                layout,
+                                                                p,
+                                                            ),
+                                                        )
+                                                    },
+                                                )
                                                 .child(
                                                     div()
-                                                        .mt(px(16.))
-                                                        .grid()
-                                                        .grid_cols(if layout.narrow {
-                                                            1
-                                                        } else {
-                                                            2
-                                                        })
-                                                        .gap(px(16.))
-                                                        .children(radar_section)
-                                                        .child(weather_view::climate(
-                                                            self.display.weather.as_ref(),
-                                                            p,
-                                                        )),
+                                                        .relative()
+                                                        .top(px(turn_frame.incoming_offset_y))
+                                                        .opacity(enter_opacity)
+                                                        .children(weather_content)
+                                                        .child(daily_section)
+                                                        .child(
+                                                            div()
+                                                                .mt(px(16.))
+                                                                .grid()
+                                                                .grid_cols(if layout.narrow {
+                                                                    1
+                                                                } else {
+                                                                    2
+                                                                })
+                                                                .gap(px(16.))
+                                                                .children(radar_section)
+                                                                .child(weather_view::climate(
+                                                                    self.display.weather.as_ref(),
+                                                                    p,
+                                                                )),
+                                                        ),
+                                                )
+                                                .when(
+                                                    turn_frame.running && turn_frame.velocity > 0.02,
+                                                    |stage| {
+                                                        stage.child(
+                                                            page_motion::render_motion_blur_and_speed_lines(
+                                                                turn_direction,
+                                                                turn_frame.velocity,
+                                                                turn_frame.progress,
+                                                                p,
+                                                            ),
+                                                        )
+                                                    },
                                                 ),
                                         )
                                     }),
@@ -1021,11 +1088,11 @@ pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             gpui_kit::init(cx);
-            #[cfg(target_os = "macos")]
-            cx.set_reduce_motion(native_motion::reduced());
+            fonts::register(cx);
+            cx.set_reduce_motion(platform::reduced_motion());
             Theme::change(ThemeMode::Light, None, cx);
-            #[cfg(target_os = "macos")]
-            native_quit::install().expect("install native quit gate before starting service");
+            platform::install_quit_gate()
+                .expect("install native quit gate before starting service");
 
             let base_options = TitleBar::window_options();
             let (window_handle, view) = gpui_kit::open_window(

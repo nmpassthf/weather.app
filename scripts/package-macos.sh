@@ -20,6 +20,7 @@ trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/Weather.app/Contents/"{MacOS,Resources}
 binary="$stage/Weather.app/Contents/MacOS/weather.app"
 cp "$repository_root/LICENSE" "$stage/Weather.app/Contents/Resources/LICENSE"
+cp "$repository_root/3rdparty/THIRD_PARTY_NOTICES.txt" "$stage/Weather.app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
 if [[ "$target" == universal-apple-darwin ]]; then
   build_gpui x86_64-apple-darwin
   build_gpui aarch64-apple-darwin

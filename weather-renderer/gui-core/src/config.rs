@@ -3,6 +3,7 @@ use std::{
     env, fs,
     io::Write as _,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use anyhow::{Context as _, Result, bail};
@@ -12,12 +13,82 @@ use tempfile::Builder;
 const GUI_CONFIG_FILE_NAME: &str = "weather-gui.toml";
 const GUI_CONFIG_VERSION: u32 = 1;
 
+/// User-selectable UI animation playback speed (`weather-gui.toml`), implemented via a
+/// multiplicative speed factor (`speed_factor`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnimationSpeed {
+    /// Disable UI transitions and ambient animations (`factor = 0.0`).
+    None,
+    /// Unhurried, graceful motion (`factor = 0.68`, ~1.47× duration).
+    Elegant,
+    /// Balanced default cadence (`factor = 1.0`).
+    #[default]
+    Standard,
+    /// Crisp, snappy motion (`factor = 1.65`, ~0.61× duration).
+    Fast,
+}
+
+impl AnimationSpeed {
+    pub const ALL: [Self; 4] = [Self::None, Self::Elegant, Self::Standard, Self::Fast];
+
+    /// Playback speed multiplier (`0.0` = off, `< 1.0` = slower, `1.0` = standard, `> 1.0` = faster).
+    pub const fn speed_factor(self) -> f32 {
+        match self {
+            Self::None => 0.0,
+            Self::Elegant => 0.68,
+            Self::Standard => 1.0,
+            Self::Fast => 1.65,
+        }
+    }
+
+    pub const fn is_disabled(self) -> bool {
+        matches!(self, Self::None)
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::None => "无",
+            Self::Elegant => "优雅",
+            Self::Standard => "标准",
+            Self::Fast => "快速",
+        }
+    }
+
+    pub fn scale_secs(self, base_secs: f32) -> f32 {
+        let factor = self.speed_factor();
+        if factor <= 0.0 || base_secs <= 0.0 {
+            0.0
+        } else {
+            base_secs / factor
+        }
+    }
+
+    pub fn scale_duration(self, base: Duration) -> Duration {
+        if matches!(self, Self::Standard) {
+            return base;
+        }
+        let factor = self.speed_factor();
+        if factor <= 0.0 || base.is_zero() {
+            Duration::ZERO
+        } else {
+            Duration::from_secs_f64((base.as_secs_f64() / f64::from(factor)).max(0.001))
+        }
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::Standard
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GuiConfigDocument {
     config_version: u32,
     #[serde(default)]
     debug: bool,
+    #[serde(default, skip_serializing_if = "AnimationSpeed::is_default")]
+    animation_speed: AnimationSpeed,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     hidden_stations: BTreeSet<String>,
 }
@@ -27,6 +98,7 @@ impl Default for GuiConfigDocument {
         Self {
             config_version: GUI_CONFIG_VERSION,
             debug: false,
+            animation_speed: AnimationSpeed::default(),
             hidden_stations: BTreeSet::new(),
         }
     }
@@ -37,6 +109,7 @@ impl Default for GuiConfigDocument {
 pub struct GuiConfigPayload {
     config_version: u32,
     debug: bool,
+    animation_speed: AnimationSpeed,
     hidden_stations: Vec<String>,
     config_path: String,
 }
@@ -45,6 +118,11 @@ impl GuiConfigPayload {
     /// Native renderers read the validated persisted setting, not a launch fallback.
     pub fn debug(&self) -> bool {
         self.debug
+    }
+
+    /// Persisted GUI animation speed multiplier choice (`weather-gui.toml`).
+    pub fn animation_speed(&self) -> AnimationSpeed {
+        self.animation_speed
     }
 
     /// Persisted GUI-only station visibility exclusions (`weather-gui.toml`).
@@ -79,6 +157,13 @@ impl GuiConfigStore {
         self.document.as_ref().is_some_and(|config| config.debug)
     }
 
+    pub fn animation_speed_for_launch(&self) -> AnimationSpeed {
+        self.document
+            .as_ref()
+            .map(|config| config.animation_speed)
+            .unwrap_or_default()
+    }
+
     pub fn hidden_stations_for_launch(&self) -> HashSet<String> {
         self.document
             .as_ref()
@@ -94,6 +179,17 @@ impl GuiConfigStore {
     pub fn set_debug(&mut self, debug: bool) -> Result<GuiConfigPayload, String> {
         let mut candidate = self.document()?.clone();
         candidate.debug = debug;
+        write_atomic(&self.path, &candidate).map_err(|error| format!("{error:#}"))?;
+        self.document = Some(candidate);
+        self.payload()
+    }
+
+    pub fn set_animation_speed(
+        &mut self,
+        speed: AnimationSpeed,
+    ) -> Result<GuiConfigPayload, String> {
+        let mut candidate = self.document()?.clone();
+        candidate.animation_speed = speed;
         write_atomic(&self.path, &candidate).map_err(|error| format!("{error:#}"))?;
         self.document = Some(candidate);
         self.payload()
@@ -128,6 +224,7 @@ impl GuiConfigStore {
         GuiConfigPayload {
             config_version: document.config_version,
             debug: document.debug,
+            animation_speed: document.animation_speed,
             hidden_stations: document.hidden_stations.iter().cloned().collect(),
             config_path: self.path.display().to_string(),
         }
@@ -382,5 +479,28 @@ mod tests {
                 .hidden_stations_for_launch()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn animation_speed_factors_scale_durations_and_persist_cleanly() {
+        let base = Duration::from_millis(200);
+        assert_eq!(AnimationSpeed::None.scale_duration(base), Duration::ZERO);
+        assert!(AnimationSpeed::Elegant.scale_duration(base) > base);
+        assert_eq!(AnimationSpeed::Standard.scale_duration(base), base);
+        assert!(AnimationSpeed::Fast.scale_duration(base) < base);
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("weather-gui.toml");
+        let mut store = GuiConfigStore::open(path.clone());
+        assert_eq!(store.animation_speed_for_launch(), AnimationSpeed::Standard);
+
+        for speed in AnimationSpeed::ALL {
+            let payload = store.set_animation_speed(speed).unwrap();
+            assert_eq!(payload.animation_speed(), speed);
+            assert_eq!(
+                GuiConfigStore::open(path.clone()).animation_speed_for_launch(),
+                speed
+            );
+        }
     }
 }

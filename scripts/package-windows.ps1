@@ -56,12 +56,13 @@ try {
     New-Item -ItemType Directory $payload | Out-Null
     Copy-Item $binary "$payload/weather.app.exe"
     Copy-Item LICENSE "$payload/LICENSE"
+    Copy-Item "3rdparty/THIRD_PARTY_NOTICES.txt" "$payload/THIRD_PARTY_NOTICES.txt"
     # Require actual DLL evidence, do not equate crt-static with a portable binary.
     $dependencies = & dumpbin /DEPENDENTS "$payload/weather.app.exe"
     if ($LASTEXITCODE -ne 0) { throw 'dumpbin dependency inspection failed' }
     $dependencies | Set-Content "$Output/dependencies.txt"
     if ($dependencies -match '(?i)(VCRUNTIME|MSVCP|ucrtbased)\S*\.dll') { throw 'external VC runtime dependency found' }
-    Invoke-Checked { tar -C $payload -czf $archive weather.app.exe LICENSE }
+    Invoke-Checked { tar -C $payload -czf $archive weather.app.exe LICENSE THIRD_PARTY_NOTICES.txt }
     $entries = & tar -tzf $archive
     if ($LASTEXITCODE -ne 0 -or 'weather.app.exe' -notin $entries) { throw 'portable archive layout invalid' }
     Remove-Item -Recurse $payload

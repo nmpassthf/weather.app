@@ -48,6 +48,7 @@ impl Preview {
 
         let selection = std::rc::Rc::new(std::cell::Cell::new(None::<Bounds<Pixels>>));
         let measured_selection = selection.clone();
+        let pill_speed = self.display.animation_speed;
 
         div()
             .id("station-sidebar")
@@ -109,20 +110,12 @@ impl Preview {
                                             ),
                                     )
                                     .child(
-                                        label(
-                                            if cfg!(target_os = "macos") {
-                                                "⌘K"
-                                            } else {
-                                                "Ctrl+K"
-                                            },
-                                            10.5,
-                                            500.,
-                                        )
-                                        .px(px(5.))
-                                        .py(px(2.))
-                                        .rounded(px(4.))
-                                        .bg(p.fill_subtle)
-                                        .text_color(p.muted),
+                                        label(crate::platform::shortcut_hint("K"), 10.5, 500.)
+                                            .px(px(5.))
+                                            .py(px(2.))
+                                            .rounded(px(4.))
+                                            .bg(p.fill_subtle)
+                                            .text_color(p.muted),
                                     ),
                             )
                             .on_click(
@@ -150,11 +143,14 @@ impl Preview {
                                     selected_index.and_then(|index| children.get(index + 1))
                                 {
                                     let local = target.origin - children[0].origin;
-                                    // Critically damped Apple spring (damping = 1.0, response = 280ms)
+                                    // Critically damped Apple spring scaled by user animation speed
+                                    let pill_travel =
+                                        !cx.reduce_motion() && !pill_speed.is_disabled();
                                     let motion = gpui_kit::base::motion::Spring::new(
-                                        Duration::from_millis(280),
+                                        pill_speed.scale_duration(Duration::from_millis(280)),
                                     )
-                                    .with_epsilon(0.5);
+                                    .with_epsilon(0.5)
+                                    .with_travel(pill_travel);
                                     let x = gpui_kit::base::motion::spring(
                                         "station-pill-x",
                                         local.x,
@@ -287,13 +283,17 @@ impl Preview {
                                                     .justify_between()
                                                     .gap(px(8.))
                                                     .child(
-                                                        label(name.clone(), 14., 630.)
-                                                            .min_w_0()
-                                                            .text_ellipsis()
-                                                            .text_color(p.text),
+                                                        label(
+                                                            name.clone(),
+                                                            14.,
+                                                            if selected { 510. } else { 430. },
+                                                        )
+                                                        .min_w_0()
+                                                        .text_ellipsis()
+                                                        .text_color(p.text),
                                                     )
                                                     .child(
-                                                        tabular(temperature, 22., 320.)
+                                                        tabular(temperature, 23., 300.)
                                                             .line_height(relative(1.0))
                                                             .flex_shrink_0()
                                                             .text_color(p.text),

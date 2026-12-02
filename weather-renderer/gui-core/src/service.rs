@@ -1,7 +1,7 @@
 //! Framework-independent GUI business service. A single session owns one event pump.
 use crate::{
-    GuiConfigPayload, GuiConfigStore, GuiEngineEvent, GuiWeatherCache, ResourceBytes,
-    decode_engine_event, download_resource,
+    AnimationSpeed, GuiConfigPayload, GuiConfigStore, GuiEngineEvent, GuiWeatherCache,
+    ResourceBytes, decode_engine_event, download_resource,
 };
 use serde::Serialize;
 use std::{
@@ -788,6 +788,15 @@ impl GuiService {
         self.ensure_running()?;
         config.set_debug(debug)
     }
+    pub async fn set_animation_speed(
+        &self,
+        speed: AnimationSpeed,
+    ) -> Result<GuiConfigPayload, String> {
+        self.ensure_running()?;
+        let mut config = self.inner.gui_config.lock().await;
+        self.ensure_running()?;
+        config.set_animation_speed(speed)
+    }
     pub async fn set_hidden_stations(
         &self,
         hidden: HashSet<String>,
@@ -796,6 +805,14 @@ impl GuiService {
         let mut config = self.inner.gui_config.lock().await;
         self.ensure_running()?;
         config.set_hidden_stations(hidden)
+    }
+    pub async fn install_service(&self) -> Result<String, String> {
+        self.ensure_running()?;
+        let supervisor = resolve_daemon_supervisor().map_err(display_error)?;
+        supervisor
+            .install_service()
+            .await
+            .map_err(display_daemon_error)
     }
     pub async fn status(&self) -> Result<EngineStatus, String> {
         self.ensure_running()?;

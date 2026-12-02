@@ -1,5 +1,5 @@
 //! Apple-inspired visual language: atmospheric sky tinting, frosted glass hierarchy,
-//! optical San Francisco + PingFang typography, and tactile pointer-down controls.
+//! open-source typography (`LXGW Neo XiHei` + `Noto Sans SC` + `Outfit`), and tactile controls.
 use gpui_kit::{component::Icon, prelude::*, *};
 use std::sync::Arc;
 use weather_gui_core::{ThemePreference, presentation::weather::WeatherAtmosphere};
@@ -342,56 +342,78 @@ pub(crate) fn theme_icon(theme: ThemePreference) -> &'static str {
     }
 }
 
-/// Primary UI font stack using discrete static platform faces so GPUI's CoreText PostScript
-/// cache never strips variable-font weight axes or collides across OpenType feature sets.
+/// Primary Chinese UI body font (`LXGW Neo XiHei` / `霞鹜新晰黑`, or `IPAexGothic` when the
+/// user opts into original IPA font restoration). Zero proprietary platform font names.
 pub(crate) fn body_font() -> Font {
-    let primary = if cfg!(target_os = "macos") {
-        "PingFang SC"
-    } else if cfg!(target_os = "windows") {
-        "Microsoft YaHei UI"
+    let primary = if crate::fonts::using_original_ipa_font() {
+        crate::fonts::IPA_ORIGINAL_FAMILY
     } else {
-        "Noto Sans CJK SC"
+        crate::fonts::BODY_FAMILY
     };
     Font {
         fallbacks: Some(FontFallbacks::from_fonts(vec![
-            "PingFang SC".into(),
-            "Helvetica Neue".into(),
-            "Segoe UI".into(),
-            "Microsoft YaHei".into(),
-            "Noto Sans CJK SC".into(),
+            crate::fonts::HEADING_FAMILY.into(),
+            crate::fonts::NUMERIC_FAMILY.into(),
         ])),
         ..font(primary)
     }
 }
 
-/// Dedicated geometric-humanist numeric font (`Avenir Next` on macOS, `Segoe UI` on Windows)
-/// with consistent `tnum` features so digits have generous open apertures, discrete static
-/// weights (Light / Regular / Medium / DemiBold), and zero glyph-tile edge clipping.
-pub(crate) fn numeric_font() -> Font {
-    let primary = if cfg!(target_os = "macos") {
-        "Avenir Next"
-    } else if cfg!(target_os = "windows") {
-        "Segoe UI"
+/// Medium/SemiBold Chinese heading font (`Noto Sans SC` static weights) providing genuine
+/// optical weight hierarchy above `LXGW Neo XiHei`'s airy Regular strokes.
+pub(crate) fn heading_font() -> Font {
+    let body_fallback = if crate::fonts::using_original_ipa_font() {
+        crate::fonts::IPA_ORIGINAL_FAMILY
     } else {
-        "Noto Sans"
+        crate::fonts::BODY_FAMILY
+    };
+    Font {
+        fallbacks: Some(FontFallbacks::from_fonts(vec![
+            body_fallback.into(),
+            crate::fonts::NUMERIC_FAMILY.into(),
+        ])),
+        ..font(crate::fonts::HEADING_FAMILY)
+    }
+}
+
+/// Geometric-humanist numeric font (`Outfit` static weights) with tabular figures (`tnum`)
+/// for aligned forecast columns, observation tiles, chart ticks, and sidebar temperatures.
+pub(crate) fn numeric_font() -> Font {
+    let body_fallback = if crate::fonts::using_original_ipa_font() {
+        crate::fonts::IPA_ORIGINAL_FAMILY
+    } else {
+        crate::fonts::BODY_FAMILY
     };
     Font {
         features: FontFeatures(Arc::new(vec![("tnum".into(), 1)])),
         fallbacks: Some(FontFallbacks::from_fonts(vec![
-            "Helvetica Neue".into(),
-            "PingFang SC".into(),
-            "Microsoft YaHei".into(),
-            "Noto Sans CJK SC".into(),
+            body_fallback.into(),
+            crate::fonts::HEADING_FAMILY.into(),
         ])),
-        ..font(primary)
+        ..font(crate::fonts::NUMERIC_FAMILY)
     }
 }
 
+/// Proportional (`pnum`) display numeric font (`Outfit`) so large Hero temperature digits
+/// (`1`, `3`, `.`, `6`) kern naturally at heavy Bold weight without artificial `tnum` gaps.
+fn display_numeric_font(weight: f32) -> Font {
+    let mut f = Font {
+        features: FontFeatures(Arc::new(vec![("pnum".into(), 1)])),
+        fallbacks: numeric_font().fallbacks,
+        ..font(crate::fonts::NUMERIC_FAMILY)
+    };
+    f.weight = FontWeight(weight);
+    f
+}
+
 pub(crate) fn label(value: impl Into<SharedString>, size: f32, weight: f32) -> Div {
-    div()
-        .text_size(px(size))
-        .font_weight(FontWeight(weight))
-        .child(value.into())
+    let mut f = if weight >= 540. && !crate::fonts::using_original_ipa_font() {
+        heading_font()
+    } else {
+        body_font()
+    };
+    f.weight = FontWeight(weight);
+    div().font(f).text_size(px(size)).child(value.into())
 }
 
 pub(crate) fn tabular(value: impl Into<SharedString>, size: f32, weight: f32) -> Div {
@@ -400,15 +422,13 @@ pub(crate) fn tabular(value: impl Into<SharedString>, size: f32, weight: f32) ->
     div().font(f).text_size(px(size)).child(value.into())
 }
 
-/// Crisp, open-aperture display temperature element with an optically proportioned degree
-/// superscript so large digits never fall back to CJK full-width `°` or clip adjacent strokes.
+/// Bold, sculptural Hero temperature element (`Outfit Bold` 700) with an optically proportioned
+/// degree superscript (`Outfit Medium` 500) and zero glyph-tile edge clipping.
 pub(crate) fn display_temp(value: impl Into<SharedString>, size: f32) -> Div {
     let raw: SharedString = value.into();
-    let mut num_f = numeric_font();
-    num_f.weight = FontWeight(300.);
+    let num_f = display_numeric_font(700.);
     if let Some(digits) = raw.as_ref().strip_suffix('°') {
-        let mut deg_f = numeric_font();
-        deg_f.weight = FontWeight(300.);
+        let deg_f = display_numeric_font(520.);
         div()
             .flex()
             .items_start()
@@ -418,16 +438,16 @@ pub(crate) fn display_temp(value: impl Into<SharedString>, size: f32) -> Div {
                     .font(num_f)
                     .text_size(px(size))
                     .line_height(relative(1.0))
-                    .px(px(1.))
+                    .px(px(1.5))
                     .child(SharedString::from(digits.to_owned())),
             )
             .child(
                 div()
                     .font(deg_f)
-                    .text_size(px((size * 0.44).max(16.)))
+                    .text_size(px((size * 0.42).max(15.)))
                     .line_height(relative(1.0))
                     .mt(px(size * 0.08))
-                    .ml(px(1.5))
+                    .ml(px(2.))
                     .child("°"),
             )
     } else {
@@ -636,15 +656,38 @@ mod tests {
     }
 
     #[test]
-    fn body_and_numeric_fonts_keep_distinct_families_and_avoid_variable_ui_alias() {
+    fn body_heading_and_numeric_fonts_use_only_open_source_families_without_proprietary_names() {
         let body = body_font();
+        let heading = super::heading_font();
         let numeric = numeric_font();
-        assert_ne!(body.family, ".SystemUIFont");
-        assert_ne!(numeric.family, ".SystemUIFont");
-        assert_ne!(
-            body.family, numeric.family,
-            "body and tabular fonts must use separate families so CoreText PostScript caches never collide"
-        );
+        for f in [&body, &heading, &numeric] {
+            assert_ne!(f.family, ".SystemUIFont");
+            for forbidden in [
+                "PingFang",
+                "Avenir",
+                "Helvetica",
+                "Segoe",
+                "YaHei",
+                "San Francisco",
+            ] {
+                assert!(
+                    !f.family.contains(forbidden),
+                    "proprietary family `{forbidden}` in primary `{}`",
+                    f.family
+                );
+                if let Some(fallbacks) = &f.fallbacks {
+                    for fb in fallbacks.fallback_list() {
+                        assert!(
+                            !fb.contains(forbidden),
+                            "proprietary family `{forbidden}` in fallback `{fb}`"
+                        );
+                    }
+                }
+            }
+        }
+        assert_ne!(body.family, heading.family);
+        assert_ne!(body.family, numeric.family);
+        assert_ne!(heading.family, numeric.family);
         assert_eq!(numeric.features.tag_value_list(), &[("tnum".into(), 1)]);
         assert!(body.features.tag_value_list().is_empty());
     }

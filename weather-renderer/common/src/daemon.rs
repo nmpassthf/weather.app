@@ -142,6 +142,88 @@ impl DaemonSupervisor {
         self.probe_with_deadline(None).await
     }
 
+    /// Installs or updates the platform daemon service using the existing daemon CLI backends:
+    /// - Linux (`Ubuntu 22+`): `service install|reinstall systemd` (user scope).
+    /// - Windows (`Windows 10+`): `service install|reinstall windows --system` (SCM).
+    /// - macOS / other: rejected explicitly (macOS uses on-demand supervisor startup).
+    pub async fn install_service(&self) -> Result<String> {
+        if cfg!(target_os = "linux") {
+            let unit_exists = linux_user_systemd_unit_path().is_some_and(|p| p.is_file());
+            let subcmd = if unit_exists { "reinstall" } else { "install" };
+            let output = self
+                .run_service_subcommand(subcmd, "systemd", false)
+                .await?;
+            if output.status.success() {
+                return Ok(if unit_exists {
+                    "已更新并重启 systemd 用户级天气服务（weather-daemon.service）".into()
+                } else {
+                    "已安装并启动 systemd 用户级天气服务（weather-daemon.service）".into()
+                });
+            }
+            let detail = summarize_service_stderr(&output.stderr);
+            bail!("systemd 服务安装失败（{}）：{detail}", output.status);
+        }
+
+        if cfg!(windows) {
+            let first = self
+                .run_service_subcommand("install", "windows", true)
+                .await?;
+            if first.status.success() {
+                return Ok("已安装并启动 Windows 系统天气服务".into());
+            }
+            let first_err = String::from_utf8_lossy(&first.stderr);
+            let already_exists = first_err.contains("already exists")
+                || first_err.contains("已存在")
+                || first_err.contains("1073");
+            if already_exists {
+                let second = self
+                    .run_service_subcommand("reinstall", "windows", true)
+                    .await?;
+                if second.status.success() {
+                    return Ok("已更新并重启 Windows 系统天气服务".into());
+                }
+                let detail = summarize_service_stderr(&second.stderr);
+                bail!("Windows 服务重装失败：{detail}");
+            }
+            if first_err.contains("Access is denied")
+                || first_err.contains("拒绝访问")
+                || first_err.contains("os error 5")
+                || first_err.contains("Administrator")
+            {
+                bail!("安装 Windows 系统服务需要管理员权限，请以管理员身份运行应用后重试");
+            }
+            let detail = summarize_service_stderr(&first.stderr);
+            bail!("Windows 服务安装失败（{}）：{detail}", first.status);
+        }
+
+        bail!("当前平台（macOS）采用应用按需拉起守护进程模式，无需安装系统服务")
+    }
+
+    async fn run_service_subcommand(
+        &self,
+        action: &str,
+        backend: &str,
+        system_scope: bool,
+    ) -> Result<std::process::Output> {
+        let mut command = self.tokio_command();
+        command.arg("service").arg(action).arg(backend);
+        if system_scope {
+            command.arg("--system");
+        }
+        if let Some(config) = &self.config {
+            command.arg("--config").arg(config);
+        }
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true);
+        tokio::time::timeout(Duration::from_secs(20), command.output())
+            .await
+            .with_context(|| format!("服务安装命令执行超时（{}）", self.exe.display()))?
+            .map_err(|error| daemon_command_error(&self.exe, "install daemon service", error))
+    }
+
     async fn probe_before(&self, deadline: Instant) -> Result<DaemonProbe> {
         self.probe_with_deadline(Some(deadline)).await
     }
@@ -425,6 +507,33 @@ impl Drop for ForegroundDaemon {
         }
         let _ = self.child.wait();
     }
+}
+
+fn linux_user_systemd_unit_path() -> Option<PathBuf> {
+    let config_root = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    Some(
+        config_root
+            .join("systemd")
+            .join("user")
+            .join("weather-daemon.service"),
+    )
+}
+
+fn summarize_service_stderr(stderr: &[u8]) -> String {
+    let raw = String::from_utf8_lossy(stderr);
+    let trimmed = raw
+        .lines()
+        .map(str::trim)
+        .rfind(|line| !line.is_empty())
+        .unwrap_or("未返回错误详情");
+    let mut out: String = trimmed.chars().take(180).collect();
+    if out.is_empty() {
+        out = "未返回错误详情".into();
+    }
+    out
 }
 
 fn resolve_daemon_exe() -> Result<PathBuf> {

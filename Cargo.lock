@@ -8315,6 +8315,7 @@ dependencies = [
  "toml 0.8.23",
  "weather-gui-core",
  "weather-schema",
+ "windows-sys 0.61.2",
  "zeromq",
 ]
 

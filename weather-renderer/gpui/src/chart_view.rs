@@ -4,7 +4,10 @@ mod daily;
 mod recent;
 
 use chrono::{Datelike, Local};
-use gpui_kit::{base::plot::PathCache, component::ActiveTheme, component::tooltip::Tooltip};
+use gpui_kit::{
+    base::plot::PathCache,
+    component::{ActiveTheme, WindowExt as _, tooltip::Tooltip},
+};
 use gpui_kit::{prelude::*, *};
 use std::{
     cell::{Cell, RefCell},
@@ -12,8 +15,9 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use weather_gui_core::presentation::{
-    LocalCalendarDay, TemperaturePlotSample, multi_day_date_time_label,
+use weather_gui_core::{
+    AnimationSpeed,
+    presentation::{LocalCalendarDay, TemperaturePlotSample, multi_day_date_time_label},
 };
 use weather_schema::{DailyTemperaturePoint, PassedWeatherChart};
 
@@ -50,6 +54,8 @@ pub(crate) struct Charts {
     bounds: [Rc<Cell<Bounds<Pixels>>>; 2],
     loading: bool,
     closed: bool,
+    occluded: bool,
+    animation_speed: AnimationSpeed,
     hold: Option<Task<()>>,
     touch: ChartTouch,
     daily_extent: Option<chart_model::Extent>,
@@ -174,6 +180,95 @@ fn local_day() -> Option<LocalCalendarDay> {
     LocalCalendarDay::new(now.year(), now.month(), now.day())
 }
 
+fn has_daily_reading(point: &DailyTemperaturePoint) -> bool {
+    point.max_temperature.is_some_and(f64::is_finite)
+        || point.min_temperature.is_some_and(f64::is_finite)
+}
+
+/// Expands eligible daily rows into a true calendar-proportional timeline: if `N` calendar days
+/// are missing between two measured dates (`(d2 - d1).num_days() == N + 1`), inserts `N` calendar
+/// placeholder days (`max = None, min = None`) so the dashed gap spans the exact `N`-day width.
+fn daily_timeline_rows(raw_points: &[DailyTemperaturePoint]) -> Vec<DailyTemperaturePoint> {
+    let eligible = chart_model::daily_chart_rows(raw_points);
+    if eligible.len() <= 1 {
+        return eligible;
+    }
+    let mut timeline: Vec<DailyTemperaturePoint> = Vec::with_capacity(eligible.len());
+    for row in eligible {
+        if let Some(prev) = timeline.last()
+            && let (Ok(d1), Ok(d2)) = (
+                chrono::NaiveDate::parse_from_str(&prev.date, "%Y-%m-%d"),
+                chrono::NaiveDate::parse_from_str(&row.date, "%Y-%m-%d"),
+            )
+        {
+            let diff = (d2 - d1).num_days();
+            if (2..=366).contains(&diff) {
+                let gap_forecast = prev.forecast && row.forecast;
+                for step in 1..diff {
+                    if let Some(missing_date) = d1.checked_add_days(chrono::Days::new(step as u64))
+                    {
+                        timeline.push(DailyTemperaturePoint {
+                            date: missing_date.format("%Y-%m-%d").to_string(),
+                            max_temperature: None,
+                            min_temperature: None,
+                            forecast: gap_forecast,
+                        });
+                    }
+                }
+            }
+        }
+        timeline.push(row);
+    }
+    timeline
+}
+
+fn nearest_measured_index(rows: &[DailyTemperaturePoint], candidate: usize) -> Option<usize> {
+    if rows.is_empty() {
+        return None;
+    }
+    let idx = candidate.min(rows.len() - 1);
+    if has_daily_reading(&rows[idx]) {
+        return Some(idx);
+    }
+    for offset in 1..rows.len() {
+        if let Some(left) = idx.checked_sub(offset)
+            && has_daily_reading(&rows[left])
+        {
+            return Some(left);
+        }
+        let right = idx + offset;
+        if right < rows.len() && has_daily_reading(&rows[right]) {
+            return Some(right);
+        }
+    }
+    None
+}
+
+fn step_measured_daily_index(
+    key: &str,
+    selected: Option<usize>,
+    rows: &[DailyTemperaturePoint],
+) -> Option<usize> {
+    if rows.is_empty() {
+        return None;
+    }
+    let current =
+        nearest_measured_index(rows, selected.unwrap_or(rows.len() - 1).min(rows.len() - 1))?;
+    match key {
+        "left" => (0..current)
+            .rev()
+            .find(|&i| has_daily_reading(&rows[i]))
+            .or(Some(current)),
+        "right" => ((current + 1)..rows.len())
+            .find(|&i| has_daily_reading(&rows[i]))
+            .or(Some(current)),
+        "home" => (0..rows.len()).find(|&i| has_daily_reading(&rows[i])),
+        "end" => (0..rows.len()).rev().find(|&i| has_daily_reading(&rows[i])),
+        "enter" | "space" | " " => Some(current),
+        _ => None,
+    }
+}
+
 impl Charts {
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
@@ -191,6 +286,8 @@ impl Charts {
             bounds: std::array::from_fn(|_| Rc::new(Cell::new(Bounds::default()))),
             loading: true,
             closed: false,
+            occluded: false,
+            animation_speed: AnimationSpeed::Standard,
             hold: None,
             touch: ChartTouch::default(),
             daily_extent: None,
@@ -202,7 +299,29 @@ impl Charts {
         }
     }
 
+    pub fn set_occluded(&mut self, occluded: bool, cx: &mut Context<Self>) {
+        if self.occluded == occluded {
+            return;
+        }
+        self.occluded = occluded;
+        if occluded {
+            self.hold = None;
+            self.touch.clear();
+            let mut changed = self.daily_inspector.hide();
+            if self.recent_selected.take().is_some() {
+                changed = true;
+            }
+            if changed {
+                cx.notify();
+            }
+        }
+    }
+
     pub fn sync(&mut self, display: &DisplayState, cx: &mut Context<Self>) {
+        self.animation_speed = display.animation_speed;
+        if self.animation_speed.is_disabled() {
+            self.viewport_motion = None;
+        }
         let history_changed = self.history.station != display.history.station
             || self.history.generation != display.history.generation;
         if history_changed {
@@ -212,9 +331,9 @@ impl Charts {
             self.hold = None;
             self.touch.clear();
         }
+        let width = self.daily_width();
         if !Arc::ptr_eq(&self.history.points, &display.history.points) {
-            self.viewport_motion = None;
-            self.daily_rows = Arc::new(chart_model::daily_chart_rows(&display.history.points));
+            self.daily_rows = Arc::new(daily_timeline_rows(&display.history.points));
             self.daily_extent = chart_model::Extent::from_values(
                 self.daily_rows
                     .iter()
@@ -222,17 +341,18 @@ impl Charts {
                     .flatten(),
             );
             self.forecast_boundary = self.daily_rows.iter().position(|p| p.forecast);
+            // Preserve in-flight right-anchored zoom animation across pagination prepends:
+            // `Viewport` anchors by ISO date string so `from` shifts seamlessly with prepended days.
+            if let Some((from, _)) = &mut self.viewport_motion {
+                from.clamp(&self.daily_rows, width);
+            }
         }
         self.daily_entrance
             .borrow_mut()
             .sync(&self.history, &display.history);
         self.daily_inspector.sync(&self.daily_rows);
-        self.viewport.sync_history(
-            &self.history,
-            &display.history,
-            &self.daily_rows,
-            self.daily_width(),
-        );
+        self.viewport
+            .sync_history(&self.history, &display.history, &self.daily_rows, width);
         self.history = display.history.clone();
         let (rows_changed, cancel_hold) = self.recent_state.sync_inspection(
             display,
@@ -346,12 +466,21 @@ impl Charts {
         if width > 0. { width } else { 320. }
     }
 
-    fn presented_viewport(&self) -> Viewport {
+    fn motion_duration_secs(&self, base_secs: f32) -> f32 {
+        self.animation_speed.scale_secs(base_secs)
+    }
+
+    fn presented_viewport(&self) -> (Viewport, bool) {
         let Some((from, started)) = &self.viewport_motion else {
-            return self.viewport.clone();
+            return (self.viewport.clone(), false);
         };
-        let progress = (started.elapsed().as_secs_f32() / 0.22).min(1.);
-        let progress = 1. - (1. - progress).powi(3);
+        let dur = self.motion_duration_secs(0.22);
+        if dur <= 0. {
+            return (self.viewport.clone(), false);
+        }
+        let raw_progress = (started.elapsed().as_secs_f32() / dur).min(1.);
+        let running = raw_progress < 1.;
+        let progress = 1. - (1. - raw_progress).powi(3);
         let width = self.daily_width();
         let mut view = self.viewport.clone();
         view.intervals = from.intervals + (self.viewport.intervals - from.intervals) * progress;
@@ -373,14 +502,15 @@ impl Charts {
                 + (self.viewport.start(&self.daily_rows) - from.start(&self.daily_rows)) * progress
         };
         view.set(&self.daily_rows, start, width);
-        view
+        (view, running)
     }
 
     fn zoom_daily(&mut self, input: DailyZoom, cx: &mut Context<Self>) {
-        let from = self.presented_viewport();
+        let (from, _) = self.presented_viewport();
         self.viewport
             .zoom(&self.daily_rows, self.daily_width(), input);
-        self.viewport_motion = Some((from, Instant::now()));
+        self.viewport_motion =
+            (!self.animation_speed.is_disabled()).then(|| (from, Instant::now()));
         self.reach_past(None, cx);
     }
 
@@ -388,18 +518,20 @@ impl Charts {
         if self.daily_rows.is_empty() {
             return;
         }
-        let from = self.presented_viewport();
+        let (from, _) = self.presented_viewport();
         self.viewport = Viewport::default();
         self.viewport
             .initialize(&self.daily_rows, self.daily_width());
-        self.viewport_motion = Some((from, Instant::now()));
+        self.viewport_motion =
+            (!self.animation_speed.is_disabled()).then(|| (from, Instant::now()));
     }
 
     fn pan_daily(&mut self, delta: f32, smooth: bool) {
-        let from = self.presented_viewport();
+        let (from, _) = self.presented_viewport();
         self.viewport
             .pan(&self.daily_rows, delta, self.daily_width());
-        self.viewport_motion = smooth.then(|| (from, Instant::now()));
+        self.viewport_motion =
+            (smooth && !self.animation_speed.is_disabled()).then(|| (from, Instant::now()));
     }
 
     fn reach_past(&self, horizontal_input: Option<f32>, cx: &mut Context<Self>) {
@@ -416,11 +548,15 @@ impl Charts {
     }
 
     fn pointer(&mut self, daily: bool, position: Point<Pixels>, cx: &mut Context<Self>) {
+        if self.occluded {
+            return;
+        }
+        let (vp, _) = self.presented_viewport();
         if let Some(selection) = pointer_selection_rows(
             position,
             self.bounds[usize::from(daily)].get(),
             daily,
-            &self.presented_viewport(),
+            &vp,
             &self.daily_rows,
             self.recent.len(),
         ) {
@@ -517,16 +653,12 @@ impl Charts {
         let points = self.daily_rows.clone();
         let recent = self.recent.clone();
         let samples = self.samples.clone();
-        let viewport = if cx.reduce_motion() {
-            self.viewport.clone()
+        let motion_disabled = cx.reduce_motion() || self.animation_speed.is_disabled();
+        let (viewport, moving) = if motion_disabled {
+            (self.viewport.clone(), false)
         } else {
             self.presented_viewport()
         };
-        let moving = self
-            .viewport_motion
-            .as_ref()
-            .is_some_and(|(_, started)| started.elapsed().as_millis() < 220)
-            && !cx.reduce_motion();
         let start = if daily { viewport.start(&points) } else { 0. };
         let intervals = if daily {
             viewport.intervals.max(1.)
@@ -597,7 +729,7 @@ impl Charts {
                 });
                 let entrance = effects.as_ref().map(|effects| {
                     effects.update(cx, |effects, cx| {
-                        effects.sample(cx.background_executor().now(), cx.reduce_motion())
+                        effects.sample(cx.background_executor().now(), motion_disabled)
                     })
                 });
                 if entrance.is_some_and(|e| e.running) {
@@ -609,7 +741,7 @@ impl Charts {
                         let (opacity, running) = effects.inspector.sample(
                             selected,
                             cx.background_executor().now(),
-                            cx.reduce_motion(),
+                            motion_disabled,
                         );
                         if running {
                             window.request_animation_frame();
@@ -667,7 +799,7 @@ impl Charts {
                         &daily_rows,
                         extent,
                         cx.background_executor().now(),
-                        cx.reduce_motion(),
+                        motion_disabled,
                     );
                     if frame.running {
                         window.request_animation_frame();
@@ -680,7 +812,7 @@ impl Charts {
                     let (opacity, running) = fade.sample(
                         selected.and_then(|i| daily_rows.get(i)),
                         cx.background_executor().now(),
-                        cx.reduce_motion(),
+                        motion_disabled,
                     );
                     if running {
                         window.request_animation_frame();
@@ -841,10 +973,17 @@ impl Charts {
                     }),
                 )
             })
-            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
+            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, window, cx| {
+                if window.has_active_dialog(cx) {
+                    this.set_occluded(true, cx);
+                    return;
+                }
                 this.pointer(daily, e.position, cx)
             }))
             .on_hover(cx.listener(move |this, hovered, window, cx| {
+                if this.occluded || window.has_active_dialog(cx) {
+                    return;
+                }
                 if daily {
                     if this
                         .daily_inspector
@@ -859,18 +998,22 @@ impl Charts {
             }))
             .when(daily, |d| {
                 d.on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
+                    if this.occluded || window.has_active_dialog(cx) {
+                        return;
+                    }
                     this.focus[slot].focus(window, cx);
                     this.daily_focus_changed(true, false, cx);
                     this.pointer(daily, e.position(), cx);
                 }))
             })
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| {
-                let active = if daily {
-                    this.daily_inspector.active_index(&this.daily_rows)
+                let next_idx = if daily {
+                    let active = this.daily_inspector.active_index(&this.daily_rows);
+                    step_measured_daily_index(&e.keystroke.key, active, &this.daily_rows)
                 } else {
-                    this.index(false)
+                    key_index(&e.keystroke.key, this.index(false), this.len(false))
                 };
-                if let Some(i) = key_index(&e.keystroke.key, active, this.len(daily)) {
+                if let Some(i) = next_idx {
                     this.select(daily, i, cx);
                     if daily {
                         this.viewport
@@ -946,13 +1089,14 @@ fn pointer_selection_rows(
         viewport.intervals,
         rows.len(),
     );
-    let index = hit(
+    let raw_index = hit(
         f32::from(position.x - bounds.left()),
         f32::from(bounds.size.width),
         start,
         intervals,
         len,
     )?;
+    let index = nearest_measured_index(rows, raw_index)?;
     let geometry = PlotGeometry {
         bounds,
         start,
@@ -1349,9 +1493,55 @@ impl Render for Charts {
 
 #[cfg(test)]
 mod tests {
-    use super::{History, Viewport, history_boundary_request, pointer_selection_rows};
+    use super::{
+        History, Viewport, daily_timeline_rows, has_daily_reading, history_boundary_request,
+        pointer_selection_rows, step_measured_daily_index,
+    };
     use gpui_kit::{Bounds, point, px, size};
     use weather_schema::DailyTemperaturePoint;
+
+    #[test]
+    fn missing_calendar_days_expand_proportionally_instead_of_single_fixed_slot() {
+        let raw = vec![
+            DailyTemperaturePoint {
+                date: "2026-11-20".into(),
+                max_temperature: Some(16.),
+                min_temperature: Some(6.),
+                forecast: false,
+            },
+            // Missing 3 full days: Nov 21, Nov 22, Nov 23
+            DailyTemperaturePoint {
+                date: "2026-11-24".into(),
+                max_temperature: Some(12.),
+                min_temperature: Some(2.),
+                forecast: false,
+            },
+        ];
+        let timeline = daily_timeline_rows(&raw);
+        assert_eq!(
+            timeline.len(),
+            5,
+            "missing 3 days between Nov 20 and Nov 24 must occupy 5 calendar slots (indices 0..=4)"
+        );
+        assert_eq!(timeline[0].date, "2026-11-20");
+        assert!(has_daily_reading(&timeline[0]));
+        for (idx, expected) in [(1, "2026-11-21"), (2, "2026-11-22"), (3, "2026-11-23")] {
+            assert_eq!(timeline[idx].date, expected);
+            assert!(!has_daily_reading(&timeline[idx]));
+        }
+        assert_eq!(timeline[4].date, "2026-11-24");
+        assert!(has_daily_reading(&timeline[4]));
+
+        // Keyboard stepping skips unmeasured gap placeholders cleanly
+        assert_eq!(
+            step_measured_daily_index("left", Some(4), &timeline),
+            Some(0)
+        );
+        assert_eq!(
+            step_measured_daily_index("right", Some(0), &timeline),
+            Some(4)
+        );
+    }
 
     #[test]
     fn boundary_pagination_triggers_near_left_edge_and_retries_only_on_explicit_slide() {

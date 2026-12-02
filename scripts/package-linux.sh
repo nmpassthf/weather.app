@@ -33,6 +33,7 @@ Categories=Utility;
 Terminal=false
 DESKTOP
 cp "$repository_root/LICENSE" "$root/usr/share/doc/weather/LICENSE"
+cp "$repository_root/3rdparty/THIRD_PARTY_NOTICES.txt" "$root/usr/share/doc/weather/THIRD_PARTY_NOTICES.txt"
 cp "$root/usr/share/applications/dev.weather.desktop.desktop" "$root/weather.desktop"
 cp "$root/usr/share/icons/hicolor/256x256/apps/weather.png" "$root/weather.png"
 cat > "$root/AppRun" <<'APPRUN'

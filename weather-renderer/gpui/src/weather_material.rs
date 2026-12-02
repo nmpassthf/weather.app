@@ -1,5 +1,6 @@
 //! Multi-layered atmospheric sky wash with horizon light blooms and ordered anti-banding dither.
-//! Cached offscreen per quantized geometry/theme/atmosphere with deterministic GPU atlas release.
+//! Computed analytically in sRGB without inline SVG markup, cached offscreen per quantized
+//! geometry/theme/atmosphere with deterministic GPU atlas release.
 use crate::style::Palette;
 use gpui_kit::{prelude::*, *};
 use std::sync::Arc;
@@ -19,8 +20,6 @@ struct Key {
 
 impl Key {
     fn new(width: f32, height: f32, scale: f32, p: Palette) -> Self {
-        // Quantize container dimensions so live window resizing stays silky-smooth
-        // without re-rasterizing on every single sub-pixel step.
         let qw = ((width / 16.).ceil() as u32 * 16).max(16);
         let qh = ((height / 16.).ceil() as u32 * 16).max(16);
         Self {
@@ -118,121 +117,147 @@ pub(crate) fn atmosphere(palette: Palette) -> impl IntoElement {
     .size_full()
 }
 
-fn css_rgb(color: Hsla) -> String {
-    let c: Rgba = color.into();
-    format!(
-        "rgb({:.4}%,{:.4}%,{:.4}%)",
-        c.r * 100.,
-        c.g * 100.,
-        c.b * 100.
-    )
+#[inline]
+fn lerp_rgb(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
 }
 
-fn stop(offset: f32, c: Hsla) -> String {
-    format!(
-        r#"<stop offset="{offset}" stop-color="{}" stop-opacity="{}"/>"#,
-        css_rgb(c),
-        c.a
-    )
+#[inline]
+fn blend_over(dst: [f32; 3], src: [f32; 3], alpha: f32) -> [f32; 3] {
+    let a = alpha.clamp(0., 1.);
+    [
+        dst[0] * (1. - a) + src[0] * a,
+        dst[1] * (1. - a) + src[1] * a,
+        dst[2] * (1. - a) + src[2] * a,
+    ]
 }
 
-fn svg(key: Key) -> String {
-    let w = key.width as f32;
-    let h = key.height as f32;
-    let mut defs = String::new();
-    let x1 = w * 0.14;
-    let x2 = w * 0.86;
-    defs.push_str(&format!(
-        r#"<linearGradient id="sky" x1="{x1}" y1="0" x2="{x2}" y2="{h}" gradientUnits="userSpaceOnUse">{}{}{}</linearGradient>"#,
-        stop(0.0, key.sky_top),
-        stop(0.54, key.sky_mid),
-        stop(1.0, key.sky_horizon),
-    ));
-    let cx1 = w * 0.78;
-    let cy1 = h * 0.15;
-    let r1 = w.max(h) * 0.64;
-    defs.push_str(&format!(
-        r#"<radialGradient id="bloom" cx="{cx1}" cy="{cy1}" r="{r1}" gradientUnits="userSpaceOnUse">{}{}{}</radialGradient>"#,
-        stop(0.0, key.sky_glow),
-        stop(0.52, key.sky_glow.opacity(key.sky_glow.a * 0.38)),
-        stop(1.0, key.sky_glow.opacity(0.0)),
-    ));
-    let cx2 = w * 0.22;
-    let cy2 = h * 0.86;
-    let r2 = w.max(h) * 0.58;
-    defs.push_str(&format!(
-        r#"<radialGradient id="horizon-bloom" cx="{cx2}" cy="{cy2}" r="{r2}" gradientUnits="userSpaceOnUse">{}{}{}</radialGradient>"#,
-        stop(0.0, key.sky_secondary_glow),
-        stop(0.55, key.sky_secondary_glow.opacity(key.sky_secondary_glow.a * 0.36)),
-        stop(1.0, key.sky_secondary_glow.opacity(0.0)),
-    ));
-    let veil_color = if key.dark {
-        Hsla::from(rgb(0xFFFFFF)).opacity(0.032)
+fn to_rgb(c: Hsla) -> ([f32; 3], f32) {
+    let r: Rgba = c.into();
+    ([r.r, r.g, r.b], r.a)
+}
+
+fn radial_weight(dist_norm: f32, mid_stop: f32, mid_scale: f32) -> f32 {
+    if dist_norm >= 1.0 {
+        0.0
+    } else if dist_norm <= mid_stop {
+        let u = dist_norm / mid_stop.max(1e-4);
+        1.0 + (mid_scale - 1.0) * u
     } else {
-        Hsla::from(rgb(0xFFFFFF)).opacity(0.36)
-    };
-    defs.push_str(&format!(
-        r#"<linearGradient id="veil" x1="0" y1="0" x2="{w}" y2="{}" gradientUnits="userSpaceOnUse">{}{}</linearGradient>"#,
-        h * 0.55,
-        stop(0.0, veil_color),
-        stop(1.0, veil_color.opacity(0.0)),
-    ));
-    let arc_y = h * 0.34;
-    let arc_ctrl = h * 0.16;
-    let body = format!(
-        r#"<rect width="{w}" height="{h}" fill="url(#sky)"/><rect width="{w}" height="{h}" fill="url(#bloom)"/><rect width="{w}" height="{h}" fill="url(#horizon-bloom)"/><path d="M 0 {arc_y} Q {} {arc_ctrl} {w} {} L {w} 0 L 0 0 Z" fill="url(#veil)"/>"#,
-        w * 0.52,
-        h * 0.24,
-    );
-    format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><defs>{defs}</defs>{body}</svg>"#
-    )
+        let u = (dist_norm - mid_stop) / (1.0 - mid_stop).max(1e-4);
+        mid_scale * (1.0 - u)
+    }
 }
 
 fn raster(key: Key) -> Result<Arc<RenderImage>> {
     let scale = key.scale_f32();
-    // Smooth gradients need no high-DPI oversampling; 0.5x physical saves 4x atlas memory.
+    // Smooth atmospheric washes need no high-DPI oversampling; 0.5x physical saves 4x atlas memory.
     let render_scale = (scale * 0.5).clamp(0.5, 1.0);
-    let physical_width = (key.width as f32 * render_scale).ceil() as u32;
-    let physical_height = (key.height as f32 * render_scale).ceil() as u32;
+    let pw = (key.width as f32 * render_scale).ceil() as u32;
+    let ph = (key.height as f32 * render_scale).ceil() as u32;
     anyhow::ensure!(
-        physical_width > 0
-            && physical_height > 0
-            && physical_width <= 8192
-            && physical_height <= 8192
-            && u64::from(physical_width) * u64::from(physical_height) <= 16 * 1024 * 1024,
+        pw > 0 && ph > 0 && pw <= 8192 && ph <= 8192 && u64::from(pw) * u64::from(ph) <= 16_777_216,
         "material exceeds pixel budget"
     );
-    let mut options = resvg::usvg::Options::default();
-    options.image_href_resolver.resolve_data = Box::new(|_, _, _| None);
-    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
-    let tree = resvg::usvg::Tree::from_str(&svg(key), &options)?;
-    let mut pixmap = resvg::tiny_skia::Pixmap::new(physical_width, physical_height)
-        .ok_or_else(|| anyhow::anyhow!("material allocation failed"))?;
-    resvg::render(
-        &tree,
-        resvg::tiny_skia::Transform::from_scale(render_scale, render_scale),
-        &mut pixmap.as_mut(),
-    );
+
+    let w = pw as f32;
+    let h = ph as f32;
+    let (top_rgb, _) = to_rgb(key.sky_top);
+    let (mid_rgb, _) = to_rgb(key.sky_mid);
+    let (hor_rgb, _) = to_rgb(key.sky_horizon);
+    let (glow_rgb, glow_a) = to_rgb(key.sky_glow);
+    let (sec_rgb, sec_a) = to_rgb(key.sky_secondary_glow);
+    let veil_a = if key.dark { 0.032 } else { 0.36 };
+
+    // Linear gradient axis from (0.14w, 0) -> (0.86w, h)
+    let gx1 = w * 0.14;
+    let gdx = w * 0.72;
+    let gdy = h;
+    let glen2 = (gdx * gdx + gdy * gdy).max(1.);
+
+    // Radial bloom 1: upper-right celestial light
+    let cx1 = w * 0.78;
+    let cy1 = h * 0.15;
+    let inv_r1 = 1.0 / (w.max(h) * 0.64).max(1.);
+
+    // Radial bloom 2: lower-left horizon scatter
+    let cx2 = w * 0.22;
+    let cy2 = h * 0.86;
+    let inv_r2 = 1.0 / (w.max(h) * 0.58).max(1.);
+
+    // Upper veil axis from (0, 0) -> (w, 0.55h)
+    let vdx = w;
+    let vdy = h * 0.55;
+    let vlen2 = (vdx * vdx + vdy * vdy).max(1.);
+
     const BAYER_4X4: [[i16; 4]; 4] = [
         [-7, 1, -5, 3],
         [5, -3, 7, -1],
         [-4, 4, -6, 2],
         [8, 0, 6, -2],
     ];
-    let pw = physical_width as usize;
-    let mut data = pixmap.take();
-    for (idx, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-        if pixel[3] != 0 {
-            let noise = BAYER_4X4[(idx / pw) & 3][(idx % pw) & 3];
-            for c in 0..3 {
-                let unpremul = (u32::from(pixel[c]) * 255 / u32::from(pixel[3])).min(255) as i16;
-                pixel[c] = (unpremul + (noise >> 3)).clamp(0, 255) as u8;
+
+    let pw_usize = pw as usize;
+    let mut data = vec![0u8; pw_usize * (ph as usize) * 4];
+    for y in 0..ph {
+        let yf = y as f32 + 0.5;
+        let bayer_row = BAYER_4X4[(y as usize) & 3];
+        for x in 0..pw {
+            let xf = x as f32 + 0.5;
+            let u = xf / w;
+
+            // 1. Three-stop linear sky gradient
+            let t_sky = (((xf - gx1) * gdx + yf * gdy) / glen2).clamp(0., 1.);
+            let mut rgb = if t_sky <= 0.54 {
+                lerp_rgb(top_rgb, mid_rgb, t_sky / 0.54)
+            } else {
+                lerp_rgb(mid_rgb, hor_rgb, (t_sky - 0.54) / 0.46)
+            };
+
+            // 2. Primary upper-right bloom
+            let d1 = ((xf - cx1).hypot(yf - cy1)) * inv_r1;
+            let w1 = radial_weight(d1, 0.52, 0.38) * glow_a;
+            if w1 > 0. {
+                rgb = blend_over(rgb, glow_rgb, w1);
             }
+
+            // 3. Secondary lower-left horizon bloom
+            let d2 = ((xf - cx2).hypot(yf - cy2)) * inv_r2;
+            let w2 = radial_weight(d2, 0.55, 0.36) * sec_a;
+            if w2 > 0. {
+                rgb = blend_over(rgb, sec_rgb, w2);
+            }
+
+            // 4. Curved upper atmospheric veil: Q (0.52w, 0.16h) -> (w, 0.24h)
+            let omt = 1. - u;
+            let curve_y = h * (omt * omt * 0.34 + 2. * omt * u * 0.16 + u * u * 0.24);
+            if yf <= curve_y {
+                let edge_aa = ((curve_y - yf) * 0.75).clamp(0., 1.);
+                let tv = ((xf * vdx + yf * vdy) / vlen2).clamp(0., 1.);
+                let va = veil_a * (1. - tv) * edge_aa;
+                if va > 0. {
+                    rgb = blend_over(rgb, [1., 1., 1.], va);
+                }
+            }
+
+            // 5. Ordered 4×4 Bayer anti-banding dither + BGRA output for GPUI
+            let noise = bayer_row[(x as usize) & 3] >> 3;
+            let r8 = ((rgb[0] * 255.).round() as i16 + noise).clamp(0, 255) as u8;
+            let g8 = ((rgb[1] * 255.).round() as i16 + noise).clamp(0, 255) as u8;
+            let b8 = ((rgb[2] * 255.).round() as i16 + noise).clamp(0, 255) as u8;
+            let base = ((y as usize) * pw_usize + (x as usize)) * 4;
+            data[base] = b8;
+            data[base + 1] = g8;
+            data[base + 2] = r8;
+            data[base + 3] = 255;
         }
-        pixel.swap(0, 2);
     }
-    let image = image::RgbaImage::from_raw(physical_width, physical_height, data)
+
+    let image = image::RgbaImage::from_raw(pw, ph, data)
         .ok_or_else(|| anyhow::anyhow!("material buffer invalid"))?;
     Ok(Arc::new(RenderImage::new(smallvec::smallvec![
         image::Frame::new(image)

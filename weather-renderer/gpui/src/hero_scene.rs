@@ -4,7 +4,10 @@ use crate::style::{Palette, mix};
 use gpui_kit::{prelude::*, *};
 use std::f32::consts::{PI, TAU};
 use std::time::{Duration, Instant};
-use weather_gui_core::presentation::weather::{WeatherAtmosphere, weather_atmosphere};
+use weather_gui_core::{
+    AnimationSpeed,
+    presentation::weather::{WeatherAtmosphere, weather_atmosphere},
+};
 
 struct SceneState {
     origin: Instant,
@@ -29,15 +32,19 @@ impl SceneState {
         self.impulse_at = Some(Instant::now());
     }
 
-    fn impulse(&self, now: Instant) -> (f32, bool) {
+    fn impulse(&self, now: Instant, speed: AnimationSpeed) -> (f32, bool) {
         let Some(at) = self.impulse_at else {
             return (0., false);
         };
+        let dur = speed.scale_secs(0.72);
+        if dur <= 0. {
+            return (0., false);
+        }
         let elapsed = now.saturating_duration_since(at).as_secs_f32();
-        if elapsed >= 0.72 {
+        if elapsed >= dur {
             (0., false)
         } else {
-            let p = elapsed / 0.72;
+            let p = elapsed / dur;
             // Smooth bell impulse: rises swiftly over first 25%, settles gently
             let bell = (p * PI).sin() * (1. - p * 0.45);
             (bell.clamp(0., 1.), true)
@@ -49,6 +56,7 @@ pub(crate) fn render(
     description: Option<&str>,
     side: f32,
     palette: Palette,
+    speed: AnimationSpeed,
     window: &mut Window,
     cx: &mut App,
 ) -> impl IntoElement {
@@ -58,7 +66,8 @@ pub(crate) fn render(
     });
 
     let now = Instant::now();
-    let reduced = cx.reduce_motion();
+    let reduced = cx.reduce_motion() || speed.is_disabled();
+    let speed_factor = speed.speed_factor();
     let (elapsed, hovered, pressed, impulse, impulse_running) = state.update(cx, |s, _| {
         if s.last_atmosphere != atmosphere {
             s.last_atmosphere = atmosphere;
@@ -66,12 +75,16 @@ pub(crate) fn render(
                 s.trigger_impulse();
             }
         }
-        let (imp, running) = if reduced { (0., false) } else { s.impulse(now) };
+        let (imp, running) = if reduced {
+            (0., false)
+        } else {
+            s.impulse(now, speed)
+        };
         (
             if reduced {
                 0.
             } else {
-                now.saturating_duration_since(s.origin).as_secs_f32()
+                now.saturating_duration_since(s.origin).as_secs_f32() * speed_factor
             },
             s.hovered,
             s.pressed,
@@ -80,9 +93,11 @@ pub(crate) fn render(
         )
     });
 
-    let spring_cfg = gpui_kit::base::motion::Spring::new(Duration::from_millis(260))
-        .with_damping(0.78)
-        .with_epsilon(0.002);
+    let spring_cfg =
+        gpui_kit::base::motion::Spring::new(speed.scale_duration(Duration::from_millis(260)))
+            .with_damping(0.78)
+            .with_epsilon(0.002)
+            .with_travel(!reduced);
     let hover_t = gpui_kit::base::motion::spring(
         "hero-weather-hover",
         if hovered { 1.0_f32 } else { 0.0_f32 },
@@ -93,7 +108,9 @@ pub(crate) fn render(
     let press_t = gpui_kit::base::motion::spring(
         "hero-weather-press",
         if pressed { 1.0_f32 } else { 0.0_f32 },
-        gpui_kit::base::motion::Spring::new(Duration::from_millis(160)).with_epsilon(0.002),
+        gpui_kit::base::motion::Spring::new(speed.scale_duration(Duration::from_millis(160)))
+            .with_epsilon(0.002)
+            .with_travel(!reduced),
         window,
         cx,
     );

@@ -1,35 +1,71 @@
-//! Project artwork comes from the shared files used by platform packaging.
-//! Kit owns component icons; fonts remain platform-provided, not embedded here.
+//! Project artwork comes from the shared files in `gui-assets/` and standalone vector
+//! files in `assets/`; embedded open-source fonts are registered separately in `fonts.rs`.
 use gpui_kit::{AssetSource, Result, SharedString};
 use std::borrow::Cow;
 
 pub(crate) const LOGO: &str = "weather/brand/logo.svg";
 pub(crate) const EMPTY: &str = "weather/illustrations/empty-stations.svg";
 const PROJECT: &[(&str, &[u8])] = &[
-    (EMPTY, include_bytes!("../../gui-assets/illustrations/empty-stations.svg")),
-    ("assets/weather/clear.svg", include_bytes!("../../gui-assets/weather/clear.svg")),
-    ("assets/weather/cloudy.svg", include_bytes!("../../gui-assets/weather/cloudy.svg")),
-    ("assets/weather/rain.svg", include_bytes!("../../gui-assets/weather/rain.svg")),
-    ("assets/weather/storm.svg", include_bytes!("../../gui-assets/weather/storm.svg")),
-    ("assets/weather/snow.svg", include_bytes!("../../gui-assets/weather/snow.svg")),
-    ("assets/weather/fog.svg", include_bytes!("../../gui-assets/weather/fog.svg")),
-    ("assets/weather/unknown.svg", include_bytes!("../../gui-assets/weather/unknown.svg")),
-    ("weather/ui/theme.svg", br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.25" />
-        <path d="M12 3.75a8.25 8.25 0 0 0 0 16.5Z" fill="currentColor" stroke="none" opacity="0.28" /></svg>"##),
-    ("weather/ui/more.svg", br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.35" fill="currentColor" stroke="none" />
-        <circle cx="12" cy="12" r="1.35" fill="currentColor" stroke="none" />
-        <circle cx="18.5" cy="12" r="1.35" fill="currentColor" stroke="none" /></svg>"##),
-    ("weather/ui/plus.svg", br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.25v13.5M5.25 12h13.5" /></svg>"##),
-    ("weather/ui/refresh.svg", br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.25 8.5V4.25M19.25 8.5H15" />
-        <path d="M19 8.25a7.75 7.75 0 1 0 .35 6.9" /></svg>"##),
-    ("weather/ui/warning.svg", br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.55 4.35 2.8 18.15a1.65 1.65 0 0 0 1.45 2.45h15.5a1.65 1.65 0 0 0 1.45-2.45L13.45 4.35a1.67 1.67 0 0 0-2.9 0Z" />
-        <path d="M12 9v5.1" />
-        <circle cx="12" cy="17.45" r="1" fill="currentColor" stroke="none" /></svg>"##),
-    ("weather/ui/comfort.svg", br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" />
-        <path d="M8.5 10h.01M15.5 10h.01M8.5 14.2c1 1.15 2.17 1.72 3.5 1.72s2.5-.57 3.5-1.72" /></svg>"##),
-    ("weather/ui/air.svg", br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9.25h10.1a2.3 2.3 0 1 0-2.3-2.3" />
-        <path d="M4.5 13.1h13a2.3 2.3 0 1 1-2.3 2.3" />
-        <path d="M4.5 16.95h6.2" /></svg>"##),
+    (
+        EMPTY,
+        include_bytes!("../../gui-assets/illustrations/empty-stations.svg"),
+    ),
+    (
+        "assets/weather/clear.svg",
+        include_bytes!("../../gui-assets/weather/clear.svg"),
+    ),
+    (
+        "assets/weather/cloudy.svg",
+        include_bytes!("../../gui-assets/weather/cloudy.svg"),
+    ),
+    (
+        "assets/weather/rain.svg",
+        include_bytes!("../../gui-assets/weather/rain.svg"),
+    ),
+    (
+        "assets/weather/storm.svg",
+        include_bytes!("../../gui-assets/weather/storm.svg"),
+    ),
+    (
+        "assets/weather/snow.svg",
+        include_bytes!("../../gui-assets/weather/snow.svg"),
+    ),
+    (
+        "assets/weather/fog.svg",
+        include_bytes!("../../gui-assets/weather/fog.svg"),
+    ),
+    (
+        "assets/weather/unknown.svg",
+        include_bytes!("../../gui-assets/weather/unknown.svg"),
+    ),
+    (
+        "weather/ui/theme.svg",
+        include_bytes!("../../../assets/ui/theme.svg"),
+    ),
+    (
+        "weather/ui/more.svg",
+        include_bytes!("../../../assets/ui/more.svg"),
+    ),
+    (
+        "weather/ui/plus.svg",
+        include_bytes!("../../../assets/ui/plus.svg"),
+    ),
+    (
+        "weather/ui/refresh.svg",
+        include_bytes!("../../../assets/ui/refresh.svg"),
+    ),
+    (
+        "weather/ui/warning.svg",
+        include_bytes!("../../../assets/ui/warning.svg"),
+    ),
+    (
+        "weather/ui/comfort.svg",
+        include_bytes!("../../../assets/ui/comfort.svg"),
+    ),
+    (
+        "weather/ui/air.svg",
+        include_bytes!("../../../assets/ui/air.svg"),
+    ),
     (LOGO, include_bytes!("../../gui-assets/brand/logo.svg")),
     // Keep the existing public asset key for compatibility.
     (

@@ -266,77 +266,151 @@ impl Preview {
                     )
                 },
             )
-            // 2. Appearance Group (Segmented Theme Control)
+            // 2. Appearance Group (Segmented Theme Control + Animation Speed Factor)
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child(label("外观", 11.5, 600.).px(px(4.)).text_color(p.muted))
+                    .child(label("外观与动效", 11.5, 600.).px(px(4.)).text_color(p.muted))
                     .child(
-                        group_box().child(
-                            div()
-                                .px(px(14.))
-                                .py(px(10.))
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .gap(px(12.))
-                                .child(label("界面主题", 13., 520.).text_color(p.text))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(2.))
-                                        .p(px(3.))
-                                        .rounded(px(9.))
-                                        .bg(p.fill_subtle)
-                                        .border_1()
-                                        .border_color(p.border)
-                                        .children(
-                                            [
-                                                (ThemePreference::System, "跟随系统", "sun-moon"),
-                                                (ThemePreference::Light, "浅色", "sun"),
-                                                (ThemePreference::Dark, "深色", "moon"),
-                                            ]
-                                            .into_iter()
-                                            .enumerate()
-                                            .map(|(idx, (pref, text_lbl, icon_name))| {
-                                                let active = self.display.theme == pref;
-                                                tactile_button(
-                                                    ("theme-seg", idx),
-                                                    if active {
-                                                        ControlVariant::Primary
-                                                    } else {
-                                                        ControlVariant::Ghost
-                                                    },
-                                                    p,
-                                                    window,
-                                                    cx,
+                        group_box()
+                            .child(
+                                div()
+                                    .px(px(14.))
+                                    .py(px(10.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(12.))
+                                    .child(label("界面主题", 13., 520.).text_color(p.text))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(2.))
+                                            .p(px(3.))
+                                            .rounded(px(9.))
+                                            .bg(p.fill_subtle)
+                                            .border_1()
+                                            .border_color(p.border)
+                                            .children(
+                                                [
+                                                    (ThemePreference::System, "跟随系统", "sun-moon"),
+                                                    (ThemePreference::Light, "浅色", "sun"),
+                                                    (ThemePreference::Dark, "深色", "moon"),
+                                                ]
+                                                .into_iter()
+                                                .enumerate()
+                                                .map(|(idx, (pref, text_lbl, icon_name))| {
+                                                    let active = self.display.theme == pref;
+                                                    tactile_button(
+                                                        ("theme-seg", idx),
+                                                        if active {
+                                                            ControlVariant::Primary
+                                                        } else {
+                                                            ControlVariant::Ghost
+                                                        },
+                                                        p,
+                                                        window,
+                                                        cx,
+                                                    )
+                                                    .h(px(26.))
+                                                    .px(px(10.))
+                                                    .rounded(px(6.5))
+                                                    .disabled(busy)
+                                                    .child(
+                                                        div()
+                                                            .flex()
+                                                            .items_center()
+                                                            .gap(px(5.))
+                                                            .child(kit_icon(icon_name, 12.5))
+                                                            .child(label(
+                                                                text_lbl,
+                                                                12.,
+                                                                if active { 600. } else { 480. },
+                                                            )),
+                                                    )
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        this.send(Command::Theme(pref), cx)
+                                                    }))
+                                                }),
+                                            ),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .px(px(14.))
+                                    .py(px(10.))
+                                    .border_t_1()
+                                    .border_color(p.border)
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(12.))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(2.))
+                                            .child(label("动画速度", 13., 520.).text_color(p.text))
+                                            .child(
+                                                label(
+                                                    "通过全局速度因子调节切站翻页、图表缩放与卡片微动效节奏",
+                                                    11.,
+                                                    420.,
                                                 )
-                                                .h(px(26.))
-                                                .px(px(10.))
-                                                .rounded(px(6.5))
-                                                .disabled(busy)
-                                                .child(
-                                                    div()
-                                                        .flex()
-                                                        .items_center()
-                                                        .gap(px(5.))
-                                                        .child(kit_icon(icon_name, 12.5))
+                                                .text_color(p.muted),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(2.))
+                                            .p(px(3.))
+                                            .rounded(px(9.))
+                                            .bg(p.fill_subtle)
+                                            .border_1()
+                                            .border_color(p.border)
+                                            .children(
+                                                weather_gui_core::AnimationSpeed::ALL
+                                                    .into_iter()
+                                                    .enumerate()
+                                                    .map(|(idx, speed)| {
+                                                        let active =
+                                                            self.display.animation_speed == speed;
+                                                        tactile_button(
+                                                            ("anim-speed-seg", idx),
+                                                            if active {
+                                                                ControlVariant::Primary
+                                                            } else {
+                                                                ControlVariant::Ghost
+                                                            },
+                                                            p,
+                                                            window,
+                                                            cx,
+                                                        )
+                                                        .h(px(26.))
+                                                        .px(px(10.))
+                                                        .rounded(px(6.5))
                                                         .child(label(
-                                                            text_lbl,
+                                                            speed.label(),
                                                             12.,
                                                             if active { 600. } else { 480. },
-                                                        )),
-                                                )
-                                                .on_click(cx.listener(move |this, _, _, cx| {
-                                                    this.send(Command::Theme(pref), cx)
-                                                }))
-                                            }),
-                                        ),
-                                ),
-                        ),
+                                                        ))
+                                                        .on_click(cx.listener(
+                                                            move |this, _, _, cx| {
+                                                                this.send(
+                                                                    Command::AnimationSpeed(speed),
+                                                                    cx,
+                                                                )
+                                                            },
+                                                        ))
+                                                    }),
+                                            ),
+                                    ),
+                            ),
                     ),
             )
             // 3. Weather Engine Group
@@ -464,6 +538,72 @@ impl Preview {
                                                     this.confirm_engine(true, window, cx)
                                                 })),
                                             ),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .px(px(14.))
+                                    .py(px(10.))
+                                    .border_t_1()
+                                    .border_color(p.border)
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(12.))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(2.))
+                                            .min_w_0()
+                                            .child(
+                                                label("系统后台服务", 13., 500.).text_color(p.text),
+                                            )
+                                            .child(
+                                                label(
+                                                    self.display
+                                                        .service_notice
+                                                        .clone()
+                                                        .unwrap_or_else(|| {
+                                                            crate::platform::service_install_caption()
+                                                                .into()
+                                                        }),
+                                                    11.,
+                                                    420.,
+                                                )
+                                                .text_color(
+                                                    if self.display.service_notice.is_some() {
+                                                        p.success
+                                                    } else {
+                                                        p.muted
+                                                    },
+                                                ),
+                                            ),
+                                    )
+                                    .child(
+                                        tactile_button(
+                                            "install-service",
+                                            if crate::platform::SERVICE_INSTALL_SUPPORTED {
+                                                ControlVariant::Primary
+                                            } else {
+                                                ControlVariant::Subtle
+                                            },
+                                            p,
+                                            window,
+                                            cx,
+                                        )
+                                        .h(px(27.))
+                                        .px(px(12.))
+                                        .disabled(
+                                            busy
+                                                || (!crate::platform::SERVICE_INSTALL_SUPPORTED
+                                                    && !self.display.fixture),
+                                        )
+                                        .accessibility_label("安装服务")
+                                        .child(label("安装服务", 12., 600.))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.send(Command::InstallService, cx)
+                                        })),
                                     ),
                             ),
                     ),
@@ -726,6 +866,36 @@ impl Preview {
                                             )),
                                     )
                             }),
+                    ),
+            )
+            // 6. Third-Party Open-Source Font & Asset Attribution (IPA §3.1.2 & SIL OFL 1.1)
+            .child(
+                div()
+                    .px(px(12.))
+                    .py(px(10.))
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.fill_subtle)
+                    .flex()
+                    .flex_col()
+                    .gap(px(3.))
+                    .child(
+                        label(
+                            "开源字体与第三方资产许可（详见 3rdparty/THIRD_PARTY_NOTICES.txt）",
+                            11.,
+                            560.,
+                        )
+                        .text_color(p.text_secondary),
+                    )
+                    .child(
+                        label(
+                            "界面正文采用霞鹜新晰黑 LXGW Neo XiHei（IPA Font License 1.0，支持放置 ~/.weather/fonts/ipaexg.ttf 恢复原始 IPAexGothic 字体），标题与数字采用 Noto Sans SC 与 Outfit（SIL OFL 1.1）。",
+                            10.5,
+                            420.,
+                        )
+                        .line_height(relative(1.45))
+                        .text_color(p.muted),
                     ),
             )
             .into_any_element()

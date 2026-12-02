@@ -245,11 +245,20 @@ impl Inspector {
     }
 
     pub(super) fn sync(&mut self, rows: &[DailyTemperaturePoint]) {
-        if self.active_index(rows).is_none() {
+        let measured = |p: &&DailyTemperaturePoint| {
+            p.max_temperature.is_some_and(f64::is_finite)
+                || p.min_temperature.is_some_and(f64::is_finite)
+        };
+        if self
+            .active_index(rows)
+            .and_then(|i| rows.get(i))
+            .is_none_or(|r| !measured(&r))
+        {
             self.active_date = rows
                 .iter()
+                .filter(measured)
                 .find(|p| p.forecast)
-                .or_else(|| rows.last())
+                .or_else(|| rows.iter().rev().find(measured))
                 .map(|p| p.date.clone());
             self.hide();
         }

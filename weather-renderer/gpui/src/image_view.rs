@@ -118,6 +118,9 @@ impl Preview {
                                         this.image_scale = 1.;
                                         this.image_pan = point(px(0.), px(0.));
                                         this.image_drag = None;
+                                        this.charts.update(cx, |charts, cx| {
+                                            charts.set_occluded(true, cx);
+                                        });
                                         window.focus(&this.image_focus, cx);
                                         cx.notify();
                                     }
@@ -214,6 +217,9 @@ impl Preview {
                             this.image_scale = 1.;
                             this.image_pan = point(px(0.), px(0.));
                             this.image_drag = None;
+                            this.charts.update(cx, |charts, cx| {
+                                charts.set_occluded(true, cx);
+                            });
                             window.focus(&this.image_focus, cx);
                             cx.notify();
                         } else if let Some(id) = click_id.clone() {
@@ -226,6 +232,8 @@ impl Preview {
 
     fn close_image(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.image_drag = None;
+        self.charts
+            .update(cx, |charts, cx| charts.set_occluded(false, cx));
         if let Some(focus) = self.image_trigger.take() {
             window.focus(&focus, cx);
         }
@@ -264,11 +272,15 @@ impl Preview {
         self.image_pan = point(px(target_placement.pan.0), px(target_placement.pan.1));
 
         // Critically damped spring for zoom; 1:1 tracking (.with_travel(!dragging)) while dragging!
-        let scale_spring =
-            gpui_kit::base::motion::Spring::new(Duration::from_millis(240)).with_epsilon(0.002);
-        let pan_spring = gpui_kit::base::motion::Spring::new(Duration::from_millis(240))
+        let anim_speed = self.display.animation_speed;
+        let motion_disabled = cx.reduce_motion() || anim_speed.is_disabled();
+        let spring_dur = anim_speed.scale_duration(Duration::from_millis(240));
+        let scale_spring = gpui_kit::base::motion::Spring::new(spring_dur)
+            .with_epsilon(0.002)
+            .with_travel(!motion_disabled);
+        let pan_spring = gpui_kit::base::motion::Spring::new(spring_dur)
             .with_epsilon(0.5)
-            .with_travel(!dragging);
+            .with_travel(!dragging && !motion_disabled);
 
         let live_scale = gpui_kit::base::motion::spring(
             "lightbox-scale",
@@ -293,7 +305,7 @@ impl Preview {
         );
 
         // Subtle entrance scale from 0.96 -> 1.0 (never scale(0)!)
-        let entrance_scale = if cx.reduce_motion() {
+        let entrance_scale = if motion_disabled {
             1.0
         } else {
             0.96 + 0.04 * visibility
@@ -322,11 +334,22 @@ impl Preview {
 
         div()
             .id("image-viewer")
+            .occlude()
             .absolute()
             .inset_0()
             .bg(rgba(0x080E18EE))
             .text_color(rgb(0xF1F5F9))
             .opacity(visibility)
+            .on_any_mouse_down(|_, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+            .on_mouse_move(|_, _, cx| {
+                cx.stop_propagation();
+            })
+            .on_scroll(|_, _, cx| {
+                cx.stop_propagation();
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
@@ -388,7 +411,9 @@ impl Preview {
             .child(
                 div()
                     .w_full()
-                    .pt(px(if cfg!(target_os = "macos") { 16. } else { 0. }))
+                    .pt(px(crate::platform::overlay_top_inset(
+                        window.is_fullscreen(),
+                    )))
                     .flex()
                     .items_center()
                     .justify_between()

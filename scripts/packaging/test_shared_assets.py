@@ -37,17 +37,21 @@ class SharedAssetsTests(unittest.TestCase):
         # Exercise the exact include paths, in a disposable mirror; never hide a
         # real checkout file. Production module is separately cargo-checked/tested.
         source = (ROOT / 'weather-renderer/gpui/src/assets.rs').read_text()
+        self.assertNotIn('<svg', source, 'SVG markup must live in asset directories, not inline Rust strings')
         includes = re.findall(r'include_bytes!\("([^"]+)"\)', source)
         self.assertEqual(set(includes), {
             '../../gui-assets/brand/logo.svg', '../../gui-assets/bundle-icons/128x128.png',
             '../../gui-assets/illustrations/empty-stations.svg',
             *(f'../../gui-assets/weather/{name}.svg'
               for name in ('clear', 'cloudy', 'rain', 'storm', 'snow', 'fog', 'unknown')),
+            *(f'../../../assets/ui/{name}.svg'
+              for name in ('theme', 'more', 'plus', 'refresh', 'warning', 'comfort', 'air')),
         })
         self.assertEqual(len(includes), len(set(includes)))
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             shutil.copytree(ASSETS, root / 'weather-renderer/gui-assets')
+            shutil.copytree(ROOT / 'assets', root / 'assets')
             src = root / 'weather-renderer/gpui/src/embed.rs'
             src.parent.mkdir(parents=True)
             src.write_text('\n'.join(f'const _: &[u8] = include_bytes!("{p}");' for p in includes))

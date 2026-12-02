@@ -24,6 +24,9 @@ toml.workspace = true
 weather-gui-core = { path = "../gui-core" }
 weather-schema = { path = "../../weather-schema" }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_UI_WindowsAndMessaging"] }
+
 [dev-dependencies]
 prost.workspace = true
 tempfile.workspace = true

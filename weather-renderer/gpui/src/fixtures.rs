@@ -145,6 +145,11 @@ impl Scenario {
             }
             Command::Theme(theme) => state.theme = theme,
             Command::Debug(debug) => state.debug = debug,
+            Command::AnimationSpeed(speed) => state.animation_speed = speed,
+            Command::InstallService => {
+                state.service_notice =
+                    Some("FIXTURE · 已模拟服务安装校验（未修改宿主系统服务）".into());
+            }
             Command::SaveStations(stations) => {
                 if let Some(config) = state.config.as_mut() {
                     config.stations = stations;

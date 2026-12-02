@@ -243,6 +243,7 @@ pub(crate) fn clock_time(value: Option<&str>) -> String {
     "—".into()
 }
 
+#[cfg(test)]
 pub(crate) fn metrics(
     snapshot: Option<&WeatherSnapshot>,
 ) -> [(&'static str, &'static str, String); 8] {
@@ -620,6 +621,7 @@ pub(crate) struct RenderInput<'a> {
     pub loading: bool,
     pub layout: Layout,
     pub palette: Palette,
+    pub animation_speed: weather_gui_core::AnimationSpeed,
 }
 
 pub(crate) fn render(
@@ -635,6 +637,7 @@ pub(crate) fn render(
         loading,
         layout,
         palette: p,
+        animation_speed,
     } = input;
 
     let desc = description(snapshot);
@@ -798,6 +801,7 @@ pub(crate) fn render(
                     desc,
                     layout.weather_size,
                     p,
+                    animation_speed,
                     window,
                     cx,
                 )),
@@ -913,42 +917,15 @@ pub(crate) fn render(
                     })),
             )
         })
-        // 3. 8 Real-Time Observation Metrics in a 4×2 Apple Bento Grid
-        .child(
-            div()
-                .grid()
-                .grid_cols(layout.metric_columns)
-                .gap(px(12.))
-                .children(metrics(snapshot).into_iter().map(|(icon_name, name, val)| {
-                    div()
-                        .min_w_0()
-                        .px(px(16.))
-                        .py(px(14.))
-                        .rounded(px(14.))
-                        .border_1()
-                        .border_color(p.border)
-                        .bg(p.card)
-                        .shadow(p.card_shadows())
-                        .flex()
-                        .flex_col()
-                        .justify_between()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .child(kit_icon(icon_name, 13.).text_color(p.muted))
-                                .child(label(name, 11.5, 520.).text_color(p.muted)),
-                        )
-                        .child(
-                            tabular(val, 19., 600.)
-                                .whitespace_nowrap()
-                                .truncate()
-                                .text_color(p.text),
-                        )
-                })),
-        )
+        // 3. 8 Real-Time Observation Metrics in a 4×2 Interactive Apple Bento Grid
+        .child(crate::metric_tiles::render_grid(
+            snapshot,
+            layout.metric_columns,
+            p,
+            animation_speed,
+            window,
+            cx,
+        ))
         // 4. Apple Weather Multi-Day Forecast List with Proportional Range Bars
         .child(
             glass_card(p)

@@ -13,8 +13,8 @@ use tokio::{
     task::JoinHandle,
 };
 use weather_gui_core::{
-    GuiConfigStore, GuiEngineEvent, GuiService, GuiWeatherCache, ServiceEvent, ThemePreference,
-    UiPreferencesStore, resolve_gui_cache_path, resolve_gui_config_path,
+    AnimationSpeed, GuiConfigStore, GuiEngineEvent, GuiService, GuiWeatherCache, ServiceEvent,
+    ThemePreference, UiPreferencesStore, resolve_gui_cache_path, resolve_gui_config_path,
     resolve_ui_preferences_path,
 };
 use weather_schema::{AppConfig, EngineStatus, StationConfig, StationRef, WeatherSnapshot};
@@ -52,6 +52,8 @@ pub(crate) struct DisplayState {
     pub logs: Vec<String>,
     pub config_text: String,
     pub debug: bool,
+    pub animation_speed: AnimationSpeed,
+    pub service_notice: Option<String>,
     pub hidden: HashSet<String>,
     pub theme: ThemePreference,
     pub preference_error: Option<String>,
@@ -82,6 +84,8 @@ impl Default for DisplayState {
             logs: vec![],
             config_text: String::new(),
             debug: false,
+            animation_speed: AnimationSpeed::Standard,
+            service_notice: None,
             hidden: HashSet::new(),
             theme: ThemePreference::System,
             preference_error: None,
@@ -105,7 +109,9 @@ pub(crate) enum Command {
     SaveStations(Vec<StationConfig>),
     Diagnostics,
     Debug(bool),
+    AnimationSpeed(AnimationSpeed),
     Theme(ThemePreference),
+    InstallService,
     Restart,
     Stop,
 }
@@ -276,6 +282,7 @@ enum Reply {
     Diagnostics(Box<EngineStatus>, String),
     Debug(bool),
     Theme(ThemePreference),
+    ServiceInstalled(String),
     Message(String),
 }
 type Job = JoinHandle<Result<Reply, String>>;
@@ -425,8 +432,10 @@ async fn drive(
     let mut hidden = match service.gui_config().await {
         Ok(gui_cfg) => {
             let loaded = gui_cfg.hidden_stations();
+            let anim_speed = gui_cfg.animation_speed();
             publish(states, |s| {
                 s.debug = gui_cfg.debug();
+                s.animation_speed = anim_speed;
                 s.hidden = loaded.clone();
             });
             loaded
@@ -489,6 +498,20 @@ async fn drive(
                     Command::History => {
                         if history.is_none() && read.is_none() { history = start_history(svc, states); }
                     }
+                    Command::AnimationSpeed(speed) => {
+                        match svc.set_animation_speed(speed).await {
+                            Ok(payload) => {
+                                let applied = payload.animation_speed();
+                                publish(states, |s| {
+                                    s.animation_speed = applied;
+                                    s.mutation_error = None;
+                                });
+                            }
+                            Err(error) => {
+                                publish(states, |s| s.mutation_error = Some(error));
+                            }
+                        }
+                    }
                     Command::Hidden(names) => {
                         match svc.set_hidden_stations(names).await {
                             Ok(payload) => {
@@ -545,11 +568,12 @@ async fn drive(
                     command => {
                         if mutation.is_some() { publish(states, |s| s.error = Some("操作未提交：上一操作尚未完成".into())); continue; }
                         if matches!(command, Command::SaveStations(_) | Command::Restart | Command::Stop) { cancel(&mut read).await; cancel(&mut search).await; cancel(&mut summaries).await; cancel(&mut history).await; publish(states, |s| s.history.reset(s.station.clone())); generation += 1; }
-                        publish(states, |s| { s.busy = true; s.error = None; s.mutation_error = None; s.searching = false; });
+                        publish(states, |s| { s.busy = true; s.error = None; s.mutation_error = None; s.service_notice = None; s.searching = false; });
                         mutation = Some(tokio::spawn(async move { match command {
                             Command::SaveStations(stations) => svc.update_stations(stations).await.map(|c| Reply::Config(Box::new(c))),
                             Command::Debug(value) => { svc.set_debug(value).await?; Ok(Reply::Debug(value)) }
                             Command::Theme(theme) => { tokio::task::spawn_blocking(move || { let mut store = resolve_ui_preferences_path().and_then(UiPreferencesStore::open).map_err(|e| format!("{e:#}"))?; store.set_theme(theme).map_err(|e| format!("{e:#}"))?; Ok(Reply::Theme(theme)) }).await.map_err(|e| e.to_string())? }
+                            Command::InstallService => svc.install_service().await.map(Reply::ServiceInstalled),
                             Command::Restart => svc.restart_engine().await.map(Reply::Message),
                             Command::Stop => svc.stop_engine().await.map(Reply::Message),
                             _ => unreachable!("read commands handled above"),
@@ -828,6 +852,12 @@ fn apply_mutation(
         Ok(Ok(Reply::Theme(theme))) => {
             state.theme = theme;
             state.preference_error = None;
+            false
+        }
+        Ok(Ok(Reply::ServiceInstalled(message))) => {
+            log(state, message.clone());
+            state.service_notice = Some(message);
+            state.mutation_error = None;
             false
         }
         Ok(Ok(Reply::Message(message))) => {
