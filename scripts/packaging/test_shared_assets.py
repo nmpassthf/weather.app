@@ -21,7 +21,7 @@ class SharedAssetsTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256((ROOT / entry['new']).read_bytes()).hexdigest(),
                                  entry['sha256'])
         self.assertEqual({p.relative_to(ROOT).as_posix() for p in ASSETS.rglob('*')
-                          if p.is_file() and p.name != 'README.md'},
+                          if p.is_file() and p.name not in {'README.md', '.DS_Store'} and not p.name.startswith('._')},
                          {entry['new'] for entry in manifest['files']})
 
     def test_renderer_and_packaging_use_shared_source(self):
@@ -50,8 +50,9 @@ class SharedAssetsTests(unittest.TestCase):
         self.assertEqual(len(includes), len(set(includes)))
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            shutil.copytree(ASSETS, root / 'weather-renderer/gui-assets')
-            shutil.copytree(ROOT / 'assets', root / 'assets')
+            ignore = shutil.ignore_patterns('.DS_Store', '._*')
+            shutil.copytree(ASSETS, root / 'weather-renderer/gui-assets', ignore=ignore)
+            shutil.copytree(ROOT / 'assets', root / 'assets', ignore=ignore)
             src = root / 'weather-renderer/gpui/src/embed.rs'
             src.parent.mkdir(parents=True)
             src.write_text('\n'.join(f'const _: &[u8] = include_bytes!("{p}");' for p in includes))

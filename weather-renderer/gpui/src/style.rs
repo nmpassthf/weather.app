@@ -478,9 +478,10 @@ pub(crate) fn section_header(icon_name: &'static str, title: &'static str, p: Pa
         .flex()
         .items_center()
         .gap(px(6.))
+        .flex_shrink_0()
         .text_color(p.text_secondary)
         .child(kit_icon(icon_name, 14.).text_color(p.muted))
-        .child(label(title, 12.5, 600.))
+        .child(label(title, 12.5, 600.).whitespace_nowrap())
 }
 
 /// Frosted glass Bento module container with concentric 16px radius and specular catchlight.

@@ -592,7 +592,7 @@ fn daily_narrow_metrics_stable_i_prepend_resize_and_extent_clamped_exception() {
     v.clamp(&rows, 640.); // Extent-clamped exception: narrow right edge is not admissible at W640.
     near(v.start(&rows), 9.);
     assert_eq!(v.intervals, 9.);
-    v.intervals = (v.intervals * 1.25).min(60.);
+    v.intervals = (v.intervals * 1.25).min(MAX_DAILY_INTERVALS);
     v.clamp(&rows, 640.);
     near(v.start(&rows), 6.75);
     v.initialize(&prepended, 640.);
@@ -790,10 +790,10 @@ fn daily_default_span_noop_zoom_does_not_claim_override_and_limits_stay_fixed() 
     v.zoom(&h.points, 640., DailyZoom::Pinch(-2.)); // Existing divisor floor 0.1.
     assert_eq!(v.intervals, 20.);
     assert!(v.explicit_zoom);
-    for _ in 0..10 {
+    for _ in 0..16 {
         v.zoom(&h.points, 640., DailyZoom::Out);
     }
-    assert_eq!(v.intervals, 60.);
+    assert_eq!(v.intervals, MAX_DAILY_INTERVALS);
     let saved = v.clone();
     v.zoom(&h.points, 640., DailyZoom::Out);
     v.zoom(&h.points, 640., DailyZoom::Pinch(-0.5));
@@ -801,6 +801,36 @@ fn daily_default_span_noop_zoom_does_not_claim_override_and_limits_stay_fixed() 
     v.zoom(&h.points, 640., DailyZoom::Pinch(f32::MAX));
     assert_eq!(v.intervals, 1.);
     assert!(v.explicit_zoom);
+}
+
+#[test]
+fn daily_zoom_supports_full_year_span_while_keeping_rightmost_day_stationary() {
+    let start_date = chrono::NaiveDate::from_ymd_opt(2025, 12, 2).unwrap();
+    let year_rows: Vec<DailyTemperaturePoint> = (0..366)
+        .map(|offset| {
+            let d = start_date + chrono::Days::new(offset);
+            point(&d.to_string(), Some(18.), Some(6.), offset >= 359)
+        })
+        .collect();
+    let width = 820.;
+    let mut v = Viewport::default();
+    v.initialize(&year_rows, width);
+    assert!(v.intervals < 15.);
+    while v.intervals < MAX_DAILY_INTERVALS {
+        v.zoom(&year_rows, width, DailyZoom::Out);
+        let m = v.metrics(&year_rows, width);
+        assert!(
+            (m.x(365., v.start(&year_rows)) - (width - 30.)).abs() < 0.002,
+            "rightmost day drifted at intervals={}: {}",
+            v.intervals,
+            m.x(365., v.start(&year_rows))
+        );
+    }
+    assert_eq!(v.intervals, 365.);
+    let m = v.metrics(&year_rows, width);
+    near(v.start(&year_rows), 0.);
+    near(m.x(0., v.start(&year_rows)), 30.);
+    near(m.x(365., v.start(&year_rows)), width - 30.);
 }
 
 #[test]

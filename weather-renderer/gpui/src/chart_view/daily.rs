@@ -1044,6 +1044,9 @@ pub(super) fn animated_paths(
     }
 
     // 2. High & Low series: solid strokes for consecutive days, dashed bridges across gaps
+    let line_width = (spacing * 0.25).clamp(1.35, 2.2);
+    let dash_width = (line_width * 0.74).clamp(1.1, 1.6);
+    let isolated_radius = (spacing * 0.35).clamp(1.4, 2.3);
     let mut isolated_markers: Vec<(Point<Pixels>, Hsla)> = Vec::new();
     for (series, (high, mut color)) in super::daily_series_colors(palette).into_iter().enumerate() {
         color.a *= entrance.line_opacity(series);
@@ -1080,7 +1083,7 @@ pub(super) fn animated_paths(
                 }
                 let revealed = entrance.revealed_segment(series, start, seg);
                 if revealed.len() >= 2 {
-                    let mut stroke = PathBuilder::stroke(px(2.2));
+                    let mut stroke = PathBuilder::stroke(px(line_width));
                     stroke.move_to(revealed[0]);
                     for pt in &revealed[1..] {
                         stroke.line_to(*pt);
@@ -1110,7 +1113,7 @@ pub(super) fn animated_paths(
                     let bridge_end = entrance.revealed_segment(series, prev_idx, &bridge_pts);
                     if bridge_end.len() >= 2 {
                         for dash_path in
-                            dashed_line_paths(bridge_end[0], bridge_end[1], 5.0, 4.0, 1.6)
+                            dashed_line_paths(bridge_end[0], bridge_end[1], 5.0, 4.0, dash_width)
                         {
                             paths.push((dash_path, dashed_color));
                         }
@@ -1130,7 +1133,7 @@ pub(super) fn animated_paths(
     }
 
     for (center, color) in isolated_markers {
-        if let Some(dot) = circle_path(center, 2.3) {
+        if let Some(dot) = circle_path(center, isolated_radius) {
             paths.push((dot, color));
         }
     }

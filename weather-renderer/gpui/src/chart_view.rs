@@ -1420,9 +1420,14 @@ impl Render for Charts {
                                         .rounded(px(6.))
                                         .accessibility_label("缩小气温图表")
                                         .tooltip(|window, cx| {
-                                            Tooltip::new("缩小时间跨度").build(window, cx)
+                                            Tooltip::new("缩小时间跨度（最长一年）")
+                                                .build(window, cx)
                                         })
-                                        .disabled(daily_empty)
+                                        .disabled(
+                                            daily_empty
+                                                || self.viewport.intervals
+                                                    >= chart_model::MAX_DAILY_INTERVALS,
+                                        )
                                         .on_click(
                                             cx.listener(|this, _, _, cx| {
                                                 this.zoom_daily(DailyZoom::Out, cx);
@@ -1445,7 +1450,7 @@ impl Render for Charts {
                                         .tooltip(|window, cx| {
                                             Tooltip::new("放大时间跨度").build(window, cx)
                                         })
-                                        .disabled(daily_empty)
+                                        .disabled(daily_empty || self.viewport.intervals <= 1.)
                                         .on_click(
                                             cx.listener(|this, _, _, cx| {
                                                 this.zoom_daily(DailyZoom::In, cx);

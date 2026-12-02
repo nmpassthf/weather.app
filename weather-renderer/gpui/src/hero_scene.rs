@@ -11,6 +11,8 @@ use weather_gui_core::{
 
 struct SceneState {
     origin: Instant,
+    last_frame: Instant,
+    precip_phase: f32,
     hovered: bool,
     pressed: bool,
     impulse_at: Option<Instant>,
@@ -19,11 +21,14 @@ struct SceneState {
 
 impl SceneState {
     fn new(atmosphere: WeatherAtmosphere) -> Self {
+        let now = Instant::now();
         Self {
-            origin: Instant::now(),
+            origin: now,
+            last_frame: now,
+            precip_phase: 0.0,
             hovered: false,
             pressed: false,
-            impulse_at: Some(Instant::now()),
+            impulse_at: Some(now),
             last_atmosphere: atmosphere,
         }
     }
@@ -68,7 +73,32 @@ pub(crate) fn render(
     let now = Instant::now();
     let reduced = cx.reduce_motion() || speed.is_disabled();
     let speed_factor = speed.speed_factor();
-    let (elapsed, hovered, pressed, impulse, impulse_running) = state.update(cx, |s, _| {
+    let (hovered_flag, pressed_flag) = state.update(cx, |s, _| (s.hovered, s.pressed));
+
+    let spring_cfg =
+        gpui_kit::base::motion::Spring::new(speed.scale_duration(Duration::from_millis(260)))
+            .with_damping(0.78)
+            .with_epsilon(0.002)
+            .with_travel(!reduced);
+    let hover_t = gpui_kit::base::motion::spring(
+        "hero-weather-hover",
+        if hovered_flag { 1.0_f32 } else { 0.0_f32 },
+        spring_cfg,
+        window,
+        cx,
+    );
+    let press_t = gpui_kit::base::motion::spring(
+        "hero-weather-press",
+        if pressed_flag { 1.0_f32 } else { 0.0_f32 },
+        gpui_kit::base::motion::Spring::new(speed.scale_duration(Duration::from_millis(160)))
+            .with_epsilon(0.002)
+            .with_travel(!reduced),
+        window,
+        cx,
+    );
+
+    let hover_clamped = hover_t.clamp(0., 1.25);
+    let (elapsed, precip_phase, hovered, impulse, impulse_running) = state.update(cx, |s, _| {
         if s.last_atmosphere != atmosphere {
             s.last_atmosphere = atmosphere;
             if !reduced {
@@ -80,40 +110,36 @@ pub(crate) fn render(
         } else {
             s.impulse(now, speed)
         };
+        let dt = if reduced {
+            0.
+        } else {
+            now.saturating_duration_since(s.last_frame)
+                .as_secs_f32()
+                .min(0.05)
+                * speed_factor
+        };
+        s.last_frame = now;
+        // Integrate precipitation phase incrementally (`+= dt * rate`) instead of `t * rate(hover)`,
+        // eliminating supersonic phase jumps during hover or station-switch impulses!
+        let base_rate = match atmosphere {
+            WeatherAtmosphere::Rain => 1.05 + 0.18 * hover_clamped + 0.10 * imp,
+            WeatherAtmosphere::Storm => 1.18 + 0.20 * hover_clamped + 0.12 * imp,
+            WeatherAtmosphere::Snow => 0.46 + 0.14 * hover_clamped + 0.08 * imp,
+            _ => 0.80,
+        };
+        s.precip_phase = (s.precip_phase + dt * base_rate).rem_euclid(1000.0);
         (
             if reduced {
                 0.
             } else {
                 now.saturating_duration_since(s.origin).as_secs_f32() * speed_factor
             },
+            s.precip_phase,
             s.hovered,
-            s.pressed,
             imp,
             running,
         )
     });
-
-    let spring_cfg =
-        gpui_kit::base::motion::Spring::new(speed.scale_duration(Duration::from_millis(260)))
-            .with_damping(0.78)
-            .with_epsilon(0.002)
-            .with_travel(!reduced);
-    let hover_t = gpui_kit::base::motion::spring(
-        "hero-weather-hover",
-        if hovered { 1.0_f32 } else { 0.0_f32 },
-        spring_cfg,
-        window,
-        cx,
-    );
-    let press_t = gpui_kit::base::motion::spring(
-        "hero-weather-press",
-        if pressed { 1.0_f32 } else { 0.0_f32 },
-        gpui_kit::base::motion::Spring::new(speed.scale_duration(Duration::from_millis(160)))
-            .with_epsilon(0.002)
-            .with_travel(!reduced),
-        window,
-        cx,
-    );
 
     let hover_state = state.clone();
     let down_state = state.clone();
@@ -162,7 +188,8 @@ pub(crate) fn render(
                         bounds,
                         scale: side / 140.,
                         t: elapsed,
-                        hover: hover_t.clamp(0., 1.25),
+                        precip_phase,
+                        hover: hover_clamped,
                         press: press_t.clamp(0., 1.2),
                         impulse,
                         palette,
@@ -178,6 +205,7 @@ struct PaintParams {
     bounds: Bounds<Pixels>,
     scale: f32,
     t: f32,
+    precip_phase: f32,
     hover: f32,
     press: f32,
     impulse: f32,
@@ -416,10 +444,9 @@ fn paint_atmosphere_scene(atmosphere: WeatherAtmosphere, p: &PaintParams, window
             paint_ambient_halo(p.pt(70., 68.), p.r(44.), rain_blue, window);
 
             // Falling angled raindrops with splash ripples at bottom
-            let speed = 1.15 + 0.55 * p.hover + 0.35 * p.impulse;
-            let slant = 6.5 + 3.0 * p.hover;
+            let slant = 6.5 + 2.2 * p.hover;
             for (i, base_x) in [44.0_f32, 58., 72., 86., 99.].into_iter().enumerate() {
-                let phase = (p.t * speed + i as f32 * 0.21).rem_euclid(1.0);
+                let phase = (p.precip_phase + i as f32 * 0.21).rem_euclid(1.0);
                 let y_top = 86. + phase * 34.;
                 let alpha = (phase * PI).sin().clamp(0., 1.) * 0.92;
                 let dx = phase * slant;
@@ -478,7 +505,7 @@ fn paint_atmosphere_scene(atmosphere: WeatherAtmosphere, p: &PaintParams, window
             // Background rain streaks
             let rain_col: Hsla = rgb(0x60A5FA).opacity(0.72).into();
             for (i, bx) in [46.0_f32, 96.].into_iter().enumerate() {
-                let ph = (p.t * (1.25 + 0.4 * p.hover) + i as f32 * 0.47).rem_euclid(1.0);
+                let ph = (p.precip_phase + i as f32 * 0.47).rem_euclid(1.0);
                 let y = 86. + ph * 32.;
                 stroke_capsule(
                     p.pt(bx - ph * 6., y),
@@ -540,8 +567,7 @@ fn paint_atmosphere_scene(atmosphere: WeatherAtmosphere, p: &PaintParams, window
 
             // Drifting & swirling crystalline snowflakes
             for (i, base_x) in [45.0_f32, 60., 75., 90., 101., 52.].into_iter().enumerate() {
-                let speed = 0.52 + 0.35 * p.hover;
-                let ph = (p.t * speed + i as f32 * 0.17).rem_euclid(1.0);
+                let ph = (p.precip_phase + i as f32 * 0.17).rem_euclid(1.0);
                 let sway =
                     (p.t * 1.9 + i as f32 * 1.3).sin() * (4.5 + 5.5 * p.hover + 6. * p.impulse);
                 let cx = base_x + sway;

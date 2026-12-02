@@ -13,3 +13,5 @@ superpowers/
 *.prd.*
 
 .DS_Store
+**/.DS_Store
+._*

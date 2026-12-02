@@ -327,6 +327,23 @@ fn format_pollutant_value(reading: PollutantReading) -> String {
     s.strip_suffix(".0").unwrap_or(&s).to_owned()
 }
 
+fn available_pollutant_readings(air: Option<&AirPollutants>) -> Vec<PollutantReading> {
+    pollutant_readings(air)
+        .into_iter()
+        .filter(|r| r.reading.is_some_and(|v| v.is_finite() && v >= 0.0))
+        .collect()
+}
+
+fn aqi_guidance_text(aqi: Option<f64>) -> &'static str {
+    match aqi.filter(|v| v.is_finite()) {
+        None => "当前站点暂未提供实时空气质量细分数据",
+        Some(n) if n <= 50. => "空气清新，基本无空气污染，适宜各类户外活动",
+        Some(n) if n <= 100. => "空气质量尚可，极少数异常敏感人群建议适度减少剧烈户外运动",
+        Some(n) if n <= 150. => "敏感人群建议减少长时间或高强度户外活动",
+        Some(_) => "空气污染较明显，建议减少户外停留并做好防护",
+    }
+}
+
 /// Proportional range bar (`low..high` within `domain_min..domain_max`), optionally showing a
 /// live current-temperature dot (`current`) on today's row.
 fn range_bar(
@@ -335,12 +352,13 @@ fn range_bar(
     current: Option<f64>,
     domain: Option<(f64, f64)>,
     height: f32,
+    min_track_width: f32,
     p: Palette,
 ) -> Div {
     let track = div()
         .relative()
         .flex_1()
-        .min_w(px(64.))
+        .min_w(px(min_track_width))
         .h(px(height))
         .rounded_full()
         .bg(p.fill_subtle);
@@ -401,12 +419,10 @@ fn air_card(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
                 .or_else(|| a.level.as_deref().map(str::trim).filter(|s| !s.is_empty()))
         })
         .unwrap_or("暂无评级");
-    let primary = air
+    let primary_raw = air
         .and_then(|a| a.primary_pollutant.as_deref())
         .map(str::trim)
-        .filter(|s| !s.is_empty() && *s != "-" && *s != "—")
-        .map(|s| format!("首要污染物 {s}"))
-        .unwrap_or_else(|| "无首要污染物".into());
+        .filter(|s| !s.is_empty() && *s != "-" && *s != "—" && *s != "无");
     let publish = air
         .and_then(|a| a.publish_time.as_deref())
         .map(|t| clock_time(Some(t)))
@@ -421,8 +437,15 @@ fn air_card(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
         co: a.co,
         o3: a.o3,
     });
+    let present_pollutants = available_pollutant_readings(pollutants.as_ref());
+    let has_breakdown = !present_pollutants.is_empty();
+    let primary_text = primary_raw
+        .map(|s| format!("首要污染物 {s}"))
+        .or_else(|| has_breakdown.then(|| "无首要污染物".into()));
 
     glass_card(p)
+        .h_full()
+        .overflow_hidden()
         .flex()
         .flex_col()
         .justify_between()
@@ -432,87 +455,121 @@ fn air_card(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
                 .flex()
                 .items_center()
                 .justify_between()
+                .gap(px(8.))
+                .min_w_0()
                 .child(section_header("wind", "空气质量", p))
                 .when(!publish.is_empty(), |d| {
-                    d.child(tabular(publish, 11., 450.).text_color(p.muted))
+                    d.child(
+                        tabular(publish, 11., 450.)
+                            .whitespace_nowrap()
+                            .text_color(p.muted),
+                    )
                 }),
         )
         .child(
             div()
                 .flex()
+                .flex_wrap()
                 .items_baseline()
                 .justify_between()
-                .gap(px(12.))
+                .gap(px(10.))
+                .min_w_0()
                 .child(
                     div()
                         .flex()
                         .items_baseline()
                         .gap(px(10.))
                         .child(
-                            tabular(aqi_text, 34., 620.)
+                            tabular(aqi_text, if has_breakdown { 34. } else { 40. }, 620.)
                                 .line_height(relative(1.0))
                                 .text_color(aqi_color),
                         )
                         .child(label(category.to_owned(), 15., 600.).text_color(p.text)),
                 )
-                .child(label(primary, 11.5, 450.).text_color(p.muted)),
-        )
-        .child(
-            // Apple Weather AQI Spectrum Track
-            div()
-                .relative()
-                .w_full()
-                .h(px(6.))
-                .rounded_full()
-                .bg(linear_gradient(
-                    90.,
-                    linear_color_stop(p.success, 0.0),
-                    linear_color_stop(p.danger, 1.0),
-                ))
-                .when_some(raw_aqi, |bar, aqi| {
-                    let frac = (aqi / 300.0).clamp(0.02, 0.98) as f32;
-                    bar.child(
-                        div()
-                            .absolute()
-                            .top(px(-2.5))
-                            .left(relative(frac))
-                            .ml(px(-5.5))
-                            .size(px(11.))
-                            .rounded_full()
-                            .bg(rgb(0xFFFFFF))
-                            .border_2()
-                            .border_color(aqi_color),
-                    )
+                .when_some(primary_text, |row, primary| {
+                    row.child(label(primary, 11.5, 450.).text_color(p.muted))
                 }),
         )
         .child(
-            div().grid().grid_cols(3).gap(px(8.)).children(
-                pollutant_readings(pollutants.as_ref())
-                    .into_iter()
-                    .map(|r| {
-                        let val = format_pollutant_value(r);
-                        div()
-                            .px(px(10.))
-                            .py(px(7.))
-                            .rounded(px(9.))
-                            .bg(p.fill_subtle)
-                            .flex()
-                            .flex_col()
-                            .gap(px(3.))
-                            .child(label(r.label, 10.5, 500.).text_color(p.muted))
-                            .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(
+                    // Apple Weather AQI Spectrum Track
+                    div()
+                        .relative()
+                        .w_full()
+                        .h(px(6.))
+                        .rounded_full()
+                        .bg(linear_gradient(
+                            90.,
+                            linear_color_stop(p.success, 0.0),
+                            linear_color_stop(p.danger, 1.0),
+                        ))
+                        .when_some(raw_aqi, |bar, aqi| {
+                            let frac = (aqi / 300.0).clamp(0.02, 0.98) as f32;
+                            bar.child(
                                 div()
-                                    .flex()
-                                    .items_baseline()
-                                    .gap(px(3.))
-                                    .child(tabular(val.clone(), 13., 600.).text_color(p.text))
-                                    .when(val != "—", |d| {
-                                        d.child(label(r.unit, 9.5, 420.).text_color(p.muted))
-                                    }),
+                                    .absolute()
+                                    .top(px(-2.5))
+                                    .left(relative(frac))
+                                    .ml(px(-5.5))
+                                    .size(px(11.))
+                                    .rounded_full()
+                                    .bg(rgb(0xFFFFFF))
+                                    .border_2()
+                                    .border_color(aqi_color),
                             )
-                    }),
-            ),
+                        }),
+                )
+                .when(!has_breakdown, |col| {
+                    col.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(tabular("0 优", 10., 450.).text_color(p.muted))
+                            .child(tabular("50 良", 10., 450.).text_color(p.muted))
+                            .child(tabular("100 轻度", 10., 450.).text_color(p.muted))
+                            .child(tabular("200+ 重度", 10., 450.).text_color(p.muted)),
+                    )
+                }),
         )
+        .when(has_breakdown, |card| {
+            let cols = present_pollutants.len().clamp(1, 3) as u16;
+            card.child(div().grid().grid_cols(cols).gap(px(8.)).children(
+                present_pollutants.into_iter().map(|r| {
+                    let val = format_pollutant_value(r);
+                    div()
+                        .min_w_0()
+                        .px(px(10.))
+                        .py(px(7.))
+                        .rounded(px(9.))
+                        .bg(p.fill_subtle)
+                        .flex()
+                        .flex_col()
+                        .gap(px(3.))
+                        .child(label(r.label, 10.5, 500.).truncate().text_color(p.muted))
+                        .child(
+                            div()
+                                .flex()
+                                .items_baseline()
+                                .gap(px(3.))
+                                .min_w_0()
+                                .child(tabular(val, 13., 600.).text_color(p.text))
+                                .child(label(r.unit, 9.5, 420.).truncate().text_color(p.muted)),
+                        )
+                }),
+            ))
+        })
+        .when(!has_breakdown, |card| {
+            card.child(
+                label(aqi_guidance_text(raw_aqi), 12., 430.)
+                    .line_height(relative(1.5))
+                    .text_color(p.text_secondary),
+            )
+        })
 }
 
 fn forecast_days(
@@ -1060,6 +1117,7 @@ pub(crate) fn render(
                                     (i == 0).then_some(current_temp).flatten(),
                                     day_extents,
                                     6.,
+                                    48.,
                                     p,
                                 ))
                                 .child(tabular(hi_str, 13.5, 620.).w(px(36.)).text_color(p.text)),
@@ -1109,7 +1167,10 @@ pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
         }
     }
 
+    let month_count = months.len().min(12);
+
     glass_card(p)
+        .overflow_hidden()
         .flex()
         .flex_col()
         .child(
@@ -1117,8 +1178,9 @@ pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(px(12.))
-                .mb(px(12.))
+                .gap(px(10.))
+                .mb(px(10.))
+                .min_w_0()
                 .child(section_header("thermometer-sun", "常年气候均值", p))
                 .child(
                     tabular(
@@ -1129,6 +1191,9 @@ pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
                         11.,
                         430.,
                     )
+                    .min_w_0()
+                    .whitespace_nowrap()
+                    .truncate()
                     .text_color(p.muted),
                 ),
         )
@@ -1141,57 +1206,59 @@ pub(crate) fn climate(snapshot: Option<&WeatherSnapshot>, p: Palette) -> Div {
             )
         })
         .when(!months.is_empty(), |d| {
-            d.child(
-                div()
-                    .grid()
-                    .grid_cols(2)
-                    .gap_x(px(18.))
-                    .gap_y(px(6.))
-                    .children(months.iter().take(12).map(|month| {
-                        let m_label = month
-                            .month
-                            .map(|m| format!("{m}月"))
-                            .unwrap_or_else(|| "—".into());
-                        let lo = month.average_min_temperature.filter(|v| v.is_finite());
-                        let hi = month.average_max_temperature.filter(|v| v.is_finite());
-                        let precip = value(month.precipitation, " mm", 0);
+            d.child(div().w_full().min_w_0().flex().flex_col().children(
+                months.iter().take(12).enumerate().map(|(idx, month)| {
+                    let m_label = month
+                        .month
+                        .map(|m| format!("{m}月"))
+                        .unwrap_or_else(|| "—".into());
+                    let lo = month.average_min_temperature.filter(|v| v.is_finite());
+                    let hi = month.average_max_temperature.filter(|v| v.is_finite());
+                    let precip = value(month.precipitation, " mm", 0);
 
-                        div()
-                            .py(px(4.5))
-                            .border_b_1()
-                            .border_color(p.border.opacity(0.6))
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(
-                                tabular(m_label, 11.5, 600.)
-                                    .w(px(28.))
-                                    .flex_shrink_0()
-                                    .text_color(p.text),
-                            )
-                            .child(
-                                tabular(value(lo, "°", 0), 11., 450.)
-                                    .w(px(28.))
-                                    .flex_shrink_0()
-                                    .text_right()
-                                    .text_color(p.muted),
-                            )
-                            .child(range_bar(lo, hi, None, year_extents, 4.5, p))
-                            .child(
-                                tabular(value(hi, "°", 0), 11., 580.)
-                                    .w(px(28.))
-                                    .flex_shrink_0()
-                                    .text_color(p.text),
-                            )
-                            .child(
-                                tabular(precip, 10.5, 450.)
-                                    .w(px(44.))
-                                    .flex_shrink_0()
-                                    .text_right()
-                                    .text_color(p.temp_cool),
-                            )
-                    })),
-            )
+                    div()
+                        .w_full()
+                        .min_w_0()
+                        .py(px(3.5))
+                        .when(idx + 1 < month_count, |r| {
+                            r.border_b_1().border_color(p.border.opacity(0.55))
+                        })
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(
+                            tabular(m_label, 11.5, 580.)
+                                .w(px(32.))
+                                .flex_shrink_0()
+                                .whitespace_nowrap()
+                                .text_color(p.text),
+                        )
+                        .child(
+                            tabular(value(lo, "°", 0), 11., 450.)
+                                .w(px(32.))
+                                .flex_shrink_0()
+                                .whitespace_nowrap()
+                                .text_right()
+                                .text_color(p.muted),
+                        )
+                        .child(range_bar(lo, hi, None, year_extents, 4.5, 24., p))
+                        .child(
+                            tabular(value(hi, "°", 0), 11., 580.)
+                                .w(px(32.))
+                                .flex_shrink_0()
+                                .whitespace_nowrap()
+                                .text_color(p.text),
+                        )
+                        .child(
+                            tabular(precip, 10.5, 450.)
+                                .w(px(52.))
+                                .flex_shrink_0()
+                                .whitespace_nowrap()
+                                .text_right()
+                                .text_color(p.temp_cool),
+                        )
+                }),
+            ))
         })
 }
 
@@ -1309,5 +1376,25 @@ mod tests {
         };
         assert_eq!(alert_location(&alert), "北京");
         assert_eq!(alert_title(&alert), "大风 · 黄色");
+    }
+
+    #[test]
+    fn missing_aqi_breakdown_pollutants_are_omitted_instead_of_showing_dashes() {
+        use weather_gui_core::presentation::air::AirPollutants;
+        assert!(super::available_pollutant_readings(None).is_empty());
+        assert!(
+            super::available_pollutant_readings(Some(&AirPollutants::default())).is_empty(),
+            "when upstream provides no PM2.5/PM10 breakdown, breakdown list must be empty"
+        );
+        let partial = AirPollutants {
+            pm2_5: Some(24.0),
+            pm10: Some(-1.0),
+            o3: Some(68.0),
+            ..Default::default()
+        };
+        let shown = super::available_pollutant_readings(Some(&partial));
+        assert_eq!(shown.len(), 2);
+        assert_eq!(shown[0].label, "PM2.5");
+        assert_eq!(shown[1].label, "O₃");
     }
 }

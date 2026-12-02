@@ -247,6 +247,9 @@ impl DailyMetrics {
         (first.min(end), last.min(end))
     }
 }
+/// Maximum visible daily intervals when fully zoomed out (`365` intervals = 366 calendar days, i.e., 1 full year).
+pub(crate) const MAX_DAILY_INTERVALS: f32 = 365.;
+
 /// Existing daily zoom inputs share limits and effective-change ownership.
 #[derive(Clone, Copy)]
 pub(crate) enum DailyZoom {
@@ -312,9 +315,9 @@ impl Viewport {
         }
         let intervals = match input {
             DailyZoom::In => (self.intervals / 1.25).max(1.),
-            DailyZoom::Out => (self.intervals * 1.25).min(60.),
+            DailyZoom::Out => (self.intervals * 1.25).min(MAX_DAILY_INTERVALS),
             DailyZoom::Pinch(delta) if delta.is_finite() => {
-                (self.intervals / (1. + delta).max(0.1)).clamp(1., 60.)
+                (self.intervals / (1. + delta).max(0.1)).clamp(1., MAX_DAILY_INTERVALS)
             }
             DailyZoom::Pinch(_) => return,
         };
@@ -322,16 +325,18 @@ impl Viewport {
             return;
         }
         // Keep the current right-hand point stationary and expand/contract toward the left
-        // (historical side), since there is never extra future data beyond the right edge.
+        // (historical side), computing in f64 to avoid f32 drift over 365-day spans.
         let old_metrics = self.metrics(points, width);
-        let old_start = old_metrics.clamp_start(self.start(points));
-        let right_edge = width.max(60.) - 30.;
-        let right_anchor = old_start + (right_edge - old_metrics.origin_x()) / old_metrics.spacing;
+        let old_start = f64::from(old_metrics.clamp_start(self.start(points)));
+        let right_edge = f64::from(width.max(60.) - 30.);
+        let right_anchor = old_start
+            + (right_edge - f64::from(old_metrics.origin_x())) / f64::from(old_metrics.spacing);
         self.intervals = intervals;
         self.explicit_zoom = true;
         let new_metrics = self.metrics(points, width);
-        let target_start =
-            right_anchor - (right_edge - new_metrics.origin_x()) / new_metrics.spacing;
+        let target_start = (right_anchor
+            - (right_edge - f64::from(new_metrics.origin_x())) / f64::from(new_metrics.spacing))
+            as f32;
         self.set(points, target_start, width);
     }
     fn default_span(points: &[DailyTemperaturePoint]) -> (usize, f32) {
