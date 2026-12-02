@@ -1,6 +1,0 @@
-Initial cargo test --locked -p weather-gui-core exited 101 because adding the local common dependency required Cargo.lock wiring; cargo test --offline -p weather-gui-core regenerated local dependency records and passed 19 tests. No external package records changed.
-During new-test implementation: an initial compile exited 101 for two missing default fields in a search response fixture; fixed with ..Default::default().
-Initial targeted core clippy exited 101 (large ServiceEvent enum, collapsible if); fixed by boxing Engine payload and collapsing conditional; final clippy exit 0.
-Initial invariant script exited 1 because system Python lacks tomllib; replaced with exact Cargo.lock external-package-block comparison using stdlib regex; final invariant exit 0.
-Final validation logs correspond to final source and all recorded final commands exited 0.
-Initial staged diff whitespace check exited 2 for trailing whitespace/extra final blank lines in captured logs; normalized log trailing whitespace only and repeated the check successfully.

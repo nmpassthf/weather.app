@@ -1,5 +1,0 @@
-    Checking weather-engine v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/engine)
-    Checking weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
-    Checking weather-daemon v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/daemon)
-    Checking weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.29s

@@ -1,4 +1,4 @@
-//! Embedded open-source font registration (`3rdparty/assets/fonts/`):
+//! Embedded open-source font registration (`weather-renderer/gpui/3rdparty/assets/fonts/`):
 //! - **LXGW Neo XiHei (霞鹜新晰黑)** (`IPA Font License 1.0`): airy, high-legibility Simplified
 //!   Chinese Regular (`400`) face for sidebar, body copy, captions, and weather prose, with
 //!   automatic voluntary IPA original font (`ipaexg.ttf`) override support per IPA Art. 3(1)(2).
@@ -23,35 +23,35 @@ static USING_ORIGINAL_IPA: AtomicBool = AtomicBool::new(false);
 const EMBEDDED_FONTS: &[(&str, &[u8])] = &[
     (
         "Outfit-Light.ttf",
-        include_bytes!("../../../3rdparty/assets/fonts/outfit/Outfit-Light.ttf"),
+        include_bytes!("../3rdparty/assets/fonts/outfit/Outfit-Light.ttf"),
     ),
     (
         "Outfit-Regular.ttf",
-        include_bytes!("../../../3rdparty/assets/fonts/outfit/Outfit-Regular.ttf"),
+        include_bytes!("../3rdparty/assets/fonts/outfit/Outfit-Regular.ttf"),
     ),
     (
         "Outfit-Medium.ttf",
-        include_bytes!("../../../3rdparty/assets/fonts/outfit/Outfit-Medium.ttf"),
+        include_bytes!("../3rdparty/assets/fonts/outfit/Outfit-Medium.ttf"),
     ),
     (
         "Outfit-SemiBold.ttf",
-        include_bytes!("../../../3rdparty/assets/fonts/outfit/Outfit-SemiBold.ttf"),
+        include_bytes!("../3rdparty/assets/fonts/outfit/Outfit-SemiBold.ttf"),
     ),
     (
         "Outfit-Bold.ttf",
-        include_bytes!("../../../3rdparty/assets/fonts/outfit/Outfit-Bold.ttf"),
+        include_bytes!("../3rdparty/assets/fonts/outfit/Outfit-Bold.ttf"),
     ),
     (
         "NotoSansSC-Medium.ttf",
-        include_bytes!("../../../3rdparty/assets/fonts/noto-sans-sc/NotoSansSC-Medium.ttf"),
+        include_bytes!("../3rdparty/assets/fonts/noto-sans-sc/NotoSansSC-Medium.ttf"),
     ),
     (
         "NotoSansSC-SemiBold.ttf",
-        include_bytes!("../../../3rdparty/assets/fonts/noto-sans-sc/NotoSansSC-SemiBold.ttf"),
+        include_bytes!("../3rdparty/assets/fonts/noto-sans-sc/NotoSansSC-SemiBold.ttf"),
     ),
     (
         "LXGWNeoXiHei.ttf",
-        include_bytes!("../../../3rdparty/assets/fonts/lxgw-neo-xihei/LXGWNeoXiHei.ttf"),
+        include_bytes!("../3rdparty/assets/fonts/lxgw-neo-xihei/LXGWNeoXiHei.ttf"),
     ),
 ];
 
@@ -128,7 +128,7 @@ mod tests {
                 "{name} must be a static TrueType sfnt binary"
             );
         }
-        let notices = include_str!("../../../3rdparty/THIRD_PARTY_NOTICES.txt");
+        let notices = include_str!("../3rdparty/THIRD_PARTY_NOTICES.txt");
         assert!(notices.contains("SIL OPEN FONT LICENSE Version 1.1"));
         assert!(notices.contains("IPA Font License Agreement v1.0"));
         assert!(notices.contains("LXGW Neo XiHei"));

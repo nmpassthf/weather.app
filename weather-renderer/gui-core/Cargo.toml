@@ -21,5 +21,4 @@ weather-schema = { path = "../../weather-schema" }
 weather-renderer-common = { path = "../common" }
 
 [dev-dependencies]
-serde_json = { workspace = true, features = ["float_roundtrip"] }
 zeromq.workspace = true

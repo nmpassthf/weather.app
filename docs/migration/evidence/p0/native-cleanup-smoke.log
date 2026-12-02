@@ -1,8 +1,0 @@
-{"event":"process-start","elapsed_ms":0.000125,"detail":"GPUI Kit 0.10.0 / synthetic corpus"}
-{"event":"first-paint-submitted","elapsed_ms":788.234292,"detail":"two-series canvas; presentation time not measured"}
-{"event":"window-opened","elapsed_ms":793.8238749999999,"detail":"native window created, not proof of IME or frame presentation"}
-{"event":"runtime-reply","elapsed_ms":877.191167,"detail":"Tokio timer → oneshot → GPUI 主线程回复"}
-2026-11-20 18:30:16.499 weather-gpui-p0[28489:2667698] error messaging the mach port for IMKCFRunLoopWakeUpReliable
-{"event":"quit-request","elapsed_ms":2451.820125,"detail":"automatic P0 smoke timeout"}
-{"event":"runtime-shutdown-begin","elapsed_ms":2452.712792,"detail":"100ms timeout within GPUI 200ms quit hook"}
-{"event":"runtime-shutdown-end","elapsed_ms":2452.907958,"detail":"P0 timer task only; no engine cleanup"}

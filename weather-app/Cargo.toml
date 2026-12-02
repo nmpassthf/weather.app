@@ -9,9 +9,6 @@ default = ["daemon"]
 daemon = ["dep:weather-daemon", "weather-gpui?/daemon"]
 tui = ["dep:weather-tui"]
 gui = ["dep:weather-gpui"]
-gui-fixtures = ["gui", "weather-gpui/gui-fixtures"]
-# Diagnostic opt-in; excluded from ordinary production builds.
-gui-fixture-profiler = ["gui-fixtures", "weather-gpui/gui-fixture-profiler"]
 desktop = ["daemon", "tui", "gui"]
 
 [dependencies]

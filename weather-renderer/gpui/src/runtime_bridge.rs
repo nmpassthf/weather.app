@@ -31,7 +31,6 @@ pub(crate) enum Phase {
 pub(crate) struct DisplayState {
     pub phase: Phase,
     pub tasks: Tasks,
-    pub fixture: bool,
     pub connection: String,
     pub station: Option<String>,
     pub weather: Option<WeatherSnapshot>,
@@ -65,7 +64,6 @@ impl Default for DisplayState {
         Self {
             phase: Phase::Loading,
             tasks: Tasks::default(),
-            fixture: false,
             connection: "连接中".into(),
             station: None,
             weather: None,
@@ -146,20 +144,13 @@ impl Drop for Bridge {
     }
 }
 impl Bridge {
-    pub fn start(runtime: Handle, mode: crate::RunMode) -> (Self, Updates) {
-        Self::start_with_backend(runtime, mode, open_service)
+    pub fn start(runtime: Handle) -> (Self, Updates) {
+        Self::start_with_backend(runtime, open_service)
     }
     fn start_with_backend(
         runtime: Handle,
-        mode: crate::RunMode,
         open: impl Fn() -> Result<GuiService, String> + Send + 'static,
     ) -> (Self, Updates) {
-        // Branch before resolving any production path or discovering a daemon.
-        match mode {
-            crate::RunMode::Production => {}
-            #[cfg(feature = "gui-fixtures")]
-            crate::RunMode::Fixture(scenario) => return Self::start_fixture(runtime, scenario),
-        }
         let (commands, mut receiver) = mpsc::channel(16);
         let (close, mut closing) = CloseSignal::channel();
         let (states, updates) = watch::channel(DisplayState::default());
@@ -1608,287 +1599,28 @@ mod operation_tests {
                 .contains("操作未提交")
         );
     }
+
+    #[tokio::test]
+    async fn backend_open_error_surfaces_and_closes_cleanly() {
+        let (bridge, mut updates) = Bridge::start_with_backend(Handle::current(), || {
+            Err("production backend unavailable".into())
+        });
+        let first = tokio::time::timeout(std::time::Duration::from_secs(3), updates.next())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            first.error.as_deref(),
+            Some("production backend unavailable")
+        );
+        bridge.close.request();
+        let closed = tokio::time::timeout(std::time::Duration::from_secs(3), updates.next())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(closed.phase, Phase::Closed);
+    }
 }
 
 #[cfg(test)]
 mod sequence_tests;
-
-#[cfg(feature = "gui-fixtures")]
-async fn fixture_command(
-    scenario: &crate::fixtures::Scenario,
-    states: &watch::Sender<DisplayState>,
-    history: &mut Option<Job>,
-    command: Command,
-) {
-    if scenario.history_enabled() {
-        if matches!(command, Command::History) {
-            if history.is_none() {
-                let scenario = scenario.clone();
-                *history = start_history_with(states, move |request, uuid, size| async move {
-                    scenario.history_page(&request, uuid.as_deref(), size)
-                });
-                if history.is_some() {
-                    publish(states, |s| {
-                        s.tasks.set(TaskKind::History, TaskState::Running)
-                    });
-                }
-            }
-            return;
-        }
-        let replay = matches!(command, Command::Retry | Command::Reload | Command::Restart);
-        if replay || matches!(command, Command::ClearSelection | Command::Stop) {
-            // Retire real identities before joining even a finished old reply.
-            // Ordinary fixtures retain their historical replay/no-op behavior.
-            publish(states, |s| s.history.reset(None));
-            let cancelled = history.is_some();
-            cancel(history).await;
-            publish(states, |s| {
-                let retired = s.history.clone();
-                scenario.command(s, command);
-                if replay {
-                    s.history.generation = retired.generation;
-                } else {
-                    s.history = retired;
-                }
-                if cancelled {
-                    s.tasks.set(TaskKind::History, TaskState::Cancelled);
-                }
-            });
-            return;
-        }
-    }
-    publish(states, |s| scenario.command(s, command));
-}
-
-#[cfg(feature = "gui-fixtures")]
-impl Bridge {
-    fn start_fixture(runtime: Handle, scenario: crate::fixtures::Scenario) -> (Self, Updates) {
-        let (commands, mut receiver) = mpsc::channel(16);
-        let (close, mut closing) = CloseSignal::channel();
-        let (states, updates) = watch::channel(DisplayState {
-            fixture: true,
-            ..Default::default()
-        });
-        let completion = close.completed.clone();
-        let owner = runtime.spawn(async move {
-            match scenario.state() {
-                Ok(state) => publish(&states, |s| *s = state),
-                Err(error) => publish(&states, |s| { s.phase = Phase::Failed; s.error = Some(format!("FIXTURE: {error}")); }),
-            }
-            let mut search: Option<(String, tokio::time::Instant)> = None;
-            let mut history: Option<Job> = None;
-            loop {
-                tokio::select! {
-                    biased;
-                    _ = closing.changed() => break,
-                    _ = termination_signal() => break,
-                    command = receiver.recv() => match command {
-                        None => break,
-                        Some(Command::Search(query)) => {
-                            let deadline = tokio::time::Instant::now() + scenario.search_delay(&query);
-                            publish(&states, |s| { s.query = query.clone(); s.searching = true; });
-                            search = Some((query, deadline));
-                        }
-                        Some(command) => {
-                            if matches!(command, Command::Retry | Command::Reload | Command::Restart | Command::Stop) { search = None; }
-                            fixture_command(&scenario, &states, &mut history, command).await;
-                        },
-                    },
-                    result = async { history.as_mut().expect("guarded").await }, if history.is_some() => {
-                        history.take();
-                        complete_history(&states, result);
-                    },
-                    _ = async {
-                        if let Some((_, deadline)) = &search { tokio::time::sleep_until(*deadline).await; }
-                        else { std::future::pending::<()>().await; }
-                    } => {
-                        if let Some((query, _)) = search.take() {
-                            publish(&states, |s| scenario.command(s, Command::Search(query)));
-                        }
-                    }
-                }
-            }
-            if scenario.history_enabled() {
-                begin_close(&states);
-                cancel(&mut history).await;
-                publish(&states, |s| s.tasks.cancelled());
-            }
-            mark_closed(&states, &completion);
-        });
-        (
-            Self {
-                commands,
-                close,
-                _owner: owner,
-            },
-            Updates(updates),
-        )
-    }
-}
-
-#[cfg(all(test, feature = "gui-fixtures"))]
-mod fixture_history_tests;
-
-#[cfg(all(test, feature = "gui-fixtures"))]
-mod fixture_entry_tests {
-    use super::*;
-    use crate::RunMode;
-
-    async fn next(updates: &mut Updates) -> DisplayState {
-        tokio::time::timeout(std::time::Duration::from_secs(3), updates.next())
-            .await
-            .unwrap()
-            .unwrap()
-    }
-    #[tokio::test]
-    async fn fixture_replay_and_same_station_selection_preserve_snapshot() {
-        let (bridge, mut updates) = Bridge::start_with_backend(
-            Handle::current(),
-            RunMode::fixture("normal").unwrap(),
-            || panic!("fixture initialized production"),
-        );
-        let first = next(&mut updates).await;
-        let station = first.station.clone().unwrap();
-        for command in [
-            Command::Select(station.clone()),
-            Command::RestoreSelection(Some(station)),
-            Command::Retry,
-        ] {
-            bridge.send(command).unwrap();
-            let state = next(&mut updates).await;
-            assert_eq!(state.weather_event_revision, first.weather_event_revision);
-            assert_eq!(state.weather, first.weather);
-            assert_eq!(state.summaries, first.summaries);
-            assert!(state.error.is_none());
-        }
-        bridge.close.request();
-        let closed = next(&mut updates).await;
-        assert_eq!(closed.phase, Phase::Closed);
-    }
-
-    #[tokio::test]
-    async fn diagnostic_fixture_export_never_initializes_production() {
-        let (bridge, mut updates) = Bridge::start_with_backend(
-            Handle::current(),
-            RunMode::fixture("normal").unwrap(),
-            || panic!("diagnostics initialized production"),
-        );
-        let state = next(&mut updates).await;
-        assert!(state.fixture);
-        bridge.send(Command::Diagnostics).unwrap();
-        let state = next(&mut updates).await;
-        let payload = crate::diagnostics::copy_payload(&state);
-        assert!(payload.contains("FIXTURE"));
-        assert!(payload.contains("engine_ready = false"));
-        assert!(!payload.contains("[tasks]"));
-        bridge.close.request();
-        while next(&mut updates).await.phase != Phase::Closed {}
-    }
-
-    #[tokio::test]
-    async fn all_p0_entries_bypass_production_and_close() {
-        for name in [
-            "normal",
-            "empty-stations",
-            "short-history",
-            "all-missing",
-            "negative-temperature",
-            "refresh-failure",
-            "slow-search",
-            "duplicate-results",
-            "inherited-alert",
-            "corrupt-radar",
-            "engine-disconnected",
-        ] {
-            // This is the same start boundary used by Preview, before open_service resolves paths.
-            let (bridge, mut updates) = Bridge::start_with_backend(
-                Handle::current(),
-                RunMode::fixture(name).unwrap(),
-                || panic!("fixture attempted production initialization"),
-            );
-            let state = next(&mut updates).await;
-            assert!(state.source.contains("合成"), "{name}: {:?}", state.error);
-            match name {
-                "empty-stations" => {
-                    assert!(state.config.unwrap().stations.is_empty());
-                    assert!(state.weather.is_none());
-                }
-                "short-history" => {
-                    assert_eq!(state.history.points.len(), 2);
-                    assert!(!state.history.more);
-                }
-                "all-missing" => {
-                    assert!(state.weather.unwrap().real.unwrap().temperature.is_none());
-                    assert!(state.history.points[0].max_temperature.is_none());
-                }
-                "negative-temperature" => assert!(
-                    state
-                        .history
-                        .points
-                        .iter()
-                        .all(|p| p.max_temperature.unwrap() < 0.)
-                ),
-                "refresh-failure" => {
-                    assert!(state.weather.unwrap().stale);
-                    assert!(state.error.is_some());
-                }
-                "inherited-alert" => {
-                    let alerts = state.weather.unwrap().real.unwrap().alerts;
-                    assert!(!alerts[0].inherited);
-                    assert!(alerts[1].inherited);
-                }
-                "engine-disconnected" => {
-                    assert!(!state.ready);
-                    assert_eq!(state.phase, Phase::Failed);
-                }
-                "corrupt-radar" => {
-                    bridge
-                        .send(Command::Image("synthetic-corrupt-radar".into()))
-                        .unwrap();
-                    assert!(next(&mut updates).await.image.error.is_some());
-                }
-                "duplicate-results" => {
-                    bridge.send(Command::Search("北京".into())).unwrap();
-                    loop {
-                        let s = next(&mut updates).await;
-                        if !s.searching {
-                            assert_eq!(s.search.len(), 2);
-                            break;
-                        }
-                    }
-                }
-                "slow-search" => {
-                    bridge.send(Command::Search("北".into())).unwrap();
-                    next(&mut updates).await;
-                    bridge.send(Command::Search("北京".into())).unwrap();
-                    loop {
-                        let s = next(&mut updates).await;
-                        if !s.searching {
-                            assert_eq!(s.query, "北京");
-                            break;
-                        }
-                    }
-                }
-                _ => {}
-            }
-            bridge.send(Command::Diagnostics).unwrap();
-            next(&mut updates).await;
-            bridge.close.request();
-            assert_eq!(next(&mut updates).await.phase, Phase::Closed);
-            assert!(bridge.close.completed.load(Ordering::Acquire));
-        }
-    }
-    #[tokio::test]
-    async fn production_still_enters_existing_backend() {
-        let (bridge, mut updates) =
-            Bridge::start_with_backend(Handle::current(), RunMode::Production, || {
-                Err("production backend selected".into())
-            });
-        assert_eq!(
-            next(&mut updates).await.error.as_deref(),
-            Some("production backend selected")
-        );
-        bridge.close.request();
-        assert_eq!(next(&mut updates).await.phase, Phase::Closed);
-    }
-}

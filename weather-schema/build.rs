@@ -23,5 +23,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "#[serde(default, skip_serializing)]",
     );
     config.compile_protos(&[proto_file], &[proto_root])?;
+    weather_build_support::emit_core_inventory()?;
     Ok(())
 }

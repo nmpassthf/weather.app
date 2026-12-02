@@ -6,12 +6,9 @@ license.workspace = true
 
 [features]
 default = []
-gui-fixtures = ["dep:serde_json"]
-gui-fixture-profiler = ["gui-fixtures"]
 daemon = ["weather-gui-core/daemon"]
 
 [dependencies]
-serde_json = { workspace = true, optional = true }
 anyhow.workspace = true
 chrono.workspace = true
 gpui-kit = "=0.10.0"
@@ -31,3 +28,6 @@ windows-sys = { workspace = true, features = ["Win32_UI_WindowsAndMessaging"] }
 prost.workspace = true
 tempfile.workspace = true
 zeromq.workspace = true
+
+[build-dependencies]
+weather-build-support = { path = "../../weather-build-support" }

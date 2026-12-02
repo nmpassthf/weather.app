@@ -422,27 +422,6 @@ async fn station_updates_send_complete_config_and_prune_only_after_success() {
     service.shutdown_owned().await;
 }
 
-#[test]
-fn bootstrap_and_event_json_keep_existing_casing() {
-    let value = serde_json::to_value(BootstrapPayload {
-        config: config(&[]),
-        status: EngineStatus::default(),
-        initial_weather: None,
-        cached_weather: vec![],
-    })
-    .unwrap();
-    assert!(value.get("initialWeather").is_some());
-    assert!(value.get("cachedWeather").is_some());
-    assert!(value.get("initial_weather").is_none());
-    let log = serde_json::to_value(GuiEngineEvent::Log {
-        level: "warning",
-        message: "test".into(),
-    })
-    .unwrap();
-    assert_eq!(log["type"], "log");
-    assert_eq!(log["level"], "warning");
-}
-
 #[cfg(unix)]
 #[tokio::test]
 async fn owned_close_keeps_guard_alive_and_sends_token_once_for_all_waiters() {

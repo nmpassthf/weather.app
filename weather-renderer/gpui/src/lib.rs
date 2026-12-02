@@ -3,12 +3,11 @@ mod assets;
 mod chart_model;
 mod chart_view;
 mod diagnostics;
-#[cfg(feature = "gui-fixtures")]
-mod fixtures;
 mod fonts;
 mod hero_scene;
 mod image_model;
 mod image_view;
+mod license_view;
 mod metric_tiles;
 mod page_motion;
 mod platform;
@@ -34,37 +33,12 @@ use tokio::runtime::Handle;
 use weather_gui_core::ThemePreference;
 use weather_schema::StationConfig;
 
-/// Fixture data is compiled only into explicitly opted-in verification builds.
-#[derive(Clone, Default)]
-pub enum RunMode {
-    #[default]
-    Production,
-    #[cfg(feature = "gui-fixtures")]
-    Fixture(fixtures::Scenario),
-}
-
-impl RunMode {
-    #[cfg(feature = "gui-fixtures")]
-    pub fn fixture(name: &str) -> anyhow::Result<Self> {
-        Ok(Self::Fixture(fixtures::Scenario::load(name)?))
-    }
-
-    fn title(&self) -> &'static str {
-        match self {
-            Self::Production => "Weather",
-            #[cfg(feature = "gui-fixtures")]
-            Self::Fixture(_) => "Weather · 合成夹具预览",
-        }
-    }
-}
-
 gpui_kit::actions!(
     weather_gpui,
     [Quit, RefreshWeather, OpenSearch, OpenSettings]
 );
 
 struct Preview {
-    mode: RunMode,
     display: DisplayState,
     palette: style::Palette,
     palette_target: style::Palette,
@@ -85,6 +59,8 @@ struct Preview {
     image_trigger: Option<FocusHandle>,
     bridge: Bridge,
     search_input: Entity<InputState>,
+    license_search_input: Entity<InputState>,
+    licenses: license_view::LicenseViewState,
     config_document: Entity<TextViewState>,
     hidden: HashSet<String>,
     draft: Option<Vec<StationConfig>>,
@@ -96,8 +72,8 @@ struct Preview {
 }
 
 impl Preview {
-    fn new(runtime: Handle, mode: RunMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (bridge, mut updates) = Bridge::start(runtime, mode.clone());
+    fn new(runtime: Handle, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (bridge, mut updates) = Bridge::start(runtime);
         platform::set_close_signal(bridge.close.clone());
 
         let charts = cx.new(chart_view::Charts::new);
@@ -110,6 +86,18 @@ impl Preview {
                     this.send(Command::Search(input.read(cx).value().to_string()), cx);
                 }
             });
+        let license_search_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("按名称或许可证搜索"));
+        let license_input_subscription = cx.subscribe_in(
+            &license_search_input,
+            window,
+            |this, input, event, _, cx| {
+                if matches!(event, InputEvent::Change | InputEvent::PressEnter { .. }) {
+                    this.licenses.set_query(input.read(cx).value().to_string());
+                    cx.notify();
+                }
+            },
+        );
         let config_document = cx.new(|cx| TextViewState::markdown("暂无配置", cx));
         let chart_subscription = cx
             .subscribe(&charts, |this, _, _: &chart_view::LoadHistory, cx| {
@@ -160,7 +148,6 @@ impl Preview {
                                 .pending_station
                                 .as_ref()
                                 .is_some_and(|station| display.station.as_ref() != Some(station))
-                            && !this.display.fixture
                         {
                             return;
                         }
@@ -250,16 +237,12 @@ impl Preview {
         });
 
         Theme::sync_system_appearance(Some(window), cx);
-        let display = DisplayState {
-            fixture: !matches!(mode, RunMode::Production),
-            ..Default::default()
-        };
+        let display = DisplayState::default();
         let initial_palette = style::Palette::new(
             cx.theme().mode.is_dark(),
             weather_gui_core::presentation::weather::WeatherAtmosphere::Unknown,
         );
         let this = Self {
-            mode,
             display,
             palette: initial_palette,
             palette_target: initial_palette,
@@ -280,6 +263,8 @@ impl Preview {
             image_trigger: None,
             bridge,
             search_input,
+            license_search_input,
+            licenses: license_view::LicenseViewState::default(),
             config_document,
             hidden: HashSet::new(),
             draft: None,
@@ -287,6 +272,7 @@ impl Preview {
             copied_feedback: None,
             _subscriptions: vec![
                 input_subscription,
+                license_input_subscription,
                 appearance,
                 chart_subscription,
                 page_subscription,
@@ -349,11 +335,17 @@ impl Preview {
         }
         match &command {
             Command::Select(station) => {
+                let was_in_licenses = self.licenses.open;
+                self.licenses.open = false;
                 let current = self
                     .pending_station
                     .as_ref()
                     .or(self.display.station.as_ref());
                 if current == Some(station) {
+                    if was_in_licenses {
+                        cx.notify();
+                        cx.refresh_windows();
+                    }
                     return;
                 }
                 let stations_list: Vec<String> =
@@ -379,18 +371,13 @@ impl Preview {
                     self.charts
                         .update(cx, |charts, cx| charts.set_occluded(false, cx));
                     self.page_scroll.set_offset(point(px(0.), px(0.)));
-                    // Optimistic zero-latency switch when not restricted by synthetic single-station fixture
-                    if !self.display.fixture || self.display.summaries.contains_key(station) {
-                        self.display.station = Some(station.clone());
-                        if let Some(cached) = self.display.summaries.get(station).cloned() {
-                            self.display.weather = Some(cached);
-                        }
+                    self.display.station = Some(station.clone());
+                    if let Some(cached) = self.display.summaries.get(station).cloned() {
+                        self.display.weather = Some(cached);
                     }
                 }
-                if !self.display.fixture {
-                    self.pending_station = Some(station.clone());
-                    self.pending_since = Some(Instant::now());
-                }
+                self.pending_station = Some(station.clone());
+                self.pending_since = Some(Instant::now());
             }
             Command::RestoreSelection(station) => {
                 self.pending_station = station.clone();
@@ -431,7 +418,6 @@ fn connection_status(display: &DisplayState, p: style::Palette) -> (&'static str
     match display.phase {
         Phase::Closing => ("正在关闭", p.muted, true),
         Phase::Closed => ("已关闭", p.muted, true),
-        _ if display.fixture => ("合成夹具 · 非实时", p.muted, true),
         _ => match display.connection.as_str() {
             "connected" => ("已连接", p.success, false),
             "failed" => ("连接失败", p.danger, true),
@@ -649,10 +635,7 @@ impl Render for Preview {
                             .px(px(20.))
                             .flex()
                             .items_center()
-                            .justify_between()
-                            .child(div().when(!matches!(self.mode, RunMode::Production), |d| {
-                                d.child(label(self.mode.title(), 11.5, 500.).text_color(p.muted))
-                            }))
+                            .justify_end()
                             .child(toolbar_actions),
                     )
                     .into_any_element()
@@ -783,7 +766,9 @@ impl Render for Preview {
                     .min_h_0()
                     .when(layout.narrow, |d| d.flex_col())
                     .child(self.sidebar(layout, p, window, cx))
-                    .child(
+                    .child(if self.licenses.open {
+                        self.render_licenses_page(layout, p, window, cx)
+                    } else {
                         div()
                             .id("weather-scroll")
                             .track_scroll(&self.page_scroll)
@@ -1021,8 +1006,9 @@ impl Render for Preview {
                                                 ),
                                         )
                                     }),
-                            ),
-                    ),
+                            )
+                            .into_any_element()
+                    }),
             )
             .when(banner_presence.should_render(), |root| {
                 let text = banner_error.unwrap_or_default();
@@ -1079,10 +1065,6 @@ impl Render for Preview {
 /// Called once on the OS main thread. The launcher retains the only Tokio Runtime.
 /// All normal close paths await core cleanup before requesting platform termination.
 pub fn run(runtime: Handle) -> anyhow::Result<()> {
-    run_with_mode(runtime, RunMode::Production)
-}
-
-pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
     gpui_kit::application()
         .with_assets(Assets)
         .with_quit_mode(QuitMode::Explicit)
@@ -1104,7 +1086,7 @@ pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
                     ))),
                     window_min_size: Some(size(px(860.), px(600.))),
                     titlebar: Some(TitlebarOptions {
-                        title: Some(mode.title().into()),
+                        title: Some("Weather".into()),
                         appears_transparent: true,
                         traffic_light_position: Some(point(px(16.), px(15.))),
                     }),
@@ -1112,7 +1094,7 @@ pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
                 },
                 cx,
                 |window, cx| {
-                    let view = cx.new(|cx| Preview::new(runtime, mode.clone(), window, cx));
+                    let view = cx.new(|cx| Preview::new(runtime, window, cx));
                     let weak = view.downgrade();
                     window.on_window_should_close(cx, move |_, cx| {
                         let _ = weak.update(cx, |this, cx| this.close(cx));
@@ -1194,15 +1176,6 @@ pub fn run_with_mode(runtime: Handle, mode: RunMode) -> anyhow::Result<()> {
             ])]);
             drop(view);
             cx.activate(true);
-            match mode {
-                RunMode::Production => eprintln!(
-                    "weather-gpui: native window opened; real GuiService bootstrap requested"
-                ),
-                #[cfg(feature = "gui-fixtures")]
-                RunMode::Fixture(_) => {
-                    eprintln!("weather-gpui: native fixture window opened; no production backend")
-                }
-            }
         });
     Ok(())
 }
@@ -1243,19 +1216,13 @@ mod status_tests {
     }
 
     #[test]
-    fn fixture_and_closing_statuses_remain_explicit() {
+    fn closing_statuses_remain_explicit() {
         let p = Palette::new(false, WeatherAtmosphere::Unknown);
         let mut s = DisplayState {
-            fixture: true,
             connection: "connected".into(),
-            phase: Phase::Ready,
+            phase: Phase::Closing,
             ..Default::default()
         };
-        assert_eq!(
-            connection_status(&s, p),
-            ("合成夹具 · 非实时", p.muted, true)
-        );
-        s.phase = Phase::Closing;
         assert_eq!(connection_status(&s, p), ("正在关闭", p.muted, true));
         s.phase = Phase::Closed;
         assert_eq!(connection_status(&s, p), ("已关闭", p.muted, true));

@@ -112,6 +112,10 @@ impl Preview {
         });
     }
 
+    pub(super) fn record_copy_feedback(&mut self, tag: &'static str, cx: &mut Context<Self>) {
+        self.mark_copied(tag, cx);
+    }
+
     fn mark_copied(&mut self, tag: &'static str, cx: &mut Context<Self>) {
         let stamp = Instant::now();
         self.copied_feedback = Some((tag, stamp));
@@ -217,15 +221,7 @@ impl Preview {
                                     .child(label("Weather", 15.5, 650.).text_color(p.text))
                                     .child(
                                         tabular(
-                                            format!(
-                                                "版本 {}{}",
-                                                crate::diagnostics::APP_VERSION,
-                                                if self.display.fixture {
-                                                    " · 合成验证模式"
-                                                } else {
-                                                    ""
-                                                }
-                                            ),
+                                            format!("版本 {}", crate::diagnostics::APP_VERSION),
                                             11.5,
                                             430.,
                                         )
@@ -246,6 +242,85 @@ impl Preview {
                             .child(label(conn_label, 11.5, 600.).text_color(conn_color)),
                     ),
             )
+            // 1b. Open-Source Licenses Entry Card (`开源许可`)
+            .child({
+                let total_items = crate::license_view::total_license_entry_count();
+                div()
+                    .id("open-source-licenses-entry")
+                    .px(px(14.))
+                    .py(px(11.))
+                    .rounded(px(12.))
+                    .border_1()
+                    .border_color(p.border)
+                    .bg(p.fill_subtle)
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.))
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(p.fill_hover).border_color(p.border_strong))
+                    .active(move |s| s.bg(p.fill_active))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(12.))
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .size(px(34.))
+                                    .rounded(px(9.))
+                                    .bg(p.accent_soft)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .flex_shrink_0()
+                                    .child(kit_icon("award", 17.).text_color(p.accent)),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(2.))
+                                    .min_w_0()
+                                    .child(label("开源许可", 13.5, 600.).text_color(p.text))
+                                    .child(
+                                        label(
+                                            "随附字体资产、GPUI 渲染器依赖与 Core 核心库许可证",
+                                            11.5,
+                                            420.,
+                                        )
+                                        .truncate()
+                                        .text_color(p.muted),
+                                    ),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .flex_shrink_0()
+                            .child(
+                                div()
+                                    .px(px(8.))
+                                    .py(px(2.))
+                                    .rounded_full()
+                                    .bg(p.card_elevated)
+                                    .border_1()
+                                    .border_color(p.border)
+                                    .child(
+                                        tabular(total_items.to_string(), 11., 600.)
+                                            .text_color(p.text_secondary),
+                                    ),
+                            )
+                            .child(kit_icon("chevron-right", 15.).text_color(p.muted)),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        window.close_dialog(cx);
+                        this.open_licenses(window, cx);
+                    }))
+            })
             // Error callout if any
             .when_some(
                 self.display
@@ -595,9 +670,7 @@ impl Preview {
                                         .h(px(27.))
                                         .px(px(12.))
                                         .disabled(
-                                            busy
-                                                || (!crate::platform::SERVICE_INSTALL_SUPPORTED
-                                                    && !self.display.fixture),
+                                            busy || !crate::platform::SERVICE_INSTALL_SUPPORTED,
                                         )
                                         .accessibility_label("安装服务")
                                         .child(label("安装服务", 12., 600.))

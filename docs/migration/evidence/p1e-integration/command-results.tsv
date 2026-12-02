@@ -1,9 +1,0 @@
-name	exit_code	command	log_absolute_path
-core-tests	0	cargo test --locked -p weather-gui-core -- --nocapture	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-integration/core-tests.log
-core-daemon-tests	0	cargo test --locked -p weather-gui-core --features daemon -- --nocapture	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-integration/core-daemon-tests.log
-launcher-check	0	cargo check --locked -p weather-app --features gui	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-integration/launcher-check.log
-tauri-tests	0	cargo test --locked -p weather-app --features gui --lib	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-integration/tauri-tests.log
-core-clippy	0	cargo clippy --locked -p weather-gui-core -p weather-renderer-common --all-targets --all-features -- -D warnings	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-integration/core-clippy.log
-tauri-clippy	0	cargo clippy --locked -p weather-app --features gui --lib -- -D warnings	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-integration/tauri-clippy.log
-fmt	0	sh -c rustfmt --edition 2024 --check weather-renderer/gui-core/src/lib.rs weather-renderer/gui-core/src/preferences.rs weather-renderer/gui-core/src/presentation/*.rs weather-renderer/gui-core/src/service.rs weather-renderer/gui-core/src/service/tests.rs weather-renderer/common/src/daemon.rs weather-renderer/gui/src-tauri/src/lib.rs	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-integration/fmt.log
-selection-tests	0	sh -c cd weather-renderer/gui && bun test tests/recovery.test.ts && bunx tsc --noEmit	/Users/rei/workspace/rei/weather-app/docs/migration/evidence/p1e-integration/selection-tests.log

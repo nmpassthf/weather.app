@@ -1,8 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/rei/workspace/rei/weather-app/scripts/packaging/test_cross_version_macos.py", line 12, in <module>
-    spec.loader.exec_module(module)
-  File "<frozen importlib._bootstrap_external>", line 850, in exec_module
-  File "<frozen importlib._bootstrap>", line 228, in _call_with_frames_removed
-  File "/Users/rei/workspace/rei/weather-app/scripts/packaging/verify-cross-version-macos.py", line 20, in <module>
-    import tomllib
-ModuleNotFoundError: No module named 'tomllib'

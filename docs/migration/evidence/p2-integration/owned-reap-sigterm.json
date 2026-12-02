@@ -1,9 +1,0 @@
-{
-  "mode": "SIGTERM",
-  "gui_pid": 32778,
-  "owned_daemon_pid": 32784,
-  "owned_daemon_absent_after_exit": true,
-  "probe": "not_running",
-  "engine_stopped_before_actual_closed": true,
-  "root": "/var/folders/fb/qwqtw8013tqd95fv9kvvp81c0000gn/T/weather-gpui-launcher-native-dh5qul34"
-}

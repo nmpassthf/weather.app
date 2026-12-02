@@ -31,6 +31,9 @@ pub(crate) struct Cli {
     pub(crate) core_restart_engine: bool,
     #[arg(long, global = true)]
     pub(crate) include_debug: bool,
+    /// Print non-GPUI open-source dependencies and licenses (TUI and Core listed separately).
+    #[arg(long)]
+    pub(crate) about: bool,
     #[command(subcommand)]
     pub(crate) command: Option<CommandKind>,
 }
@@ -140,7 +143,8 @@ impl Cli {
     }
 
     pub(crate) fn has_action(&self) -> bool {
-        self.command.is_some()
+        self.about
+            || self.command.is_some()
             || self.core_get_default_config
             || self.core_get_config
             || self.core_restart_engine

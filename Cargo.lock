@@ -8217,6 +8217,9 @@ dependencies = [
 [[package]]
 name = "weather-build-support"
 version = "0.1.4"
+dependencies = [
+ "toml 0.8.23",
+]
 
 [[package]]
 name = "weather-configure"
@@ -8308,11 +8311,11 @@ dependencies = [
  "prost",
  "resvg 0.46.0",
  "roxmltree 0.21.2",
- "serde_json",
  "smallvec",
  "tempfile",
  "tokio",
  "toml 0.8.23",
+ "weather-build-support",
  "weather-gui-core",
  "weather-schema",
  "windows-sys 0.61.2",
@@ -8328,7 +8331,6 @@ dependencies = [
  "prost",
  "rusqlite",
  "serde",
- "serde_json",
  "tempfile",
  "tokio",
  "toml 0.8.23",
@@ -8377,6 +8379,7 @@ dependencies = [
  "sha2 0.10.9",
  "toml 0.8.23",
  "uuid",
+ "weather-build-support",
 ]
 
 [[package]]

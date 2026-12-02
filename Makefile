@@ -32,9 +32,16 @@ test -f "$$src" || { echo "missing build artifact: $$src" >&2; exit 1; }; \
 test -n "$(SHA256SUM)" || { echo "missing SHA-256 tool: install sha256sum or shasum" >&2; exit 1; }; \
 mkdir -p "$$dst_dir"; \
 cp -fp "$$src" "$$dst"; \
+cp -fp LICENSE "$$dst_dir/LICENSE"; \
+extra_files="LICENSE"; \
+case "$(2)" in gui|all) \
+	cp -fp weather-renderer/gpui/3rdparty/THIRD_PARTY_NOTICES.txt "$$dst_dir/THIRD_PARTY_NOTICES.txt"; \
+	extra_files="LICENSE THIRD_PARTY_NOTICES.txt"; \
+	;; \
+esac; \
 cmp -s "$$src" "$$dst" || { echo "copied artifact does not match its source: $$dst" >&2; exit 1; }; \
 cd "$$dst_dir"; \
-"$(SHA256SUM)" $(SHA256SUM_ARGS) "$(call published_artifact,$(1))" > SHA256SUMS; \
+"$(SHA256SUM)" $(SHA256SUM_ARGS) "$(call published_artifact,$(1))" $$extra_files > SHA256SUMS; \
 "$(SHA256SUM)" $(SHA256SUM_ARGS) -c SHA256SUMS
 endef
 
@@ -61,11 +68,6 @@ else
 	pwsh -File scripts/package-windows.ps1 $(GPUI_PACKAGE_ARGS)
 endif
 
-# Compatibility alias for the former explicit GPUI packaging entry.
-.PHONY: bundle-gpui
-bundle-gpui: bundle
-
-# Keep `make all` as a compatibility alias for the default bundle target.
 all: bundle
 
 gui: native-gui
@@ -73,19 +75,19 @@ gui: native-gui
 tui: native-tui
 
 native-all:
-	cargo build -p weather-app --no-default-features \
+	cargo build --locked -p weather-app --no-default-features \
 		--features "$(NATIVE_ALL_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 		--target "$(NATIVE_TARGET)" $(CARGO_ARGS)
 	@$(call publish_artifact,$(NATIVE_TARGET),all)
 
 native-gui:
-	cargo build -p weather-app --no-default-features \
+	cargo build --locked -p weather-app --no-default-features \
 		--features "$(NATIVE_GUI_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 		--target "$(NATIVE_TARGET)" $(CARGO_ARGS)
 	@$(call publish_artifact,$(NATIVE_TARGET),gui)
 
 native-tui:
-	cargo build -p weather-app --no-default-features \
+	cargo build --locked -p weather-app --no-default-features \
 		--features "$(NATIVE_TUI_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 		--target "$(NATIVE_TARGET)" $(CARGO_ARGS)
 	@$(call publish_artifact,$(NATIVE_TARGET),tui)
@@ -100,7 +102,7 @@ musl-tui:
 		exit 1; \
 	}
 	env CC_$(MUSL_TARGET_ENV)="$(MUSL_CC)" \
-		cargo build -p weather-app --no-default-features \
+		cargo build --locked -p weather-app --no-default-features \
 			--features "$(MUSL_TUI_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 			--target "$(MUSL_TARGET)" $(CARGO_ARGS)
 	@$(call verify_static_elf,$(MUSL_TARGET))
@@ -112,7 +114,6 @@ release-static: musl-tui
 help:
 	@echo "make              Current platform desktop bundle (daemon + TUI + GUI)"
 	@echo "make bundle       Same as make"
-	@echo "make bundle-gpui  Alias for bundle (GPUI_PACKAGE_ARGS)"
 	@echo "make gui          Current platform single binary (daemon + GUI)"
 	@echo "make tui          Current platform single binary (daemon + TUI)"
 	@echo "make musl-tui     Static musl single binary (daemon + TUI)"

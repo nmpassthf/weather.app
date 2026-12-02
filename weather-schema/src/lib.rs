@@ -4,6 +4,7 @@ mod correlation;
 mod crypto;
 mod diagnostics;
 mod lifecycle;
+pub mod opensource;
 mod station;
 mod time;
 mod generated {
@@ -18,6 +19,7 @@ pub use crypto::*;
 pub use diagnostics::*;
 pub use generated::*;
 pub use lifecycle::*;
+pub use opensource::*;
 pub use station::*;
 pub use time::*;
 pub use uuid::*;

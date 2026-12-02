@@ -1205,15 +1205,13 @@ pub(super) fn paint_inspector(
     }
 }
 
-#[cfg(all(test, feature = "gui-fixtures"))]
-mod fixture_history_tests;
-
 #[cfg(test)]
 mod tests {
     use super::{
-        EntranceFrame, Inspector, animated_paths, are_dates_consecutive, axis_date_label,
+        Entrance, EntranceFrame, Inspector, animated_paths, are_dates_consecutive, axis_date_label,
         date_tick_step, non_overlapping_indices,
     };
+    use crate::chart_model::History;
     use crate::style::Palette;
     use gpui_kit::{point, px};
     use weather_gui_core::presentation::{LocalCalendarDay, WeatherAtmosphere};
@@ -1343,5 +1341,50 @@ mod tests {
         prepended.extend(initial);
         inspector.sync(&prepended);
         assert_eq!(inspector.visible_index(&prepended), Some(2));
+    }
+
+    #[test]
+    fn entrance_animation_arms_only_for_initial_page_and_not_pagination_prepend() {
+        let mut h = History::default();
+        h.reset(Some("北京".into()));
+        let req1 = h.begin().unwrap();
+        assert!(req1.before.is_none());
+        let before_first = h.clone();
+        h.complete(
+            &req1,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: vec![DailyTemperaturePoint {
+                    date: "2026-11-20".into(),
+                    max_temperature: Some(15.),
+                    min_temperature: Some(5.),
+                    forecast: false,
+                }],
+                next_before_date: Some("2026-11-20".into()),
+                has_more_history: true,
+            }),
+        );
+
+        let mut entrance = Entrance::default();
+        entrance.sync(&before_first, &h);
+        assert!(entrance.armed);
+
+        let req2 = h.begin().unwrap();
+        assert_eq!(req2.before.as_deref(), Some("2026-11-20"));
+        let before_second = h.clone();
+        h.complete(
+            &req2,
+            Ok(weather_schema::GetTemperatureHistoryResponse {
+                points: vec![DailyTemperaturePoint {
+                    date: "2026-11-19".into(),
+                    max_temperature: Some(14.),
+                    min_temperature: Some(4.),
+                    forecast: false,
+                }],
+                next_before_date: Some("2026-11-19".into()),
+                has_more_history: false,
+            }),
+        );
+        entrance.sync(&before_second, &h);
+        assert!(!entrance.armed && entrance.started.is_none());
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared local packaging contract. No CI environment or frontend toolchain needed.
+# Shared local packaging contract. No frontend Node/Bun toolchain needed.
 set -euo pipefail
 repository_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repository_root"
@@ -21,7 +21,7 @@ case "$profile" in release|release-lto-static|dev) ;; *) echo "unsupported profi
 profile_dir="$profile"
 [[ "$profile" != dev ]] || profile_dir=debug
 # Resolve version and configured target directory instead of assuming ./target.
-metadata="$(cargo metadata --locked --offline --no-deps --format-version 1)"
+metadata="$(cargo metadata --locked --no-deps --format-version 1)"
 version="$(printf '%s' "$metadata" | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "weather-app"))')"
 target_directory="$(printf '%s' "$metadata" | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
 output="${output:-$target_directory/$profile_dir/bundle}"
@@ -36,12 +36,10 @@ binary_path() {
 }
 build_gpui() {
   local build_target="$1"
-  local build_args=(--locked --offline -p weather-app --no-default-features
+  local build_args=(--locked -p weather-app --no-default-features
     --features desktop --profile "$profile")
   if [[ "$profile" == dev ]]; then
     # RustEmbed otherwise reads Kit icons from the developer's registry checkout.
-    # Keep application assertions; the generated asset impl and RustEmbed's
-    # cfg-gated Filenames enum must agree on embedded rather than filesystem mode.
     build_args+=(--config 'profile.dev.package.gpui-kit-assets.debug-assertions=false'
       --config 'profile.dev.package.rust-embed.debug-assertions=false')
   fi
@@ -49,7 +47,6 @@ build_gpui() {
     build_args+=(--target "$build_target")
   fi
   # Generated Rust diagnostics must not disclose checkout/home paths in a bundle.
-  # Cargo's encoded flags preserve path arguments containing whitespace.
   local encoded_flags
   encoded_flags="$(python3 - "$repository_root" "$target_directory" <<'PYFLAGS'
 import os, sys

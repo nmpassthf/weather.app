@@ -1,1 +1,0 @@
-PASS: presentation final source and prefs byte-for-byte match approved incoming commits; merged exports/dependencies retain service/events/resource/common/zeromq; Cargo.lock/protected paths unchanged; user .gitignore digest unchanged; all 14 command signatures unchanged.

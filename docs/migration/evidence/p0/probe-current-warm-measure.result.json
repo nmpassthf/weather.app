@@ -1,9 +1,0 @@
-{
-  "command": [
-    "python3",
-    "weather-renderer/gpui-p0/tools/measure.py"
-  ],
-  "exit": 0,
-  "seconds": 45.093,
-  "ended_utc": "2026-11-20T10:38:22.928326+00:00"
-}

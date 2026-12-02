@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record local macOS artifact identities without running the packaged application."""
+"""Generate deterministic macOS bundle manifest and SHA-256 inventory."""
 import argparse
 import hashlib
 import json
@@ -22,16 +22,29 @@ def generate(output, target, profile, version, minimum):
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True))
     artifacts = [output / 'Weather.app.zip', output / f'Weather_{version}_{target}.dmg']
-    manifest = dict(schema=1, target=target, commit=commit, source_run=None, bundle_run=None,
-                    version=version, profile=profile, renderer='gpui',
-                    features=['desktop'], source_dirty=dirty,
-                    minimum_system_declaration=minimum, minimum_system_runtime='NOT RUN',
-                    signing='ad-hoc integrity only; not Developer ID/notarized',
-                    runtime_install_upgrade_rollback_uninstall='NOT RUN',
-                    cargo_lock_sha256=digest(ROOT / 'Cargo.lock'),
-                    files=[dict(path=p.relative_to(output).as_posix(), bytes=p.stat().st_size,
-                                sha256=digest(p)) for p in [*sorted(app.rglob('*')), *artifacts]
-                           if p.is_file()])
+    manifest = dict(
+        schema=1,
+        target=target,
+        commit=commit,
+        source_run=None,
+        bundle_run=None,
+        version=version,
+        profile=profile,
+        renderer='gpui',
+        features=['desktop'],
+        source_dirty=dirty,
+        minimum_system_version=minimum,
+        cargo_lock_sha256=digest(ROOT / 'Cargo.lock'),
+        files=[
+            dict(
+                path=p.relative_to(output).as_posix(),
+                bytes=p.stat().st_size,
+                sha256=digest(p),
+            )
+            for p in [*sorted(app.rglob('*')), *artifacts]
+            if p.is_file()
+        ],
+    )
     (output / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
     return manifest
 

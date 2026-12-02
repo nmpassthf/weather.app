@@ -92,20 +92,11 @@ fn version(value: &str) -> &str {
 pub(crate) fn copy_payload(state: &DisplayState) -> String {
     let mut fields = toml::Table::new();
     fields.insert("app_version".into(), APP_VERSION.into());
-    fields.insert(
-        "source".into(),
-        if state.fixture {
-            "FIXTURE: synthetic; no production connection"
-        } else {
-            "production bridge"
-        }
-        .into(),
-    );
+    fields.insert("source".into(), "production bridge".into());
     fields.insert("lifecycle".into(), format!("{:?}", state.phase).into());
     fields.insert(
         "connection".into(),
         match state.connection.as_str() {
-            _ if state.fixture => "fixture: no production connection",
             "connected" => "connected",
             "connecting" => "connecting",
             "failed" => "failed",
@@ -115,15 +106,10 @@ pub(crate) fn copy_payload(state: &DisplayState) -> String {
     );
     fields.insert(
         "engine_status_received".into(),
-        (!state.fixture && state.status.is_some()).into(),
+        state.status.is_some().into(),
     );
-    fields.insert(
-        "engine_ready".into(),
-        (!state.fixture && state.ready).into(),
-    );
-    if !state.fixture
-        && let Some(status) = &state.status
-    {
+    fields.insert("engine_ready".into(), state.ready.into());
+    if let Some(status) = &state.status {
         fields.insert(
             "engine_version".into(),
             version(&status.engine_version).into(),
@@ -145,18 +131,16 @@ pub(crate) fn copy_payload(state: &DisplayState) -> String {
     ] {
         fields.insert(name.into(), present.into());
     }
-    if !state.fixture {
-        let tasks = KINDS
-            .iter()
-            .map(|(kind, name)| {
-                (
-                    name.to_string(),
-                    format!("{:?}", state.tasks.get(*kind)).into(),
-                )
-            })
-            .collect();
-        fields.insert("tasks".into(), toml::Value::Table(tasks));
-    }
+    let tasks = KINDS
+        .iter()
+        .map(|(kind, name)| {
+            (
+                name.to_string(),
+                format!("{:?}", state.tasks.get(*kind)).into(),
+            )
+        })
+        .collect();
+    fields.insert("tasks".into(), toml::Value::Table(tasks));
     // Reuse configuration's structural sanitizer over the WHOLE composed payload.
     // No station, query, raw errors/logs/config, endpoint or OS path is collected.
     redacted_config(&toml::to_string(&fields).unwrap_or_default())
@@ -205,13 +189,7 @@ mod tests {
         let payload = copy_payload(&state);
         assert!(payload.contains("engine_version = \"1.2.3\""));
         assert!(payload.contains("schema_version = \"2\""));
-        state.fixture = true;
-        state.ready = true;
-        let payload = copy_payload(&state);
-        assert!(payload.contains("FIXTURE"));
-        assert!(payload.contains("engine_ready = false"));
-        assert!(payload.contains("engine_status_received = false"));
-        assert!(!payload.contains("[tasks]"));
+        assert!(payload.contains("[tasks]"));
     }
     #[test]
     fn config_scrubs_credentials_and_absolute_paths() {

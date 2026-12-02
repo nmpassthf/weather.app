@@ -1,5 +1,0 @@
-    Checking serde_json v1.0.154
-    Checking weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
-    Checking weather-renderer-common v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/common)
-    Checking weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.62s

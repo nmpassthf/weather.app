@@ -2,7 +2,6 @@
 set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/packaging/common.sh"
 case "$target" in aarch64-apple-darwin|x86_64-apple-darwin|universal-apple-darwin) ;; *) echo "unsupported macOS target: $target" >&2; exit 2;; esac
-# Default to the user-approved macOS 14 baseline; runtime acceptance remains open.
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"
 if [[ "$dry_run" == 1 ]]; then
   if [[ "$target" == universal-apple-darwin ]]; then
@@ -20,7 +19,7 @@ trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/Weather.app/Contents/"{MacOS,Resources}
 binary="$stage/Weather.app/Contents/MacOS/weather.app"
 cp "$repository_root/LICENSE" "$stage/Weather.app/Contents/Resources/LICENSE"
-cp "$repository_root/3rdparty/THIRD_PARTY_NOTICES.txt" "$stage/Weather.app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
+cp "$repository_root/weather-renderer/gpui/3rdparty/THIRD_PARTY_NOTICES.txt" "$stage/Weather.app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
 if [[ "$target" == universal-apple-darwin ]]; then
   build_gpui x86_64-apple-darwin
   build_gpui aarch64-apple-darwin
@@ -31,8 +30,6 @@ else
   cp "$(binary_path "$target")" "$binary"
 fi
 chmod 755 "$binary"
-# Dev linker debug-map OSO entries retain absolute object paths even with Rust
-# remapping. Strip only debug information from the copied payload, never the build.
 [[ "$profile" != dev ]] || strip -S "$binary"
 python3 - "$binary" "$repository_root" "$target_directory" <<'PYPATH'
 from pathlib import Path
@@ -40,17 +37,16 @@ import os, sys
 body = Path(sys.argv[1]).read_bytes()
 for private in [*sys.argv[2:], os.environ.get('HOME')]:
     if private and private.encode() in body:
-        raise SystemExit('checkout/home/target absolute path remains in binary; refusing candidate')
+        raise SystemExit('checkout/home/target absolute path remains in binary; refusing bundle')
 PYPATH
 archs="$(lipo -archs "$binary")"
 case "$target:$archs" in aarch64-apple-darwin:arm64|x86_64-apple-darwin:x86_64|universal-apple-darwin:'x86_64 arm64'|universal-apple-darwin:'arm64 x86_64') ;; *) echo "unexpected architectures: $archs" >&2; exit 1;; esac
 otool -L "$binary" > "$output/dependencies.txt"
-# No unchecked developer/homebrew dylibs or arch-specific external payload.
 if awk '/^\t/ {print $1}' "$output/dependencies.txt" | grep -Ev '^(/usr/lib/|/System/Library/|$)'; then
   echo 'non-system dylib requires explicit bundling; refusing incomplete app' >&2; exit 1
 fi
 otool -l "$binary" > "$output/load-commands.txt"
-cp weather-renderer/gui-assets/bundle-icons/icon.icns "$stage/Weather.app/Contents/Resources/icon.icns"
+cp weather-renderer/gpui/assets/bundle-icons/icon.icns "$stage/Weather.app/Contents/Resources/icon.icns"
 python3 - "$stage/Weather.app/Contents/Info.plist" "$version" "$MACOSX_DEPLOYMENT_TARGET" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], 'wb') as f:
@@ -64,7 +60,6 @@ with open(sys.argv[1], 'wb') as f:
         NSPrincipalClass='NSApplication'), f)
 PY
 plutil -lint "$stage/Weather.app/Contents/Info.plist"
-# Ad-hoc signing is local integrity only, never Developer ID or notarization.
 codesign --force --sign - "$stage/Weather.app"
 codesign --verify --deep --strict "$stage/Weather.app"
 rm -rf "$app"

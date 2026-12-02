@@ -1,6 +1,0 @@
-{
-  "command": "cargo tree --offline --locked -p weather-app --no-default-features --features daemon,tui --prefix none",
-  "lines_inspected": 630,
-  "graphical_packages": [],
-  "pass": true
-}

@@ -1,3 +1,4 @@
+pub mod about;
 mod cli;
 mod command;
 mod connection;
@@ -29,6 +30,10 @@ pub struct RunOptions {
 
 pub async fn run_from(args: impl IntoIterator<Item = OsString>, options: RunOptions) -> Result<()> {
     let cli = parse_cli_from(args);
+    if cli.about {
+        print!("{}", about::render_about(cli.format));
+        return Ok(());
+    }
     let plan = connection_plan(&cli)?;
     let hmac_key = resolve_hmac_key(&cli)?;
     match plan {

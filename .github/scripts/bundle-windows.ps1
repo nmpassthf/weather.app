@@ -1,10 +1,6 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-if ($env:WEATHER_RENDERER -and $env:WEATHER_RENDERER -ne 'gpui') {
-    throw 'Only GPUI is supported; legacy renderer removed'
-}
-
 foreach ($name in @("TESTED_COMMIT", "SOURCE_RUN", "GITHUB_RUN_ID")) {
     if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
         throw "$name is required"
@@ -55,8 +51,6 @@ $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 try {
     Set-Location $repositoryRoot
 
-    # NSIS remains fail-closed on unresolved old installer identity. A portable
-    # candidate alone must never satisfy the existing two-artifact CI contract.
     Invoke-NativeCommand -Description "GPUI NSIS bundle" -Command {
         ./scripts/package-windows.ps1 -Format nsis -Output target/release/bundle/windows-nsis
     }

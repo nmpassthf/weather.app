@@ -46,6 +46,12 @@ fn dispatch(args: &[OsString], interactive: bool) -> Invocation {
     } else if let Some(mode) = forwarded.first().and_then(selector_mode) {
         forwarded.remove(0);
         mode
+    } else if forwarded.iter().any(|arg| arg == "--about") {
+        if cfg!(feature = "tui") {
+            Mode::Tui
+        } else {
+            Mode::Daemon
+        }
     } else if interactive {
         Mode::Tui
     } else {
@@ -129,96 +135,30 @@ fn run_tui(_args: Vec<OsString>) -> Result<()> {
     ))
 }
 
-// Consume the transitional selector only in GUI mode. GPUI stays explicit;
-// removed renderers must fail before any runtime or platform initialization.
-fn gui_arguments(args: Vec<OsString>, available: bool) -> Result<Vec<OsString>> {
-    let mut selected = false;
-    let mut forwarded = Vec::new();
-    let mut args = args.into_iter();
-    while let Some(arg) = args.next() {
-        if arg == "--renderer" || arg.to_string_lossy().starts_with("--renderer=") {
-            anyhow::ensure!(!selected, "--renderer may only be specified once");
-            selected = true;
-            let value = if arg == "--renderer" {
-                args.next()
-            } else {
-                Some(OsString::from(
-                    arg.to_string_lossy().trim_start_matches("--renderer="),
-                ))
-            };
-            match value.as_deref().and_then(OsStr::to_str) {
-                Some("gpui") => {}
-                Some("tauri") => anyhow::bail!(
-                    "Tauri renderer was removed; use gui (GPUI), or an earlier release for rollback"
-                ),
-                Some(value) => anyhow::bail!("unknown renderer `{value}`; only gpui is supported"),
-                None => anyhow::bail!("--renderer requires gpui"),
-            }
-        } else {
-            forwarded.push(arg);
-        }
+fn validate_gui_arguments(args: &[OsString], available: bool) -> Result<()> {
+    if let Some(unexpected) = args.first() {
+        anyhow::bail!(
+            "unexpected GUI argument `{}`; `weather.app gui` takes no extra flags",
+            unexpected.to_string_lossy()
+        );
     }
     anyhow::ensure!(
         available,
         "GUI support was not compiled; rebuild with --features gui"
     );
-    Ok(forwarded)
-}
-
-// Reject fixture switches before any renderer, runtime, or backend initialization.
-fn fixture_argument(args: Vec<OsString>) -> Result<(Option<String>, Vec<OsString>)> {
-    let mut fixture = None;
-    let mut forwarded = Vec::new();
-    let mut args = args.into_iter();
-    while let Some(arg) = args.next() {
-        if arg == "--fixture" || arg.to_string_lossy().starts_with("--fixture=") {
-            anyhow::ensure!(
-                cfg!(feature = "gui-fixtures"),
-                "fixtures require the non-production gui-fixtures build feature"
-            );
-            anyhow::ensure!(fixture.is_none(), "--fixture may only be specified once");
-            let value = if arg == "--fixture" {
-                args.next()
-            } else {
-                Some(OsString::from(
-                    arg.to_string_lossy().trim_start_matches("--fixture="),
-                ))
-            };
-            fixture = Some(
-                value
-                    .and_then(|v| v.into_string().ok())
-                    .filter(|v| !v.is_empty())
-                    .ok_or_else(|| anyhow::anyhow!("--fixture requires a P0 scenario name"))?,
-            );
-        } else {
-            forwarded.push(arg);
-        }
-    }
-    Ok((fixture, forwarded))
+    Ok(())
 }
 
 fn run_gui(args: Vec<OsString>) -> Result<()> {
-    let (fixture, args) = fixture_argument(args)?;
-    let _args = gui_arguments(args, cfg!(feature = "gui"))?;
+    validate_gui_arguments(&args, cfg!(feature = "gui"))?;
     #[cfg(feature = "gui")]
     {
-        let mode = match fixture {
-            #[cfg(feature = "gui-fixtures")]
-            Some(name) => weather_gpui::RunMode::fixture(&name)?,
-            #[cfg(not(feature = "gui-fixtures"))]
-            Some(_) => {
-                anyhow::bail!("fixtures require the non-production gui-fixtures build feature")
-            }
-            None => weather_gpui::RunMode::Production,
-        };
         hide_desktop_console();
         let runtime = runtime()?;
-        // AppKit need not return from run. Cleanup completes before GPUI quits.
-        weather_gpui::run_with_mode(runtime.handle().clone(), mode)
+        weather_gpui::run(runtime.handle().clone())
     }
     #[cfg(not(feature = "gui"))]
     {
-        let _ = fixture;
         anyhow::bail!("GUI support was not compiled; rebuild with --features gui")
     }
 }
@@ -281,113 +221,15 @@ mod tests {
     }
 
     #[test]
-    fn fixture_entry_rejects_before_renderer_startup() {
-        for input in [
-            vec!["--fixture"],
-            vec!["--fixture=unknown"],
-            vec!["--fixture", "normal", "--fixture", "normal"],
-        ] {
-            assert!(
-                execute(dispatch(
-                    &args(
-                        &["weather.app", "gui"]
-                            .into_iter()
-                            .chain(input)
-                            .collect::<Vec<_>>()
-                    ),
-                    false
-                ))
-                .is_err()
-            );
-        }
-        if !cfg!(feature = "gui-fixtures") {
-            assert!(
-                execute(dispatch(
-                    &args(&["weather.app", "gui", "--fixture", "normal"]),
-                    false
-                ))
-                .unwrap_err()
-                .to_string()
-                .contains("gui-fixtures")
-            );
-        }
-        assert_eq!(
-            fixture_argument(args(&["--renderer", "gpui"])).unwrap(),
-            (None, args(&["--renderer", "gpui"]))
-        );
-    }
-
-    #[cfg(feature = "gui-fixtures")]
-    #[test]
-    fn fixture_selection_is_explicit_and_validated() {
-        assert_eq!(
-            fixture_argument(args(&["--fixture", "normal"]))
-                .unwrap()
-                .0
-                .as_deref(),
-            Some("normal")
-        );
-        assert!(run_gui(args(&["--renderer", "gpui", "--fixture", "not-a-scenario"])).is_err());
-        assert!(run_gui(args(&["--renderer", "tauri", "--fixture", "normal"])).is_err());
-    }
-
-    #[test]
-    fn gui_default_and_compatible_gpui_selector() {
-        assert_eq!(gui_arguments(vec![], true).unwrap(), Vec::<OsString>::new());
-        for input in [
-            args(&["before", "--renderer", "gpui", "after"]),
-            args(&["before", "--renderer=gpui", "after"]),
-        ] {
-            assert_eq!(
-                gui_arguments(input, true).unwrap(),
-                args(&["before", "after"])
-            );
-        }
+    fn gui_argument_validation_rejects_unexpected_flags_and_missing_feature() {
+        assert!(validate_gui_arguments(&[], true).is_ok());
         assert!(
-            gui_arguments(vec![], false)
+            validate_gui_arguments(&[], false)
                 .unwrap_err()
                 .to_string()
                 .contains("--features gui")
         );
-    }
-
-    #[test]
-    fn removed_and_invalid_selectors_fail_before_startup() {
-        for input in [args(&["--renderer", "tauri"]), args(&["--renderer=tauri"])] {
-            assert!(
-                run_gui(input)
-                    .unwrap_err()
-                    .to_string()
-                    .contains("Tauri renderer was removed")
-            );
-        }
-        for input in [
-            args(&["--renderer"]),
-            args(&["--renderer", "other"]),
-            args(&["--renderer="]),
-            args(&["--renderer", "gpui", "--renderer=gpui"]),
-        ] {
-            assert!(gui_arguments(input, true).is_err());
-        }
-    }
-
-    #[test]
-    fn non_gui_arguments_are_not_consumed() {
-        for mode in ["daemon", "tui"] {
-            let invocation = dispatch(
-                &args(&["weather.app", mode, "--renderer", "gpui", "--help"]),
-                false,
-            );
-            assert_eq!(invocation.args, args(&["--renderer", "gpui", "--help"]));
-        }
-        assert_eq!(
-            dispatch(
-                &args(&["weather-daemon", "gui", "--renderer", "gpui"]),
-                true
-            )
-            .args,
-            args(&["gui", "--renderer", "gpui"])
-        );
+        assert!(validate_gui_arguments(&args(&["--unknown"]), true).is_err());
     }
 
     #[test]

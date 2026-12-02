@@ -15,31 +15,24 @@ jobs:
         uses: actions/checkout@v5
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
-      - name: Check desktop application
-        run: cargo check -p weather-app --all-targets --features desktop
-
-  gpui:
-    name: GPUI macOS (non-graphical)
-    runs-on: macos-15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v5
-      - name: Install stable Rust
-        uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
-      - name: Test evidence recorder
-        run: python3 -m unittest discover -s .github/scripts -p test_check_gpui_macos.py
-      - name: Check GPUI features, Rust tests and headless isolation
-        run: python3 .github/scripts/check-gpui-macos.py --output target/gpui-ci/checks
-      - name: Check packaging selectors and shared assets
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Check application feature matrix and headless isolation
+        run: |
+          cargo check --locked -p weather-app
+          cargo check --locked -p weather-app --no-default-features --features daemon,tui
+          cargo check --locked -p weather-app --no-default-features --features daemon,gui
+          cargo check --locked -p weather-app --no-default-features --features desktop
+          tree="$(cargo tree --locked -p weather-app --no-default-features --features daemon,tui --prefix none --format '{p}')"
+          echo "$tree" | grep -q '^weather-app v'
+          ! echo "$tree" | grep -Eq '^(weather-gpui|weather-gui-core|gpui|tauri|wry|webkit|webview)'
+      - name: Run Clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - name: Run GUI core, GPUI, and launcher tests
+        run: cargo test --locked -p weather-gui-core -p weather-gpui -p weather-app
+      - name: Run packaging and asset checks
         run: |
           python3 -m unittest discover -s scripts/packaging -p 'test_*.py'
           bash scripts/packaging/test-selectors.sh
-      - name: Collect checks (not local native acceptance)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gpui-macos-checks-${{ github.run_id }}-${{ github.run_attempt }}
-          path: target/gpui-ci/checks/
-          if-no-files-found: error

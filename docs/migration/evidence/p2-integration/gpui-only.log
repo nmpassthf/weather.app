@@ -1,6 +1,0 @@
-   Compiling weather-schema v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-schema)
-   Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
-    Checking weather-renderer-common v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/common)
-    Checking weather-gui-core v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui-core)
-    Checking weather-gpui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gpui)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.73s

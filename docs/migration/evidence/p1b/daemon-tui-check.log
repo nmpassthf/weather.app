@@ -1,7 +1,0 @@
-    Checking rusqlite v0.32.1
-   Compiling weather-engine v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/engine)
-   Compiling weather-tui v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/tui)
-   Compiling weather-app v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-renderer/gui/src-tauri)
-    Checking weather-db v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/db)
-    Checking weather-daemon v0.1.4 (/Users/rei/workspace/rei/weather-app/weather-core/daemon)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.32s

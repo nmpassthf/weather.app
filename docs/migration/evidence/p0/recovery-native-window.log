@@ -1,7 +1,0 @@
-{"event":"process-start","elapsed_ms":0.000042,"detail":"GPUI Kit 0.10.0 / synthetic corpus"}
-{"event":"first-paint-submitted","elapsed_ms":702.098333,"detail":"two-series canvas; presentation time not measured"}
-{"event":"window-opened","elapsed_ms":712.828583,"detail":"native window created, not proof of IME or frame presentation"}
-{"event":"runtime-reply","elapsed_ms":804.422417,"detail":"Tokio timer → oneshot → GPUI 主线程回复"}
-{"event":"quit-request","elapsed_ms":7098.83125,"detail":"automatic P0 smoke timeout"}
-{"event":"runtime-shutdown-begin","elapsed_ms":7101.545542,"detail":"100ms timeout within GPUI 200ms quit hook"}
-{"event":"runtime-shutdown-end","elapsed_ms":7102.212708,"detail":"P0 timer task only; no engine cleanup"}

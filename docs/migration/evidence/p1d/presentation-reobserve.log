@@ -1,1 +1,0 @@
-PASS: fixed-baseline legacy TypeScript re-executed with v26.11.1, TZ=Asia/Shanghai; all 94 input/output records match supplied fixture (134 calls), with only portable asset-prefix normalization.

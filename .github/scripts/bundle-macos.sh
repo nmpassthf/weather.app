@@ -14,7 +14,6 @@ cd "$repository_root"
 : "${EXPECTED_ARCHS:?EXPECTED_ARCHS is required}"
 : "${EXPECTED_ARCH_COUNT:?EXPECTED_ARCH_COUNT is required}"
 
-[[ "${WEATHER_RENDERER:-gpui}" == gpui ]] || { echo 'Only GPUI is supported; legacy renderer removed' >&2; exit 2; }
 bundle_root="$repository_root/target/$RUST_TARGET/release/bundle"
 MACOSX_DEPLOYMENT_TARGET="${GPUI_MACOSX_DEPLOYMENT_TARGET:-${MACOSX_DEPLOYMENT_TARGET:-14.0}}" \
   ./scripts/package-macos.sh --target "$RUST_TARGET" --output "$bundle_root"

@@ -1,8 +1,0 @@
-weather-gpui: native window opened; real GuiService bootstrap requested
-2026-11-23 11:54:30.270 weather-app[50926:7705547] error messaging the mach port for IMKCFRunLoopWakeUpReliable
-weather-gpui: Closing; waiting for core shutdown_owned
-weather-gpui: Closed; actual core cleanup completed
-weather-gpui: active cleanup complete; quit
-
-NATIVE_EXIT=0
-BAD_GUI_CONFIG_UNCHANGED=True

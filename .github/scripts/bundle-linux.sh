@@ -10,8 +10,6 @@ cd "$repository_root"
 : "${SOURCE_RUN:?SOURCE_RUN is required}"
 : "${GITHUB_RUN_ID:?GITHUB_RUN_ID is required}"
 
-[[ "${WEATHER_RENDERER:-gpui}" == gpui ]] || { echo 'Only GPUI is supported; legacy renderer removed' >&2; exit 2; }
-# Uses existing pinned local APPIMAGETOOL + SHA256; no acquisition fallback.
 ./scripts/package-linux.sh --target x86_64-unknown-linux-gnu --output "$repository_root/target/x86_64-unknown-linux-gnu/release/bundle"
 mkdir -p dist/linux
 cp target/x86_64-unknown-linux-gnu/release/bundle/*.AppImage target/x86_64-unknown-linux-gnu/release/bundle/*.deb dist/linux/
