@@ -18,7 +18,7 @@ with open(os.environ['TEST_CALLS'], 'a') as f:
     f.write(json.dumps([name, *args]) + '\n')
 if name == 'cargo':
     if args[0] == 'metadata':
-        packages = [{'name':'weather-app','version':'0.1.4','source':None,'manifest_path':str(pathlib.Path.cwd()/'Cargo.toml')}]
+        packages = [{'name':'weather-app','version':'1.0.0','source':None,'manifest_path':str(pathlib.Path.cwd()/'Cargo.toml')}]
         print(json.dumps({'packages':packages, 'target_directory':os.environ['TEST_TARGET']}))
     elif args[0] == 'build':
         assert '--locked' in args
@@ -105,7 +105,7 @@ class PackageMacosTests(unittest.TestCase):
         info = plistlib.loads((app / 'Info.plist').read_bytes())
         self.assertEqual(info['CFBundleIdentifier'], 'dev.weather.desktop')
         self.assertEqual(info['CFBundleExecutable'], 'weather.app')
-        self.assertEqual(info['CFBundleShortVersionString'], '0.1.4')
+        self.assertEqual(info['CFBundleShortVersionString'], '1.0.0')
         self.assertEqual(info['LSMinimumSystemVersion'], '14.0')
         self.assertEqual([p.name for p in (app / 'MacOS').iterdir()], ['weather.app'])
         self.assertEqual(
@@ -121,7 +121,7 @@ class PackageMacosTests(unittest.TestCase):
             (ROOT / 'weather-renderer/gpui/3rdparty/THIRD_PARTY_NOTICES.txt').read_bytes(),
         )
         self.assertTrue((self.out / 'Weather.app.zip').is_file())
-        self.assertTrue((self.out / 'Weather_0.1.4_aarch64-apple-darwin.dmg').is_file())
+        self.assertTrue((self.out / 'Weather_1.0.0_aarch64-apple-darwin.dmg').is_file())
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()]
         self.assertEqual([c[1] for c in calls if c[0] == 'build-minimum'], ['14.0'])
         build = next(c for c in calls if c[:2] == ['cargo', 'build'])
@@ -130,6 +130,11 @@ class PackageMacosTests(unittest.TestCase):
         strip = next(i for i, c in enumerate(calls) if c[:2] == ['strip', '-S'])
         sign = next(i for i, c in enumerate(calls) if c[:2] == ['codesign', '--force'])
         archive = next(i for i, c in enumerate(calls) if c[:2] == ['ditto', '-c'])
+        dmg_call = next(c for c in calls if c[:2] == ['hdiutil', 'create'])
+        self.assertIn('-fs', dmg_call)
+        self.assertEqual(dmg_call[dmg_call.index('-fs') + 1], 'HFS+')
+        self.assertIn('-size', dmg_call)
+        self.assertRegex(dmg_call[dmg_call.index('-size') + 1], r'^\d+m$')
         self.assertLess(strip, sign)
         self.assertLess(sign, archive)
 

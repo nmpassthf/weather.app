@@ -20,14 +20,29 @@ mkdir -p "$stage/Weather.app/Contents/"{MacOS,Resources}
 binary="$stage/Weather.app/Contents/MacOS/weather.app"
 cp "$repository_root/LICENSE" "$stage/Weather.app/Contents/Resources/LICENSE"
 cp "$repository_root/weather-renderer/gpui/3rdparty/THIRD_PARTY_NOTICES.txt" "$stage/Weather.app/Contents/Resources/THIRD_PARTY_NOTICES.txt"
+prune_ci_build_intermediates() {
+  local profile_root="$1"
+  [[ "${GITHUB_ACTIONS:-}" == "true" ]] || return 0
+  rm -rf "$profile_root/deps" "$profile_root/build" "$profile_root/incremental" "$profile_root/.fingerprint"
+}
 if [[ "$target" == universal-apple-darwin ]]; then
   build_gpui x86_64-apple-darwin
+  x86_64_binary="$(binary_path x86_64-apple-darwin)"
+  if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+    cp "$x86_64_binary" "$stage/weather-app-x86_64"
+    prune_ci_build_intermediates "$(dirname "$x86_64_binary")"
+    x86_64_binary="$stage/weather-app-x86_64"
+  fi
   build_gpui aarch64-apple-darwin
-  lipo -create "$(binary_path x86_64-apple-darwin)" \
-    "$(binary_path aarch64-apple-darwin)" -output "$binary"
+  aarch64_binary="$(binary_path aarch64-apple-darwin)"
+  lipo -create "$x86_64_binary" "$aarch64_binary" -output "$binary"
+  rm -f "$stage/weather-app-x86_64"
+  prune_ci_build_intermediates "$(dirname "$aarch64_binary")"
 else
   build_gpui "$target"
-  cp "$(binary_path "$target")" "$binary"
+  built_binary="$(binary_path "$target")"
+  cp "$built_binary" "$binary"
+  prune_ci_build_intermediates "$(dirname "$built_binary")"
 fi
 chmod 755 "$binary"
 [[ "$profile" != dev ]] || strip -S "$binary"
@@ -68,7 +83,9 @@ ditto -c -k --sequesterRsrc --keepParent "$app" "$output/Weather.app.zip"
 mkdir "$stage/dmg"
 ditto "$app" "$stage/dmg/Weather.app"
 ln -s /Applications "$stage/dmg/Applications"
-hdiutil create -volname Weather -srcfolder "$stage/dmg" -ov -format UDZO "$output/Weather_${version}_${target}.dmg"
+dmg_src_mb="$(du -sm "$stage/dmg" | awk '{print $1}')"
+dmg_size_mb="$((dmg_src_mb + dmg_src_mb / 4 + 64))"
+hdiutil create -volname Weather -srcfolder "$stage/dmg" -fs HFS+ -size "${dmg_size_mb}m" -ov -format UDZO "$output/Weather_${version}_${target}.dmg"
 python3 "$repository_root/scripts/packaging/package_manifest.py" \
   --output "$output" --target "$target" --profile "$profile" --version "$version" \
   --minimum "$MACOSX_DEPLOYMENT_TARGET"

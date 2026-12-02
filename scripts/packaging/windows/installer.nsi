@@ -7,7 +7,7 @@ SetCompressor /SOLID lzma
 !include "nsis-hooks.nsh"
 
 !ifndef VERSION
-  !define VERSION "0.1.4"
+  !define VERSION "1.0.0"
 !endif
 !ifndef OUTFILE
   !define OUTFILE "Weather-setup.exe"
