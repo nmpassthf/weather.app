@@ -6,8 +6,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use fs2::FileExt;
-use weather_schema::EngineLockMetadata;
+use weather_schema::{EngineLockMetadata, file_lock};
 
 const ENGINE_LOCK_RETRIES: usize = 8;
 const ENGINE_LOCK_RETRY_DELAY: Duration = Duration::from_millis(10);
@@ -18,7 +17,7 @@ pub struct LockGuard {
 
 impl Drop for LockGuard {
     fn drop(&mut self) {
-        let _ = FileExt::unlock(&self._file);
+        let _ = file_lock::unlock(&self._file);
     }
 }
 
@@ -47,7 +46,7 @@ impl LockGuard {
                 .write(true)
                 .open(&path)
                 .with_context(|| format!("failed to open lock file {}", path.display()))?;
-            match FileExt::try_lock_exclusive(&file) {
+            match file_lock::try_lock_exclusive(&file) {
                 Ok(()) => {}
                 Err(err) if err.kind() == std::io::ErrorKind::WouldBlock && attempt < retries => {
                     std::thread::sleep(ENGINE_LOCK_RETRY_DELAY);
@@ -60,7 +59,7 @@ impl LockGuard {
             }
 
             if !file_matches_path(&file, &path)? {
-                FileExt::unlock(&file).ok();
+                file_lock::unlock(&file).ok();
                 if attempt < retries {
                     std::thread::sleep(ENGINE_LOCK_RETRY_DELAY);
                     continue;
@@ -182,10 +181,10 @@ mod tests {
             .write(true)
             .open(&path)
             .unwrap();
-        FileExt::lock_shared(&probe).unwrap();
+        file_lock::lock_shared(&probe).unwrap();
         let release = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(20));
-            FileExt::unlock(&probe).unwrap();
+            file_lock::unlock(&probe).unwrap();
         });
 
         let guard = LockGuard::engine(path, &metadata("retry")).unwrap();

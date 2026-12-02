@@ -107,12 +107,23 @@ impl DaemonSupervisor {
     fn std_command(&self) -> StdCommand {
         let mut command = StdCommand::new(&self.exe);
         command.args(&self.prefix_args);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt as _;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
         command
     }
 
     fn tokio_command(&self) -> TokioCommand {
         let mut command = TokioCommand::new(&self.exe);
         command.args(&self.prefix_args);
+        #[cfg(windows)]
+        {
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
         command
     }
 
@@ -129,7 +140,11 @@ impl DaemonSupervisor {
         let child = command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::inherit())
+            .stderr(if cfg!(windows) {
+                Stdio::null()
+            } else {
+                Stdio::inherit()
+            })
             .spawn()
             .map_err(|error| daemon_command_error(&self.exe, "start foreground daemon", error))?;
         Ok(ForegroundDaemon {
@@ -235,8 +250,9 @@ impl DaemonSupervisor {
             command.arg("--config").arg(config);
         }
         command
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
+            .stderr(Stdio::piped())
             .kill_on_drop(true);
         let output = match deadline {
             Some(deadline) => tokio::time::timeout_at(deadline, command.output())
@@ -248,7 +264,11 @@ impl DaemonSupervisor {
         }
         .map_err(|error| daemon_command_error(&self.exe, "run daemon probe", error))?;
         if !output.status.success() {
-            bail!("daemon probe failed with status {}", output.status);
+            let detail = summarize_service_stderr(&output.stderr);
+            bail!(
+                "daemon probe failed with status {} ({detail})",
+                output.status
+            );
         }
         serde_json::from_slice(&output.stdout).context("failed to parse daemon probe status")
     }

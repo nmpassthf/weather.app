@@ -3,6 +3,7 @@ mod constants;
 mod correlation;
 mod crypto;
 mod diagnostics;
+pub mod file_lock;
 mod lifecycle;
 pub mod opensource;
 mod station;

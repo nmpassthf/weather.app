@@ -8242,7 +8242,6 @@ dependencies = [
  "anyhow",
  "chrono",
  "clap",
- "fs2",
  "log",
  "prost",
  "same-file",
@@ -8281,7 +8280,6 @@ dependencies = [
  "anyhow",
  "chrono",
  "chrono-tz",
- "fs2",
  "futures",
  "log",
  "prost",
@@ -8369,6 +8367,7 @@ name = "weather-schema"
 version = "1.0.0"
 dependencies = [
  "anyhow",
+ "fs2",
  "hex",
  "hmac",
  "prost",
@@ -8380,6 +8379,7 @@ dependencies = [
  "toml 0.8.23",
  "uuid",
  "weather-build-support",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
