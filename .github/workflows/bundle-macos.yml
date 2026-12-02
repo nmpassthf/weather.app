@@ -3,12 +3,23 @@ name: Bundle macOS
 on:
   workflow_call:
     inputs:
+      checkout_ref:
+        required: true
+        type: string
       tested_commit:
         required: true
         type: string
       source_run:
         required: true
         type: number
+      artifact_suffix:
+        required: false
+        type: string
+        default: latest
+      retention_days:
+        required: false
+        type: number
+        default: 30
 
 permissions:
   contents: read
@@ -24,13 +35,13 @@ jobs:
           - label: Universal
             rust_target: universal-apple-darwin
             manifest_target: macos-universal
-            artifact_name: weather-macos-universal-latest
+            artifact_base: weather-macos-universal
             expected_archs: x86_64 arm64
             expected_arch_count: 2
           - label: Apple Silicon
             rust_target: aarch64-apple-darwin
             manifest_target: macos-aarch64
-            artifact_name: weather-macos-aarch64-latest
+            artifact_base: weather-macos-aarch64
             expected_archs: arm64
             expected_arch_count: 1
     env:
@@ -39,7 +50,7 @@ jobs:
       - name: Check out tested commit
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tested_commit }}
+          ref: ${{ inputs.checkout_ref }}
       - name: Install stable Rust targets
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -56,7 +67,7 @@ jobs:
       - name: Upload latest macOS bundle
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.artifact_name }}
+          name: ${{ matrix.artifact_base }}-${{ inputs.artifact_suffix }}
           path: dist/macos
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.retention_days }}

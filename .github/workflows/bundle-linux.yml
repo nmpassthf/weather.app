@@ -3,12 +3,23 @@ name: Bundle Linux
 on:
   workflow_call:
     inputs:
+      checkout_ref:
+        required: true
+        type: string
       tested_commit:
         required: true
         type: string
       source_run:
         required: true
         type: number
+      artifact_suffix:
+        required: false
+        type: string
+        default: latest
+      retention_days:
+        required: false
+        type: number
+        default: 30
 
 permissions:
   contents: read
@@ -21,7 +32,7 @@ jobs:
       - name: Check out tested commit
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tested_commit }}
+          ref: ${{ inputs.checkout_ref }}
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Install GPUI Linux dependencies
@@ -64,7 +75,7 @@ jobs:
       - name: Upload latest Linux bundle
         uses: actions/upload-artifact@v7
         with:
-          name: weather-linux-x86_64-latest
+          name: weather-linux-x86_64-${{ inputs.artifact_suffix }}
           path: dist/linux
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.retention_days }}
