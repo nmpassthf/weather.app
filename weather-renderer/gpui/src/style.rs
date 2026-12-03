@@ -578,6 +578,7 @@ pub(crate) fn tactile_button(
         .active(move |s| s.bg(variant.active_bg(p)).opacity(0.92))
         .on_any_mouse_down(|event, window, cx| {
             window.prevent_default();
+            cx.stop_propagation();
             if event.button == MouseButton::Left {
                 gpui_kit::base::GlobalState::suppress_text_selection(cx);
             }

@@ -38,6 +38,11 @@ gpui_kit::actions!(
     [Quit, RefreshWeather, OpenSearch, OpenSettings]
 );
 
+fn titlebar_toolbar_actions() -> Div {
+    // Keep toolbar controls in the client area while the remaining title bar stays draggable.
+    div().occlude().flex().items_center().gap(px(4.))
+}
+
 struct Preview {
     display: DisplayState,
     palette: style::Palette,
@@ -513,10 +518,7 @@ impl Render for Preview {
             })
             .on_click(cx.listener(|this, _, _, cx| this.send(Command::Retry, cx)));
 
-        let toolbar_actions = div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
+        let toolbar_actions = titlebar_toolbar_actions()
             .when(show_status_pill && !layout.compact, |d| {
                 d.child(
                     div()
@@ -1178,6 +1180,122 @@ pub fn run(runtime: Handle) -> anyhow::Result<()> {
             cx.activate(true);
         });
     Ok(())
+}
+
+#[cfg(test)]
+mod titlebar_tests {
+    use super::titlebar_toolbar_actions;
+    use crate::style::{Palette, icon_button};
+    use gpui_kit::{
+        Context, Hitbox, HitboxBehavior, InteractiveElement, IntoElement, Modifiers, MouseButton,
+        MouseDownEvent, ParentElement, PlatformInput, Render, Styled, TestAppContext,
+        VisualTestContext, Window, WindowControlArea, canvas, component::TitleBar, div, point, px,
+    };
+    use std::{
+        cell::{Cell, RefCell},
+        rc::Rc,
+    };
+    use weather_gui_core::presentation::weather::WeatherAtmosphere;
+
+    #[gpui_kit::test]
+    fn titlebar_toolbar_consumes_press_and_clicks_without_caption_hit(cx: &mut TestAppContext) {
+        struct Toolbar {
+            clicks: Rc<Cell<usize>>,
+            drag_hitbox: Rc<RefCell<Option<Hitbox>>>,
+        }
+
+        impl Render for Toolbar {
+            fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+                let clicks = self.clicks.clone();
+                let drag_hitbox = self.drag_hitbox.clone();
+                TitleBar::new().h(px(46.)).child(
+                    div()
+                        .relative()
+                        .size_full()
+                        .flex()
+                        .items_center()
+                        .justify_end()
+                        // The platform callback is private. Register an observable native drag
+                        // hitbox beneath the actions, in the same drag region as TitleBar's #bar.
+                        .child(
+                            canvas(
+                                |bounds, window, _| {
+                                    window.insert_hitbox(bounds, HitboxBehavior::Normal)
+                                },
+                                move |_, hitbox, window, _| {
+                                    window.insert_window_control_hitbox(
+                                        WindowControlArea::Drag,
+                                        hitbox.clone(),
+                                    );
+                                    *drag_hitbox.borrow_mut() = Some(hitbox);
+                                },
+                            )
+                            .absolute()
+                            .size_full(),
+                        )
+                        .child(
+                            titlebar_toolbar_actions().child(
+                                icon_button(
+                                    "toolbar-refresh",
+                                    "refresh-cw",
+                                    15.,
+                                    Palette::new(false, WeatherAtmosphere::Unknown),
+                                    window,
+                                    cx,
+                                )
+                                .debug_selector(|| "toolbar-button".to_string())
+                                .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
+                            ),
+                        ),
+                )
+            }
+        }
+
+        cx.update(gpui_kit::init);
+        let clicks = Rc::new(Cell::new(0));
+        let drag_hitbox = Rc::new(RefCell::new(None));
+        let window = cx.add_window(|_, _| Toolbar {
+            clicks: clicks.clone(),
+            drag_hitbox: drag_hitbox.clone(),
+        });
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        let button = cx.debug_bounds("toolbar-button").unwrap().center();
+        for (position, hits_drag) in [
+            (point(button.x - px(100.), button.y), true),
+            (button, false),
+        ] {
+            cx.simulate_mouse_move(position, None, Modifiers::default());
+            cx.update(|window, _| {
+                // This checks the full hit-test ID set used by native window controls,
+                // including hits that block_mouse_except_scroll would only hide from hover.
+                assert_eq!(
+                    drag_hitbox
+                        .borrow()
+                        .as_ref()
+                        .unwrap()
+                        .should_handle_scroll(window),
+                    hits_drag,
+                );
+            });
+        }
+        let result = cx.update(|window, cx| {
+            window.dispatch_event(
+                PlatformInput::MouseDown(MouseDownEvent {
+                    position: button,
+                    button: MouseButton::Left,
+                    modifiers: Modifiers::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }),
+                cx,
+            )
+        });
+        assert!(!result.propagate);
+        assert_eq!(clicks.get(), 0);
+        cx.simulate_mouse_up(button, MouseButton::Left, Modifiers::default());
+        assert_eq!(clicks.get(), 1);
+    }
 }
 
 #[cfg(test)]
