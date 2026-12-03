@@ -14,15 +14,10 @@ cd "$repository_root"
 : "${EXPECTED_ARCHS:?EXPECTED_ARCHS is required}"
 : "${EXPECTED_ARCH_COUNT:?EXPECTED_ARCH_COUNT is required}"
 
-npm install --global bun@1.3.14
-(
-  cd weather-renderer/gui
-  bun install --frozen-lockfile
-  bun run tauri build --target "$RUST_TARGET" --features desktop --bundles app,dmg
-)
-
-bundle_root="target/$RUST_TARGET/release/bundle"
-app_path="$(find "$bundle_root/macos" -maxdepth 1 -name '*.app' -print -quit)"
+bundle_root="$repository_root/target/$RUST_TARGET/release/bundle"
+MACOSX_DEPLOYMENT_TARGET="${GPUI_MACOSX_DEPLOYMENT_TARGET:-${MACOSX_DEPLOYMENT_TARGET:-14.0}}" \
+  ./scripts/package-macos.sh --target "$RUST_TARGET" --output "$bundle_root"
+app_path="$bundle_root/Weather.app"
 test -n "$app_path"
 test -f "$app_path/Contents/MacOS/weather.app"
 test ! -e "$app_path/Contents/Resources/resources/bin/weather-daemon"
@@ -45,7 +40,7 @@ done
 
 mkdir -p dist/macos
 ditto -c -k --sequesterRsrc --keepParent "$app_path" dist/macos/Weather.app.zip
-cp "$bundle_root"/dmg/*.dmg dist/macos/
+cp "$bundle_root"/*.dmg dist/macos/
 jq -n \
   --arg target "$MANIFEST_TARGET" \
   --arg commit "$TESTED_COMMIT" \

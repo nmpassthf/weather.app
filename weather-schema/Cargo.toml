@@ -2,6 +2,7 @@
 name = "weather-schema"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
@@ -13,9 +14,20 @@ serde_json.workspace = true
 sha2.workspace = true
 uuid.workspace = true
 
+[target.'cfg(not(windows))'.dependencies]
+fs2.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+] }
+
 [build-dependencies]
 prost-build.workspace = true
 protoc-bin-vendored.workspace = true
+weather-build-support = { path = "../weather-build-support" }
 
 [dev-dependencies]
 toml.workspace = true

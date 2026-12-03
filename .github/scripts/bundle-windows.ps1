@@ -51,40 +51,16 @@ $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 try {
     Set-Location $repositoryRoot
 
-    Invoke-NativeCommand -Description "Bun installation" -Command {
-        npm install --global bun@1.3.14
+    Invoke-NativeCommand -Description "GPUI NSIS bundle" -Command {
+        ./scripts/package-windows.ps1 -Format nsis -Output target/release/bundle/windows-nsis
     }
-
-    Push-Location weather-renderer/gui
-    try {
-        Invoke-NativeCommand -Description "Frontend dependency installation" -Command {
-            bun install --frozen-lockfile
-        }
-        Invoke-NativeCommand -Description "Windows bundle build" -Command {
-            bun run tauri build --features desktop --bundles nsis
-        }
+    Invoke-NativeCommand -Description "GPUI portable bundle" -Command {
+        ./scripts/package-windows.ps1 -Format portable -Output target/release/bundle/windows-portable
     }
-    finally {
-        Pop-Location
-    }
-
-    $files = @(Get-ChildItem target/release/bundle/nsis/*.exe)
-    if ($files.Count -ne 1) {
-        throw "expected exactly one NSIS installer"
-    }
-    if (-not (Test-Path target/release/weather.app.exe)) {
-        throw "missing portable weather.app.exe"
-    }
-
     New-Item -ItemType Directory -Force dist/windows-nsis | Out-Null
-    New-Item -ItemType Directory -Force dist/windows-tar/payload | Out-Null
-    Copy-Item $files[0].FullName dist/windows-nsis/
-    Copy-Item target/release/weather.app.exe dist/windows-tar/payload/
-    Invoke-NativeCommand -Description "Windows portable archive creation" -Command {
-        tar -C dist/windows-tar/payload `
-            -czf dist/windows-tar/weather-windows-x86_64.tar.gz weather.app.exe
-    }
-    Remove-Item -Recurse dist/windows-tar/payload
+    New-Item -ItemType Directory -Force dist/windows-tar | Out-Null
+    Copy-Item target/release/bundle/windows-nsis/*.exe dist/windows-nsis/
+    Copy-Item target/release/bundle/windows-portable/*.tar.gz dist/windows-tar/
 
     Write-ArtifactMetadata dist/windows-nsis windows-x86_64-nsis
     Write-ArtifactMetadata dist/windows-tar windows-x86_64-tar

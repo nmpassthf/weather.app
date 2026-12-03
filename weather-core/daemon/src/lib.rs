@@ -20,7 +20,12 @@ use crate::{
 };
 
 pub async fn run_from(args: impl IntoIterator<Item = OsString>) -> Result<()> {
-    let cli = Cli::parse_from(args);
+    let collected: Vec<OsString> = args.into_iter().collect();
+    if collected.len() == 2 && collected[1] == "--about" {
+        print!("{}", render_core_about());
+        return Ok(());
+    }
+    let cli = Cli::parse_from(collected);
     match cli.command {
         Command::Run {
             config,
@@ -64,4 +69,43 @@ pub async fn run_from(args: impl IntoIterator<Item = OsString>) -> Result<()> {
         Command::Status { config, verbose } => probe(config, verbose).await,
         Command::Stop { config } => stop(config).await,
     }
+}
+
+fn render_core_about() -> String {
+    use std::fmt::Write as _;
+    let core = weather_schema::core_packages();
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "Weather Engine Daemon v{} — Core Open-Source Dependencies",
+        env!("CARGO_PKG_VERSION")
+    );
+    let _ = writeln!(out, "Project License: WTFPL\n");
+    let _ = writeln!(out, "[Core Dependencies ({})]", core.len());
+    let name_w = core
+        .iter()
+        .map(|p| p.name.len())
+        .max()
+        .unwrap_or(16)
+        .max(16);
+    let ver_w = core
+        .iter()
+        .map(|p| p.version.len())
+        .max()
+        .unwrap_or(8)
+        .max(8);
+    let lic_w = core
+        .iter()
+        .map(|p| p.license.len())
+        .max()
+        .unwrap_or(16)
+        .clamp(16, 42);
+    for pkg in core {
+        let _ = writeln!(
+            out,
+            "  {:<name_w$}  {:<ver_w$}  {:<lic_w$}  {}",
+            pkg.name, pkg.version, pkg.license, pkg.repository
+        );
+    }
+    out
 }

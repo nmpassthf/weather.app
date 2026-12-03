@@ -5,14 +5,13 @@ MUSL_TARGET ?= x86_64-unknown-linux-musl
 MUSL_TARGET_ENV := $(subst -,_,$(MUSL_TARGET))
 RELEASE_PROFILE ?= release-lto-static
 CARGO_ARGS ?=
-BUN ?= bun
+GPUI_PACKAGE_ARGS ?=
 
 NATIVE_ALL_FEATURES ?= daemon,tui,gui
 NATIVE_GUI_FEATURES ?= daemon,gui
 NATIVE_TUI_FEATURES ?= daemon,tui
 MUSL_TUI_FEATURES ?= daemon,tui
 
-GUI_DIR := weather-renderer/gui
 RELEASE_ARTIFACT_ROOT := target/release-artifacts
 MUSL_CC ?= $(shell command -v x86_64-linux-musl-gcc 2>/dev/null || command -v musl-gcc 2>/dev/null)
 SHA256SUM ?= $(shell command -v sha256sum 2>/dev/null || command -v shasum 2>/dev/null)
@@ -33,9 +32,16 @@ test -f "$$src" || { echo "missing build artifact: $$src" >&2; exit 1; }; \
 test -n "$(SHA256SUM)" || { echo "missing SHA-256 tool: install sha256sum or shasum" >&2; exit 1; }; \
 mkdir -p "$$dst_dir"; \
 cp -fp "$$src" "$$dst"; \
+cp -fp LICENSE "$$dst_dir/LICENSE"; \
+extra_files="LICENSE"; \
+case "$(2)" in gui|all) \
+	cp -fp weather-renderer/gpui/3rdparty/THIRD_PARTY_NOTICES.txt "$$dst_dir/THIRD_PARTY_NOTICES.txt"; \
+	extra_files="LICENSE THIRD_PARTY_NOTICES.txt"; \
+	;; \
+esac; \
 cmp -s "$$src" "$$dst" || { echo "copied artifact does not match its source: $$dst" >&2; exit 1; }; \
 cd "$$dst_dir"; \
-"$(SHA256SUM)" $(SHA256SUM_ARGS) "$(call published_artifact,$(1))" > SHA256SUMS; \
+"$(SHA256SUM)" $(SHA256SUM_ARGS) "$(call published_artifact,$(1))" $$extra_files > SHA256SUMS; \
 "$(SHA256SUM)" $(SHA256SUM_ARGS) -c SHA256SUMS
 endef
 
@@ -50,36 +56,38 @@ case "$$dynamic_section" in *NEEDED*) echo "dynamic dependency found in $$artifa
 endef
 
 .PHONY: bundle all gui tui native-all native-gui native-tui musl-tui \
-	frontend-assets release-static help clean
+	release-static help clean
 
-# Build the current platform's installable desktop bundle. Tauri's desktop
-# feature includes the daemon, TUI, and GUI in the published application.
+# Installable GPUI desktop bundle.
 bundle:
-	@command -v "$(BUN)" >/dev/null 2>&1 || { echo "missing Bun: $(BUN)" >&2; exit 1; }
-	cd "$(GUI_DIR)" && "$(BUN)" install --frozen-lockfile
-	cd "$(GUI_DIR)" && "$(BUN)" run bundle
+ifeq ($(shell uname -s),Darwin)
+	./scripts/package-macos.sh $(GPUI_PACKAGE_ARGS)
+else ifeq ($(shell uname -s),Linux)
+	./scripts/package-linux.sh $(GPUI_PACKAGE_ARGS)
+else
+	pwsh -File scripts/package-windows.ps1 $(GPUI_PACKAGE_ARGS)
+endif
 
-# Keep `make all` as a compatibility alias for the default bundle target.
 all: bundle
 
 gui: native-gui
 
 tui: native-tui
 
-native-all: frontend-assets
-	cargo build -p weather-app --no-default-features \
+native-all:
+	cargo build --locked -p weather-app --no-default-features \
 		--features "$(NATIVE_ALL_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 		--target "$(NATIVE_TARGET)" $(CARGO_ARGS)
 	@$(call publish_artifact,$(NATIVE_TARGET),all)
 
-native-gui: frontend-assets
-	cargo build -p weather-app --no-default-features \
+native-gui:
+	cargo build --locked -p weather-app --no-default-features \
 		--features "$(NATIVE_GUI_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 		--target "$(NATIVE_TARGET)" $(CARGO_ARGS)
 	@$(call publish_artifact,$(NATIVE_TARGET),gui)
 
 native-tui:
-	cargo build -p weather-app --no-default-features \
+	cargo build --locked -p weather-app --no-default-features \
 		--features "$(NATIVE_TUI_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 		--target "$(NATIVE_TARGET)" $(CARGO_ARGS)
 	@$(call publish_artifact,$(NATIVE_TARGET),tui)
@@ -94,16 +102,11 @@ musl-tui:
 		exit 1; \
 	}
 	env CC_$(MUSL_TARGET_ENV)="$(MUSL_CC)" \
-		cargo build -p weather-app --no-default-features \
+		cargo build --locked -p weather-app --no-default-features \
 			--features "$(MUSL_TUI_FEATURES)" --profile "$(RELEASE_PROFILE)" \
 			--target "$(MUSL_TARGET)" $(CARGO_ARGS)
 	@$(call verify_static_elf,$(MUSL_TARGET))
 	@$(call publish_artifact,$(MUSL_TARGET),musl-tui)
-
-frontend-assets:
-	@command -v "$(BUN)" >/dev/null 2>&1 || { echo "missing Bun: $(BUN)" >&2; exit 1; }
-	cd "$(GUI_DIR)" && "$(BUN)" install --frozen-lockfile
-	cd "$(GUI_DIR)" && "$(BUN)" run build
 
 # Backward-compatible name for the static terminal release.
 release-static: musl-tui

@@ -6,7 +6,6 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
-use fs2::FileExt;
 use prost::Message;
 use serde::Serialize;
 use tokio::net::TcpStream;
@@ -420,10 +419,10 @@ fn observe_lock_once(path: &Path) -> Result<Option<LockSnapshot>> {
         .modified()
         .with_context(|| format!("failed to read lock age from {}", path.display()))?;
     let lock_metadata = read_lock_metadata(&mut file, path)?;
-    let state = match FileExt::try_lock_shared(&file) {
+    let state = match file_lock::try_lock_shared(&file) {
         Ok(()) => {
             let matches = file_matches_path(&file, path)?;
-            FileExt::unlock(&file).ok();
+            file_lock::unlock(&file).ok();
             if !matches {
                 return Ok(None);
             }
@@ -711,12 +710,12 @@ mod tests {
             .write(true)
             .open(&path)
             .unwrap();
-        FileExt::lock_exclusive(&owner).unwrap();
+        file_lock::lock_exclusive(&owner).unwrap();
 
         let snapshot = observe_lock(&path).unwrap();
 
         assert_eq!(snapshot.state, LockState::Held);
-        FileExt::unlock(&owner).unwrap();
+        file_lock::unlock(&owner).unwrap();
     }
 
     #[test]
@@ -730,13 +729,13 @@ mod tests {
             .write(true)
             .open(&path)
             .unwrap();
-        FileExt::lock_exclusive(&owner).unwrap();
+        file_lock::lock_exclusive(&owner).unwrap();
 
         let snapshot = observe_lock(&path).unwrap();
 
         assert_eq!(snapshot.state, LockState::Held);
         assert_eq!(snapshot.metadata, Some(expected));
-        FileExt::unlock(&owner).unwrap();
+        file_lock::unlock(&owner).unwrap();
     }
 
     #[tokio::test]

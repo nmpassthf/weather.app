@@ -6,7 +6,12 @@
 /target
 
 /todo
+/PLAN.md
+
 superpowers/
+.pi/
 *.prd.*
 
 .DS_Store
+**/.DS_Store
+._*

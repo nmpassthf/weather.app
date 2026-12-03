@@ -3,12 +3,23 @@ name: Bundle Windows
 on:
   workflow_call:
     inputs:
+      checkout_ref:
+        required: true
+        type: string
       tested_commit:
         required: true
         type: string
       source_run:
         required: true
         type: number
+      artifact_suffix:
+        required: false
+        type: string
+        default: latest
+      retention_days:
+        required: false
+        type: number
+        default: 30
 
 permissions:
   contents: read
@@ -21,7 +32,7 @@ jobs:
       - name: Check out tested commit
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tested_commit }}
+          ref: ${{ inputs.checkout_ref }}
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Build and prepare Windows artifacts
@@ -33,14 +44,14 @@ jobs:
       - name: Upload latest Windows NSIS installer
         uses: actions/upload-artifact@v7
         with:
-          name: weather-windows-x86_64-nsis-latest
+          name: weather-windows-x86_64-nsis-${{ inputs.artifact_suffix }}
           path: dist/windows-nsis
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.retention_days }}
       - name: Upload latest Windows portable tar
         uses: actions/upload-artifact@v7
         with:
-          name: weather-windows-x86_64-tar-latest
+          name: weather-windows-x86_64-tar-${{ inputs.artifact_suffix }}
           path: dist/windows-tar
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.retention_days }}

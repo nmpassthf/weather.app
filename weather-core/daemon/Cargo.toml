@@ -2,11 +2,11 @@
 name = "weather-daemon"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
-fs2.workspace = true
 log.workspace = true
 prost.workspace = true
 same-file.workspace = true

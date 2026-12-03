@@ -1,6 +1,8 @@
 name: Desktop bundles
 
 on:
+  pull_request:
+    branches: [master]
   workflow_run:
     workflows: [CI]
     branches: [master]
@@ -10,44 +12,60 @@ permissions:
   contents: read
 
 concurrency:
-  group: weather-desktop-master-bundle
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('weather-desktop-pr-{0}', github.event.pull_request.number) || 'weather-desktop-master-bundle' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   linux:
     name: Bundle Linux x86_64
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     uses: ./.github/workflows/bundle-linux.yml
     with:
-      tested_commit: ${{ github.event.workflow_run.head_sha }}
-      source_run: ${{ github.event.workflow_run.id }}
+      checkout_ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+      tested_commit: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+      source_run: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || fromJSON(github.run_id) }}
+      artifact_suffix: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'latest' }}
+      retention_days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
 
   windows:
     name: Bundle Windows 10 x86_64
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     uses: ./.github/workflows/bundle-windows.yml
     with:
-      tested_commit: ${{ github.event.workflow_run.head_sha }}
-      source_run: ${{ github.event.workflow_run.id }}
+      checkout_ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+      tested_commit: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+      source_run: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || fromJSON(github.run_id) }}
+      artifact_suffix: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'latest' }}
+      retention_days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
 
   macos:
     name: Bundle macOS
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     uses: ./.github/workflows/bundle-macos.yml
     with:
-      tested_commit: ${{ github.event.workflow_run.head_sha }}
-      source_run: ${{ github.event.workflow_run.id }}
+      checkout_ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.ref }}
+      tested_commit: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+      source_run: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || fromJSON(github.run_id) }}
+      artifact_suffix: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'latest' }}
+      retention_days: ${{ github.event_name == 'pull_request' && 7 || 30 }}
 
   finalize:
     name: Retain only the latest bundle per target
     if: >-
       always() &&
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push'
     needs: [linux, windows, macos]

@@ -3,12 +3,23 @@ name: Bundle Linux
 on:
   workflow_call:
     inputs:
+      checkout_ref:
+        required: true
+        type: string
       tested_commit:
         required: true
         type: string
       source_run:
         required: true
         type: number
+      artifact_suffix:
+        required: false
+        type: string
+        default: latest
+      retention_days:
+        required: false
+        type: number
+        default: 30
 
 permissions:
   contents: read
@@ -21,9 +32,41 @@ jobs:
       - name: Check out tested commit
         uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tested_commit }}
+          ref: ${{ inputs.checkout_ref }}
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
+      - name: Install GPUI Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential \
+            pkg-config \
+            libfontconfig1-dev \
+            libfreetype-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libx11-xcb-dev \
+            libxcb1-dev \
+            libxcb-randr0-dev \
+            libxcb-render0-dev \
+            libxcb-shm0-dev \
+            libxcb-xinput-dev \
+            libxcb-xkb-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libwayland-dev \
+            libvulkan-dev \
+            dpkg-dev patchelf libfuse2
+      - name: Install pinned appimagetool 1.9.1
+        run: |
+          tool="$RUNNER_TEMP/appimagetool-x86_64.AppImage"
+          sha="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+          curl -fsSL --retry 3 -o "$tool" \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          printf '%s  %s\n' "$sha" "$tool" | sha256sum -c -
+          chmod 755 "$tool"
+          echo "APPIMAGETOOL=$tool" >> "$GITHUB_ENV"
+          echo "APPIMAGETOOL_SHA256=$sha" >> "$GITHUB_ENV"
       - name: Build and prepare Linux artifact
         env:
           TESTED_COMMIT: ${{ inputs.tested_commit }}
@@ -32,7 +75,7 @@ jobs:
       - name: Upload latest Linux bundle
         uses: actions/upload-artifact@v7
         with:
-          name: weather-linux-x86_64-latest
+          name: weather-linux-x86_64-${{ inputs.artifact_suffix }}
           path: dist/linux
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.retention_days }}

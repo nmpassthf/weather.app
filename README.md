@@ -1,8 +1,8 @@
 # Weather App
 
-Weather App is a cross-platform weather client written in Rust. It ships as
-one BusyBox-style `weather.app` executable with optional daemon, terminal, and
-desktop interfaces.
+Weather App is a cross-platform weather client written in Rust. It ships as one
+BusyBox-style `weather.app` executable with daemon, terminal (TUI), and native
+GPUI desktop interfaces.
 
 Weather data comes from the NMC provider and is served through a local engine.
 The GUI and TUI share the same configuration, cache, and engine protocol.
@@ -13,49 +13,54 @@ The GUI and TUI share the same configuration, cache, and engine protocol.
 
 ## Features
 
-- One executable for GUI, TUI, and daemon modes.
-- Desktop GUI for Linux, Windows 10, and macOS.
+- One executable for native GPUI desktop, TUI, and daemon modes.
+- Hardware-accelerated desktop GUI for Linux (Ubuntu 22.04+), macOS 14+, and Windows 10+.
 - Interactive TUI and one-shot text or JSON output.
-- Station search, management, forecasts, alerts, and temperature history.
-- Local caching, background refresh, proxy support, and stale-data fallback.
-- systemd services on Linux and Windows SCM service installation.
+- Station search, visibility management, multi-day forecasts, alerts, radar viewer, and up to 1-year temperature history.
+- Local SQLite caching, background refresh, proxy support, and stale-data fallback.
+- `systemd` user service on Linux and Windows SCM system service installation.
 
 The executable selects its interface from the launch environment:
 
 ```sh
 weather.app                  # TUI in a terminal; GUI on desktop launch
-weather.app gui              # Explicit GUI
-weather.app tui              # Explicit TUI
+weather.app gui              # Explicit native GPUI desktop
+weather.app tui              # Explicit interactive TUI
 weather.app tui once         # One-shot weather output
 weather.app tui --format json once
+weather.app tui --about      # Print TUI and Core open-source dependencies
 weather.app daemon status    # Control the local engine
 ```
 
 Renaming or symlinking the executable to `weather-daemon`, `weather-tui`, or
 `weather-gui` selects that mode directly.
 
-Configuration defaults to `~/.weather/config/weather.toml`. Use
-`-c/--config <path>` to select another file.
+Engine configuration defaults to `~/.weather/config/weather.toml` (override with
+`-c/--config <path>` or `WEATHER_CONFIG`). GUI settings and theme preferences are
+stored alongside it in `weather-gui.toml` and `weather-gui-ui.toml`.
 
 ## Build
 
 Requirements:
 
-- Stable Rust toolchain.
-- Bun 1.3.14.
-- Native Tauri dependencies for the target platform.
-- [Optional] `make` or `gnu-make` for release builds if you want to use the Makefile automation.
-- [Optional] `musl`, `musl-gcc` and `x86_64-unknown-linux-musl for rust` toolchain and C compiler for static Linux builds.
+- Stable Rust toolchain (`rustfmt`, `clippy`).
+- Platform native SDK / libraries for GPUI builds:
+  - **Linux (Ubuntu 22.04+ / `glibc >= 2.35`)**: `build-essential`, `pkg-config`,
+    `libfontconfig1-dev`, `libfreetype-dev`, `libxkbcommon-dev`, `libxkbcommon-x11-dev`,
+    `libx11-xcb-dev`, `libxcb1-dev`, `libxcb-randr0-dev`, `libxcb-render0-dev`,
+    `libxcb-shm0-dev`, `libxcb-xinput-dev`, `libxcb-xkb-dev`, `libxcb-shape0-dev`,
+    `libxcb-xfixes0-dev`, `libwayland-dev`, `libvulkan-dev` (plus `dpkg-dev`,
+    `patchelf`, `libfuse2`, and `appimagetool` when building `.deb`/`.AppImage` bundles).
+  - **macOS (14.0+)**: Xcode Command Line Tools.
+  - **Windows (10+)**: MSVC Build Tools (plus NSIS `makensis` for `-Format nsis` installers).
+- [Optional] `musl-tools` and `x86_64-unknown-linux-musl` Rust target for static terminal builds.
 
-Ubuntu 22.04 is the minimum supported Linux build target. See the
-[GUI development notes](weather-renderer/gui/README.md) for platform packages
-and bundle prerequisites.
+No Node.js, Bun, Vite, or WebView toolchain is required.
 
 ### Default bundle
 
-The default Make target builds an installable bundle for the current platform.
-It uses the `desktop` feature set, so the bundle contains the daemon, TUI, and
-GUI in one `weather.app` application.
+The default Make target builds an installable desktop bundle (`daemon` + `tui` + `gui`)
+for the host platform:
 
 ```sh
 make
@@ -63,23 +68,22 @@ make
 make bundle
 ```
 
-The bundle is written to `target/release/bundle/`. The exact installer formats
-depend on the host platform and the Tauri configuration.
+Outputs are written under `target/<profile>/bundle/` (or `target/<target>/<profile>/bundle/`):
+- **macOS**: `Weather.app`, `Weather.app.zip`, `Weather_<version>_<target>.dmg`
+- **Linux**: `Weather_<version>_<arch>.deb`, `Weather_<version>_<arch>.AppImage`
+- **Windows**: `weather-windows-<arch>.tar.gz` (portable) or `Weather_<version>_<arch>-setup.exe` (`-Format nsis`)
 
-### Other release variants
+### Single-binary variants
 
-Make can also produce optimized single-file releases for a selected interface:
+Make can also produce optimized single-file releases alongside `LICENSE`,
+`THIRD_PARTY_NOTICES.txt`, and `SHA256SUMS` under
+`target/release-artifacts/<target-triple>/<variant>/`:
 
 ```sh
 make gui         # Current platform: daemon + GUI
 make tui         # Current platform: daemon + TUI
 make musl-tui    # x86_64 Linux musl: static daemon + TUI
 ```
-
-These files and their SHA-256 checksums are written to
-`target/release-artifacts/<target-triple>/<variant>/`. `make musl-tui` requires
-the `x86_64-unknown-linux-musl` Rust target and a compatible musl C compiler;
-override `MUSL_TARGET` and `MUSL_CC` for another target.
 
 GitHub Actions publishes the latest installable bundles after a successful
 `master` build:
@@ -90,72 +94,39 @@ GitHub Actions publishes the latest installable bundles after a successful
 - `weather-macos-universal-latest`
 - `weather-macos-aarch64-latest`
 
-Each platform target retains its newest successful artifact independently.
-
 ## Development
 
-Development builds are not packaged releases. They either depend on the Vite
-development server or only compile a selected feature set for local testing.
-
-### GUI development
-
-Run the GUI with Vite hot reload:
+Use Cargo directly when developing or testing individual features:
 
 ```sh
-cd weather-renderer/gui
-bun install --frozen-lockfile
-bun run tauri dev
-```
-
-`bun run tauri dev` compiles the `desktop` feature set and connects the GUI to
-the local Vite server; the result is not a standalone release bundle.
-
-For a standalone debug executable with embedded frontend assets:
-
-```sh
-cd weather-renderer/gui
-bun install --frozen-lockfile
-bun run standalone:debug
-../../target/debug/weather.app gui
-```
-
-For frontend-only development checks:
-
-```sh
-cd weather-renderer/gui
-bun test
-bun run build
-```
-
-### Feature builds
-
-Use Cargo directly when developing or testing an individual application
-feature. These debug builds do not create an installable bundle:
-
-```sh
-cargo build -p weather-app                    # daemon
-cargo build -p weather-app --features tui     # daemon + TUI
-cargo build -p weather-app --features gui     # daemon + GUI
-cargo build -p weather-app --features desktop # daemon + TUI + GUI
+cargo build --locked -p weather-app                    # daemon (default)
+cargo build --locked -p weather-app --features tui     # daemon + TUI
+cargo build --locked -p weather-app --features gui     # daemon + GPUI
+cargo build --locked -p weather-app --features desktop # daemon + TUI + GPUI
+cargo run --locked -p weather-app --features desktop -- gui
 ```
 
 ### Checks
 
-Run the workspace checks before submitting changes:
+Run the workspace and packaging checks before submitting changes:
 
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
+python3 -m unittest discover -s scripts/packaging -p 'test_*.py'
+bash scripts/packaging/test-selectors.sh
 ```
 
-Install the daemon as a Linux user service when needed:
+### Background Service
+
+Install the daemon as a Linux `systemd` user service:
 
 ```sh
 weather.app daemon service install systemd
 ```
 
-Windows service installation requires an elevated terminal and system scope:
+Windows service installation requires an elevated terminal:
 
 ```powershell
 weather.app.exe daemon service install windows --system
@@ -163,4 +134,6 @@ weather.app.exe daemon service install windows --system
 
 ## License
 
-WTFPL.
+WTFPL (see [LICENSE](LICENSE)). Third-party assets and notices specific to the
+GPUI desktop renderer are maintained under
+[weather-renderer/gpui/3rdparty/](weather-renderer/gpui/3rdparty/README.md).
